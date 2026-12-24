@@ -1,7 +1,7 @@
 # N-Memobot — yeni sohbete devir notu (her faz sonunda güncellenir)
 
 Son güncelleme: 24.12.2026 · Faz: **N0 KAPANDI → sıradaki N1 (Veri)** · Dal: `main` (bot bunu çalıştırıyor, bekçi açık) · Durum: N0-01…07 yazıldı, CI yeşil; hedef PC'de
-node + 15m mum/fiyat akışı + Demo hesap DOĞRULANDI (24.12.2026). Bekçi 23:46'da main'den yeni commit çekip botu yeniden başlattı (UPDATED). **N0 KAPANDI.** Plan: `N-Memobot_Plan.pdf` v1.0 (onaylı). Görev kaydı: `N_TASK_REGISTER.json`.
+node + 15m mum/fiyat akışı + Demo hesap DOĞRULANDI (24.12.2026). Bekçi 23:46'da main'den yeni commit çekip botu yeniden başlattı (UPDATED). **N0 KAPANDI.** Plan: **`docs/plan/N-Memobot_Ana_Plan_v2.0.pdf`** (25.12.2026, onay bekliyor; v1.0'ın yerini alır; üretici `tools/build_plan_pdf.py`). Görev kaydı: `N_TASK_REGISTER.json`.
 
 ## Kullanıcı ve çalışma biçimi (MQTP_DEVAM.md + CLAUDE_NOTLAR.md'den aktarıldı, 4513deb)
 - Kullanıcı: wolcady. Yanıtlar **Türkçe**, kısa ve net. Kod yorumları, raporlar, günlük mesajları Türkçe.

@@ -1,5 +1,5 @@
 {
- "plan": "N-Memobot_Plan v1.0 (24.12.2026, onaylı)",
+ "plan": "N-Memobot Ana Plan v2.0 (25.12.2026, docs/plan/N-Memobot_Ana_Plan_v2.0.pdf; kullanıcı onayı bekliyor) — v1.0'ın yerini alır",
  "engine": "nautilus_trader 1.231.0",
  "decisions": {
   "K1": "sinyal mainnet verisi, emir+stop Demo (öneri; N1-06'da ölçülecek)",
@@ -174,6 +174,12 @@
     "task": "İşlem defteri",
     "kind": "YENİ",
     "status": "BEKLİYOR"
+   },
+   {
+    "id": "N2-08",
+    "task": "Kısmi dolum, idempotency, kesinti senaryoları (EXEC-005 kalan)",
+    "kind": "HAZIR+test",
+    "status": "BEKLİYOR"
    }
   ],
   "N3": [
@@ -213,6 +219,12 @@
     "id": "N3-06",
     "task": "Nautilus RiskEngine sınırları",
     "kind": "HAZIR",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N3-07",
+    "task": "Tasfiye fiyatı tamponu (sizing.liquidation_price, Binance kademeleri)",
+    "kind": "TAŞI",
     "status": "BEKLİYOR"
    }
   ],
@@ -260,6 +272,12 @@
     "task": "Strateji filtreleri (varsayılan kapalı)",
     "kind": "TAŞI",
     "status": "BEKLİYOR"
+   },
+   {
+    "id": "N4-08",
+    "task": "Puan ailesi eksikleri (S06, S11, S17–S21) — ORCH-002 bulgusu",
+    "kind": "GELİŞTİR",
+    "status": "BEKLİYOR"
    }
   ],
   "N5": [
@@ -292,6 +310,12 @@
     "id": "N5-05",
     "task": "Sürüm geçmişi + canlıya al onayı",
     "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N5-06",
+    "task": "Hayatta kalma yanlılığı: evren arşiviyle tarihsel üyelik",
+    "kind": "YENİ",
     "status": "BEKLİYOR"
    }
   ],
@@ -355,6 +379,42 @@
     "task": "Uzaktan erişim (Tailscale)",
     "kind": "TAŞI",
     "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-11",
+    "task": "Veri ekranı: evren, abonelik, kalite, K1, defter/likidasyon özellikleri",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-12",
+    "task": "Bildirimler zengin sürüm (REP-005)",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-13",
+    "task": "İstatistik Kütüphanesi (RES-001/002/008)",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-14",
+    "task": "Quant Lab (RES + REP-001/002; statik/gerçek kullanıcı kararı)",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-15",
+    "task": "Ayarlar: Backup / Appearance / Sistem tercihleri (kapsam onayı)",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-16",
+    "task": "LIVE ekranları: canary tavanı, LIVE/DEMO ayrımı, yerel iki adımlı onay",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
    }
   ],
   "N7": [
@@ -404,9 +464,60 @@
     "kind": "YENİ",
     "status": "BEKLİYOR"
    }
+  ],
+  "N9": [
+   {
+    "id": "N9-01",
+    "task": "Paket yeniden yerleşimi (core/data/execution/risk/strategies/...)",
+    "kind": "DEĞİŞTİR",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N9-02",
+    "task": "Kayıtlar registers/ altına",
+    "kind": "DEĞİŞTİR",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N9-03",
+    "task": "docs/: plan sürümleri, ADR, runbook",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N9-04",
+    "task": "GitHub Issues/etiket/şablon/milestone (REP-004)",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N9-05",
+    "task": "Sürüm etiketleri + CHANGELOG",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N9-06",
+    "task": "Temizlik + büyük dosya/gizli bilgi taraması CI'da",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N9-07",
+    "task": "Eski repo arşiv (silinmez); Memobot-Hisse'ye dokunulmaz",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N9-08",
+    "task": "Adlandırma kuralları",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   }
   ]
  },
  "phase_gates": {
   "N0": "KAPANDI 24.12.2026 23:46 (kullanıcı onayı: pushla)"
- }
+ },
+ "quant_phases": "RES, VAL, VOL, REG, PROB, RISK, ALPHA, STAT, PORT, ML, NEWS, EXEC, ORCH, AUTO, INFRA, REP, LIVE — görevler MQTP kodlarıyla (docs/plan/mqtp_tasks_4513deb.json), MS-N1 sonrası"
 }

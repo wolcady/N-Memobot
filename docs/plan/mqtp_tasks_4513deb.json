@@ -1,0 +1,1422 @@
+{
+ "project": "MQTP-2026",
+ "version": "1.0",
+ "source": "MemoBot_Quant_Transformation_Master_Plan_V1.pdf (08.12.2026)",
+ "branch": "mqtp",
+ "statuses": [
+  "Planlandı",
+  "İnceleniyor",
+  "Geliştiriliyor",
+  "Test ediliyor",
+  "Gölge mod",
+  "Onay bekliyor",
+  "Tamamlandı",
+  "Reddedildi",
+  "Geri alındı"
+ ],
+ "decisions": {
+  "TUT": "bot bunu zaten yapıyor; değişiklik yok",
+  "GELİŞTİR": "var, genişletilecek",
+  "DEĞİŞTİR": "var, farklı yapılacak",
+  "SİL": "var, kaldırılacak",
+  "YENİ": "yok, yazılacak / bağlanacak",
+  "ERTELE": "şimdilik yapılmayacak"
+ },
+ "phases": {
+  "AUD": "Mevcut sistem denetimi",
+  "DATA": "Yüksek performanslı Veri Ajanı",
+  "RES": "Quant Research Laboratory",
+  "VAL": "İstatistiksel doğrulama",
+  "VOL": "Volatilite ve pozisyon boyutlandırma",
+  "REG": "Piyasa rejimi ve strateji seçimi",
+  "PROB": "Olasılık kalibrasyonu ve beklenen getiri",
+  "RISK": "Kantitatif risk yönetimi",
+  "ALPHA": "Faktör bazlı getiri tahmini",
+  "STAT": "İstatistiksel arbitraj",
+  "PORT": "Portföy optimizasyonu",
+  "ML": "Makine öğrenmesi ve Meta-Labeling",
+  "NEWS": "Haber ve alternatif veri",
+  "EXEC": "Quant Execution Engine",
+  "ORCH": "Quant Orkestratör",
+  "AUTO": "Otonom Quant araştırma",
+  "INFRA": "Altyapı ve kaynak optimizasyonu",
+  "REP": "Panel, raporlama ve takip",
+  "LIVE": "Kontrollü canlıya geçiş"
+ },
+ "tasks": [
+  {
+   "code": "AUD-001",
+   "phase": "AUD",
+   "title": "Ajanlar, modüller, veri akışları ve bağımlılıkların haritalanması.",
+   "status": "Tamamlandı",
+   "decision": "YENİ",
+   "existing": "Sistem haritası yoktu; yalnız CLAUDE_NOTLAR.md'de elle yazılmış kısa mimari listesi vardı (güncel değil: S20/S21, statlib kullanım yerleri, bulut/tuner hattı eksik).",
+   "result": "tools/system_map.py (AST, salt okunur) -> MQTP_SYSTEM_MAP.json (17 paket, 191 modül, ~54,4k satır; modül başına iç/dış/geç import, giriş noktaları) + MQTP_SYSTEM_MAP.md (ajan akışı, depolar, faz eşlemesi). Bulgular: data_agent kompozisyon kökü (ajanları geç import ile kurar); modül başı 2 paket çevrimi (data_agent.minute->strategy_agent.leadlag, memobot.tuner<->optimizer) -> AUD-005 teknik borç; statlib iç bağımlılıksız, 16 modülde kullanılıyor; pandas/scipy/sklearn/statsmodels yok. Laptop config/data görülmedi.",
+   "commits": [
+    "74f4ca0"
+   ],
+   "tests": [
+    "tests/test_mqtp_aud001_system_map.py (3, yerelde geçti)",
+    "CI run 48036658310: Linux + Windows/Py3.15 yeşil"
+   ]
+  },
+  {
+   "code": "AUD-002",
+   "phase": "AUD",
+   "title": "35 istatistiksel modelin formül, girdi, çıktı, test ve gölge mod envanteri.",
+   "status": "Tamamlandı",
+   "decision": "TUT",
+   "existing": "statlib/registry.py'de 35 model (SM01–SM35) zengin üst veriyle kayıtlı; statlib/engine.py OFF/OBSERVE/SHADOW, ACTIVE reddedilir, karar modları bağlı değil. Toplu envanter dosyası yoktu.",
+   "result": "Modeller korunur (TUT); envanter aracı eklendi: tools/model_inventory.py -> MQTP_MODEL_INVENTORY.json + .md. 35/35 matematiksel doğrulanmış, 35/35 ekonomik değerlendirilmemiş, 31 bar başı / 4 çevrimdışı, hepsinin testi var. Bulgular: 12 model motoru atlayıp doğrudan çağrılıyor; karar yolunda olanlar S17 (SM02/10/12), S19 (SM24) — multileg kapısıyla kapalı — ve optfilters (SM02/06, varsayılan OFF). 23 modelin çalışma zamanı kullanıcısı yok (GARCH SM27, HMM SM28, kalibrasyon SM22/23 dahil). backtest/proof.py'de SM25/SM31 mükerrer kopyaları -> AUD-005. Her model plan görevine eşlendi (plan_task).",
+   "commits": [
+    "52e95b2"
+   ],
+   "tests": [
+    "tests/test_mqtp_aud002_model_inventory.py (3, yerelde geçti)",
+    "CI run 48038152354: Linux + Windows/Py3.15 yeşil"
+   ]
+  },
+  {
+   "code": "AUD-003",
+   "phase": "AUD",
+   "title": "Aktif teknik ve kantitatif stratejiler, parametreler ve orkestratör kuralları.",
+   "status": "Tamamlandı",
+   "decision": "TUT",
+   "existing": "SUITE10 motoru: 21 strateji (10 çekirdek varsayılan açık, 11 araştırma varsayılan kapalı), 177 parametre (sınırlı, UI'dan ayarlanır), 16 strateji filtresi (hepsi OFF). Kurallar: orkestratör adım zinciri, sabit ağırlıklı sinyal puanı, backtest kaynaklı koordinatör puanı + HOLD_EXISTING politikası, risk/takip stop/yürütme config'i. Toplu envanter yoktu.",
+   "result": "Kurallar ve stratejiler korunur (TUT); envanter aracı eklendi: tools/strategy_inventory.py -> MQTP_STRATEGY_INVENTORY.json + .md. Bulgular: (1) S06, S11, S17–S21 signal_score rejim ailesinde yok -> rejim uyumu hep 50 (GELİŞTİR, ORCH-002); (2) iki ayrı puan sistemi (sinyal puanı + koordinatör strateji puanı) -> ORCH-001; (3) LEGACY motor kalıntısı (config s1/s2/s4, strategy_agent/strategies.py) SUITE10 temel sınıfı üzerinden hâlâ yükleniyor -> AUD-005; (4) strateji bazında ekonomik doğrulama kapısı yok -> VAL/RES. Laptop ayar dosyaları (strategy_settings, risk_limits, coordinator_policy, entry_guards) görülmedi; AUD-005 için gerekli.",
+   "commits": [
+    "16f1af3"
+   ],
+   "tests": [
+    "tests/test_mqtp_aud003_strategy_inventory.py (2, yerelde geçti)",
+    "CI run 48039740697: Linux + Windows/Py3.15 yeşil"
+   ]
+  },
+  {
+   "code": "AUD-004",
+   "phase": "AUD",
+   "title": "CPU, RAM, disk, ağ, veri gecikmesi ve hesaplama sürelerinin ölçülmesi.",
+   "status": "Tamamlandı",
+   "decision": "GELİŞTİR",
+   "existing": "Ölçüm altyapısı geniş: loadmeter (akış başına CPU, döngü/tüketici meşguliyeti, ağ süreci CPU), METRICS (WS olay->işlenme, işleme gecikmesi, loop lag, REST, GC duraklaması, API süresi), ajan çağrı süreleri, koruma emri gecikmesi, sentetik yük testi; /api/metrics, /api/data/pipeline, Tanılama raporu. Eksik: süreç/makine RAM, data disk kırılımı, uçtan uca mum kapanışı->karar P95, strateji/model başına hesap süresi, backtest tepe RAM, ağ bayt sayacı.",
+   "result": "tools/aud004_probe.py eklendi (salt okunur, bot dışından: makine RAM/CPU/disk, python süreçleri RAM/CPU, data klasör/.db boyutları, /api/metrics + /api/data/pipeline + /api/app; sır alanları silinir). Rapor: MQTP_AUD004_OLCUM.md (mevcut ölçümler, eksikler hedef görev kodlarıyla: INFRA-005, DATA-006, DATA-012/DATA-001, INFRA-002, INFRA-001, DATA-003). AÇIK: laptop ölçümü (kullanıcı script'i çalıştırıp JSON gönderecek) -> referans değerler doldurulunca Tamamlandı. | Laptop referansı (08.12 20:08, 17 sa açık): RAM 7,9 GB %90 dolu, ana süreç 2,06 GB ayrılmış (yarısı sayfa dosyasında), tam GC ort. 610 ms (önce 180–245), döngü tepe %100, WS olay->işlenme p95 713 ms (en uzun 16,8 sn), loop lag >500 ms 981 kez, on_news 93 ms/çağrı, bookTicker BTC/ETH duvar saatinin %17,6'sı; data 56,7 GB (raw 51,9, agent.db 2,3, news.db 1,5). Karar: darboğaz RAM -> ağır hesap bulutta (GitHub Actions), RAM azaltma INFRA-002/005 öncelikli. AUD-005'e: BTC/ETH RISK_REJECTED ACCOUNT_STATE_UNKNOWN+DATA_NOT_READY, openInterestHist HTTP 400 (-1130), tarayıcı demo'da işlemsiz coin seçiyor, news.db 1,5 GB, CI'da Python 3.12 yok, bilinmeyen 2 python süreci. | 08.12 gözden geçirme: ölçümler laptop referansıdır; hedef masaüstü PC (32 GB) için 'ağır hesap bulutta' sonucu geçersiz, MQTP_DONANIM.md kural 2 geçerli; taşınınca referans yeniden alınır. probe 1.1: python.exe yolu (iki bot ayrımı).",
+   "commits": [
+    "f320672"
+   ],
+   "tests": [
+    "tests/test_mqtp_aud004_probe.py (3, yerelde geçti)",
+    "CI run 48041948577: Linux + Windows/Py3.15 yeşil"
+   ]
+  },
+  {
+   "code": "AUD-005",
+   "phase": "AUD",
+   "title": "Referans performansı ve Git commit’ini sabitleme; hata ve teknik borç listesi. listesi.",
+   "status": "Tamamlandı",
+   "decision": "GELİŞTİR",
+   "existing": "Referans tanımlı değildi; laptop ayarları repoda yoktu. Bilinen hatalar: openInterestHist başlangıçta HTTP 400 (OI geçmişi yüklenmiyor), tarayıcı Demo'da işlem görmeyen coinleri tarıyor, news.retention_days uygulanmıyor, CI/bulut/laptop Python sürümleri farklı (3.13/3.15/3.12.10).",
+   "result": "Referans: main@44acdc5 + MQTP_AUD004_OLCUM.md + mqtp_ref/20261208 (strategy_settings v53, risk_limits, entry_guards). Düzeltmeler: OI_HIST_DAYS=29; tarayıcı ORDER_ENV_* coinleri dışlar (scanner.skip_order_env_unsupported, açık pozisyon korunur, UNKNOWN dışlanmaz); Python 3.12 her yerde (CI Linux+Windows zorunlu, bulut backtest); 3.12'de ortaya çıkan grup risk rezervasyonu zaman aşımı yarışı düzeltildi (group_engine). Araç: tools/aud005_db_report.py (risk.db red gerekçeleri, news.db tablo boyutları; salt okunur). Rapor: MQTP_AUD005_REFERANS.md (15 maddelik teknik borç listesi hedef görev kodlarıyla; RAM planı INFRA-005/002; risk reddi mekanizması DATA-001/RISK-005; news.db budama DATA-006). DB raporu (7 gün, 1.517 karar): ACCOUNT_STATE_UNKNOWN yalnız 2 (düşük öncelik); asıl kısıt düşüş modu (%60 karar) + asgari miktar altı risk bütçesi (186 red) + toplam risk sınırı -> RISK-005; news.db'nin 1,49 GB'ı contexts (~103 KB/satır, ~150 MB/gün) -> DATA-006/NEWS. Giriş korumaları ve risk ayarları kullanıcı kararı. Açık: PID 20096 (INFRA-005). | 08.12 gözden geçirme (MQTP_DONANIM.md): RAM hedefi ≤1,5 GB geçersiz (canlı ≤4 GB); backtest_workers 'auto' en çok 4; yeni borç T18 (ham veri katmanı, DATA-006), T19 (FinBERT GPU, NEWS), T20 (iki bot port/zamanlama, INFRA-005).",
+   "commits": [
+    "4b83016",
+    "4d1dc6f"
+   ],
+   "tests": [
+    "tests/test_mqtp_aud005_fixes.py (4)",
+    "tests/test_opt004_group_loop.py (3.12'de önce kırmızı, sonra yeşil)",
+    "CI run: Linux + Windows/Py3.12 yeşil"
+   ]
+  },
+  {
+   "code": "DATA-001",
+   "phase": "DATA",
+   "title": "REST/WebSocket altyapısı ve BTC/ETH hatalarının incelenmesi.",
+   "status": "Tamamlandı (kabul ölçümü taşınmada)",
+   "decision": "GELİŞTİR",
+   "existing": "REST/WS altyapısı olgun (TUT): kendi WS istemcisi (ping/pong, parça, boyut sınırı), REST ağırlık kapısı (X-MBX-USED-WEIGHT, 429/418 + Retry-After, grup pencereleri), sembol başına REST hata bayrağı (28.11 kök neden düzeltmesi), sembol başına veri olayı kaydı (reports.db incidents), onarım eylemi birleştirme. Eksik: uçtan uca mum kapanışı->karar ölçüsü (T8), eylem kuyruğu beklemesi planlı ertelemeyle karışık, ACCOUNT_STATE_UNKNOWN reddinde eksik fiyatın yaşı yok (T13 neden ayrılamıyor), BTC/ETH olaylarının sahadan özeti yok.",
+   "result": "Eklendi (yalnız gözlem, karar/risk kuralı değişmedi): e2e.bar_close_to_decision + _to_packet + >1 sn sayacı (yalnız PAPER_REALTIME/BINANCE_DEMO; run kaydında e2e_close_to_decision_ms), /api/metrics 'latency' bloğu; actions.overdue_wait (not_before hariç gerçek bekleme); risk equity_components.missing_price_age_ms. Araç: tools/data001_report.py (salt okunur: BTC/ETH ve diğer sembol veri olayları, 429/418/5xx, red fiyat yaşı, canlı latency). AÇIK: laptop raporu -> kabul (P95<1 sn) ve BTC/ETH kararı; T13 kural değişikliği RISK-005'te (kanıtla). Yeniden bağlanma/backoff ayrıntısı DATA-008, abonelik havuzu DATA-003. | Laptop raporu (08.12 21:09, 7 gün): BTC 941 / ETH 946 veri olayı, diğer 19 coinde de ~430–990 -> BTC/ETH'ye ya da Binance'e özgü değil, ortak neden. Gerekçe: LOCAL_PROCESSING_LAG ~%70 (bot kendi aldığı mesajların gerisinde; RAM/GC: tam GC ort. 619 ms, döngü >500 ms 1.141 kez, WS p95 906 ms), MARK/BOOK_STALE, public WS kopması (BTC/ETH public bağlantısı 18 sa'te 10 kez; scan bağlantıları 2). REST temiz: 429/418/yeniden deneme/ağ hatası 0, ağırlık 21/1200. En uzun olay 4,2 sa (uyku/kapanma adayı). Saat 18 UTC (21:00 TR) tepe: 184 (diğer saatler ~40). ACCOUNT_STATE_UNKNOWN 2 (yaş alanı yeni koddan önce). Karar: kök neden RAM -> INFRA-005/002 öncelik; DATA-001'e WS kopma geçmişi (neden, kapanış kodu, bağlı süre, sessizlik) + rapor 1.1 (gün, süre dağılımı, sıcak saatler) eklendi. | 09.12 donanım güncellemesi (i7-14700F, 32 GB): laptop raporu yalnız tanı (kopma nedeni, 21:00 TR tepesi); kabul ölçümü (P95 < 1 sn) taşınmadan sonra hedef PC'de. Kök neden RAM hedef PC'de doğrulama konusu. DATA fazı tasarım kararları: MQTP_DONANIM.md 'DATA fazına etkisi'. | 2. laptop raporu (12.12 02:38, 56 sa metrik / 7 gün olay): (1) 21:00 TR tepesi kayboldu -> 08.12 akşamki deploy yeniden başlatmalarıydı. (2) Kopmalar (56 sa): public 84, scan1-public 36, scan1-market 25, market 2. İki tür: a) IncompleteReadError (karşı taraf/ağ bağlantıyı çerçeve ortasında kesiyor, sessizlik 0-180 ms; stall değil), sık sık saniyeler içinde art arda; sayı mesaj hacmiyle orantılı (public ~1.400 msg/sn) -> yavaş okuyan istemci hipotezi (döngü 10,7 sn'ye kadar duruyor, GC p95 1,3 sn). b) Ayrıntısız, scan1 market+public aynı ms'de, çoğu ~300 sn: tarayıcı coin seti değişince grubu baştan açıyor (memobot/scan.py) -> 19 coinin hepsi yeniden senkron. (3) Gecikme: close->paket ort. 2,7 / p95 5,2 sn; bunun 2 sn'si TASARIM (close_grace_ms=2000). close->karar ort. 3,2 / p95 8,4 sn. Kabul ölçütü yeniden tanımlandı: paket->karar P95 < 1 sn ve close->karar P95 < close_grace + 1 sn (= 3 sn); hedef PC'de ölçülür. (4) Eylem kuyruğu: vadesi geçmiş bekleme p95 232 ms -> sorun yok (7,7 sn ort. planlı yayma). (5) ACCOUNT_STATE_UNKNOWN 8/7 gün; fiyat yaşları 7-12,6 sn, ETH dahil, aynı anda birden çok coin, hiç 'never_priced' yok -> abonelik eksiği değil, genel duraklama (RAM/GC). Kural RISK-005'te, taşınma sonrası kanıtla. (6) GC kötüleşti (ort. 798 ms), REST temiz. Bu turda eklendi: planlı iptal kopması etiketlenir (stage=cancelled), e2e.packet_to_decision, rapor 1.2 kopma türü özeti. Devredilenler: DATA-003 canlı bağlantıda SUBSCRIBE/UNSUBSCRIBE (yeniden açmadan) + coin seti dalgalanmasına histerezis + çıkarılan coinlerin sağlık satırından düşmesi (BTW/EVAA/MEME 'hazır değil' görünüyor); DATA-008 kopma anında döngü gecikmesi/GC kaydı + art arda kopmada geri çekilme; RISK-005 T13. | Hedef PC referansı (20.12.2026, ~25 sa, ~72 coin, tüm stratejiler): kapanış->karar ort 3,8 sn / P95 5,8 sn (hedef < 3), paket->karar ort 0,85 sn / P95 2,5 sn (hedef < 1) -> KABUL DEĞİL. Kök neden donanım değil yazılım: veri uygulama (motor + ajanlar) tek ana süreçte; alınan mesajın işlenmesi ort 0,65 sn / P95 0,98 sn / en çok 24,6 sn geride (LOCAL_PROCESSING_LAG çekirdek olayların 286/292'si); GC tam toplama 92 kez ort 1,04 sn / en çok 1,47 sn; döngü gecikmesi > 500 ms 2605 kez. ~300 milyon WS mesajı / 25 sa (~3.300/sn ort). | Ara ölçüm (zamanlanmış GC, 20.12 02:00-22:20, ~20 sa, 74 sembol): GC tam toplama ort 1038 -> 715 ms (en çok 1469 -> 1147), 82 kez (barda bir); kapanış->karar P95 5,8 -> 5,3 sn, paket->karar P95 2,5 -> 1,6 sn; işleme gecikmesi ort 0,65 -> 0,69 sn, en çok 35,7 sn. Sonuç: GC katkısı azaldı ama asıl darboğaz mesaj başına yük (tek süreç) -> çok çekirdek (DATA-011 2. dilim) gerekli. Bellek 2,0 GB / 4 GB. Saat sapması 476 ±192 ms (ikinci ölçüm, sistematik ~470 ms; REST yanıt zamanı döngü gecikmesiyle geç damgalanıyor olabilir - çok çekirdekte yeniden bakılacak).",
+   "commits": [],
+   "tests": [
+    "tests/test_mqtp_data001.py (6, yerelde geçti)",
+    "hedefli: test_orchestrator ve ws/scan/ws_state testleri yeşil"
+   ],
+   "acceptance": "Kullanıcı kararı (20.12.2026, seçenek A): (1) Binance kapanış mesajı alındı -> karar P95 < 3 sn (2 sn güvenlik payı + iç işlem); (2) paket -> karar P95 < 1 sn. Bar kapanışından karara süre ve Binance'in kapanış mesajı gecikmesi ayrıca raporlanır, kabulü bozmaz (Binance kaynaklı). Ölçüm hedef PC'de, data_workers 4, 24 saat."
+  },
+  {
+   "code": "DATA-002",
+   "phase": "DATA",
+   "title": "Native Binance WebSocket, CCXT Pro, CryptoFeed ve Binance SDK benchmark. benchmark.",
+   "status": "Tamamlandı (kesin sayılar hedef PC'de tekrar)",
+   "decision": "TUT (native istemci) + aday iyileştirmeler DATA-003'e",
+   "existing": "Kendi WS istemcimiz (data_agent/ws.py: TLS, çerçeve, ping/pong, boyut sınırı) + normalize.ws_to_rec (stdlib json) + LocalBook (Decimal). Hiçbir çerçeve kütüphanesine bağımlı değil.",
+   "result": "Araç: tools/data002_bench.py (ağsız, anahtarsız; sentetik ya da --raw ile botun ham kayıtları). Ölçüm: MQTP_DATA002_OLCUM.json (bulut çalışma alanı, 2 çekirdek, Python 3.13, 100k mesaj, 2 koşu tutarlı). AYRIŞTIRMA (mesaj -> kayıt, emir defteri dahil; üç defter aynı sonuca ulaştı, adil): native 9,4 µs; native+orjson 7,7-8,0 (x0,83); native+msgspec 7,6 (x0,80); cryptofeed 9,5 (x1,0, Decimal); resmi Binance SDK 12,3-13,0 (x1,3, defter TUTMAZ, pydantic); ccxt 47,6 (x5). TAŞIMA (TLS + çerçeve, ayrı süreç): native 3,6 µs; websockets 5,2 (x1,4; cryptofeed bunu kullanır); aiohttp 1,9-2,0 (x0,55; ccxt ve SDK bunu kullanır); picows 1,1-1,2 (x0,3). Tepe RAM 29-41 MB, fark önemsiz. SONUÇ: çerçeve kütüphanesine (ccxt/cryptofeed/SDK) geçiş yok: hiçbiri hızlı değil, ccxt 5 kat yavaş, SDK defter tutmuyor, hepsi kendi veri modeline bağlıyor ve kopma/tanı mantığımızı (DATA-001) kaybettirir. Native toplam ~13 µs/mesaj: bugünkü ~3.000 msg/sn için tek çekirdeğin ~%4'ü -> laptoptaki gecikmenin nedeni ayrıştırma/taşıma DEĞİL; asıl yük GC (çok sayıda Decimal/dict nesnesi) ve RAM (DATA-006/INFRA). IncompleteReadError kopmaları karşı tarafın kesmesi; kütüphane değişimi bunu çözmez. Adaylar (DATA-003, 100+ coin ~15-20k msg/sn olunca ölçülerek): orjson (isteğe bağlı, yoksa json; -%15-20 ayrıştırma) ve yüksek hacimli bağlantılarda picows taşıyıcı (-%65-70 taşıma CPU). Birlikte ~4 µs/mesaj, 20k msg/sn'de ~%8 çekirdek. Kesin sayılar taşınınca hedef PC'de (i7-14700F, Python 3.12) ve --raw gerçek kayıtla tekrar.",
+   "commits": [],
+   "tests": [
+    "tests/test_mqtp_data002.py (3, yerelde geçti)"
+   ]
+  },
+  {
+   "code": "DATA-003",
+   "phase": "DATA",
+   "title": "100+ coin için asenkron bağlantı havuzu ve abonelik yönetimi.",
+   "status": "Geliştirildi (doğrulama hedef PC'de)",
+   "decision": "GELİŞTİR",
+   "existing": "Havuz zaten var: tarama coinleri 20'lik gruplar, grup başına market+public bağlantı, sabit atama, sırayla bağlanma (connect_stagger_s), isteğe bağlı ayrı ağ süreci (feedproc). Sorun (DATA-001): coin seti değişince grubun iki bağlantısı da kapatılıp açılıyordu -> 19 coinin defteri yeniden senkron; kenardaki coinler 5 dk'da bir girip çıkıyordu; çıkarılan coinler 'hazır değil' listesinde kalıyordu.",
+   "result": "Canlı abonelik: değişen grupta bağlantı açık kalır, yalnız değişen akışlar SUBSCRIBE/UNSUBSCRIBE (mesaj başına <= 100 akış, <= 4 mesaj/sn; Binance sınırı 10/sn). Akış listesi yerinde güncellenir, kopuşta adres güncel listeyi taşır; bağlıyken kuyrukta kalan eski komutlar bağlanınca atılır. Hem bu süreçte hem ağ sürecinde (feedproc 'update' komutu; ana taraf listeyi süreç yeniden başlarsa diye tutar). Reddedilen kontrol mesajı sys.error ws_subscription_error, gönderilen her biri sys.ws_subscription kaydı (REPLAY izlenebilir). Ayar: ws.live_subscribe (varsayılan açık; kapalıysa eski yeniden başlatma). Histerezis: yalnız ilk-100'den düşen / üst sınırı aşan ve taranmakta olan coin scanner.remove_grace_s (900 sn) tutulur; strateji seçimi ve Demo kapsamı değişikliği anında uygulanır. Geri girerse sayaç sıfırlanır. Sağlık: taranmayan (pasif) coinler 'hazır değil / geride' listelerinden çıkarıldı. Ağ süreci sayısı (en çok 3) ve orjson/picows kararı hedef PC'de 100+ coin mesaj hızı ölçülünce (DATA-002 eşiği).",
+   "commits": [],
+   "tests": [
+    "tests/test_mqtp_data003.py (9)",
+    "test_scan, test_multicore_feed, data001/002 yeşil (49)"
+   ]
+  },
+  {
+   "code": "DATA-004",
+   "phase": "DATA",
+   "title": "Binance Public Data toplu indirme ve checksum doğrulaması.",
+   "status": "Geliştirildi (gerçek indirme hedef PC'de)",
+   "decision": "GELİŞTİR",
+   "existing": "data_agent/archive.py: yalnız 15m klines, istek anında indirip SHA-256 doğruluyor, diske kalıcı arşiv yok (her backtest / ısınma yeniden indiriyor). Bulut optimizasyonu bunu kullanıyor (fapi ABD'den 451).",
+   "result": "Yeni data_agent/bulk.py (komut satırı: python -m data_agent.bulk): USD-M türleri klines/markPrice/indexPrice/premiumIndex (her aralık) + aggTrades, trades, bookTicker, fundingRate (yalnız aylık), metrics ve bookDepth (yalnız günlük). Yayın kuralı archive.plan ile aynı. Yalnız .CHECKSUM ile doğrulanan dosya yazılır (atomik, Windows dahil); doğrulanamayan yazılmaz, nedeni _manifest/bulk.jsonl'de. Yeniden çalıştırmada doğrulanmış dosya atlanır (ağ yok). --verify-only yerel arşivi yeniden doğrular (bozulma yakalanır). Ağ erişilemezse anında durur; disk boş yeri --min-free-gb altına inerse durur. 404 = yayımlanmamış (sembol o tarihte yok), hata sayılmaz. archive.cache_dir ayarı: load_range önce yerel doğrulanmış arşivi okur, eksikte ağa gider. Hazır kütüphaneler (binance-bulk-downloader, binance-datatool) değerlendirildi: biri tüm sembolleri indirmeye yönelik, diğeri uv/aria2 bağımlı; ikisi de bizim doğrulama/manifest/önbellek kurallarımızla birleşmiyor; mevcut archive.py'yi genişletmek daha küçük. Hacim uyarısı: 1m klines küçük (BTC ~ay başına birkaç MB); aggTrades / bookDepth BTC için günde yüzlerce MB -> yalnız seçilen coin ve dönem, HDD'ye. Gerçek indirme ve hız hedef PC'de (bu çalışma alanından data.binance.vision'a erişim yok).",
+   "commits": [],
+   "tests": [
+    "tests/test_mqtp_data004.py (6)",
+    "archive/config testleri yeşil"
+   ]
+  },
+  {
+   "code": "DATA-005",
+   "phase": "DATA",
+   "title": "1M mumlardan 5M, 15M, 30M, 1H, 2H, 4H ve 1D üretimi; UTC sınırları.",
+   "status": "Geliştirildi (gerçek arşivle doğrulama hedef PC'de)",
+   "decision": "GELİŞTİR",
+   "existing": "strategy_agent/suite/tf.py Agg: canlıda doğrulanmış 15m'den 30m/1h/2h/4h/1d (float, UTC kovası, eksik barda kova yok) - TUT. 1m'den türetme yoktu; arşiv okuyucu yalnız 15m kabul ediyordu.",
+   "result": "Yeni data_agent/resample.py: 1m -> 5m/15m/30m/1h/2h/4h/1d (+3m/6h/8h/12h), UTC hizalı (1d = 00:00 UTC, Binance ile aynı). Kova yalnız tüm dakikaları varsa üretilir; eksik dakika -> kova yok + gaps kaydı (sentez yok). Decimal ile kesin birleştirme (o ilk, h max, l min, c son; hacim/USDT hacmi/işlem sayısı/taker toplam), çıktı validate_candle'dan geçer. Aynı dakika iki farklı içerikle gelirse hata. Akışlı Resampler (canlı) toplu resample ile birebir aynı sonuç, geriye giden dakika hata. archive.parse_csv ve validate_candle artık aralık parametresi alıyor (varsayılan 15m, davranış değişmedi). Doğrulama aracı tools/data005_check.py: yerel arşivdeki 1m'den türetir, Binance'in kendi 15m/1h/4h/1d dosyalarıyla alan alan karşılaştırır (BİREBİR beklenir). Kabul (hedef PC): BTC/ETH en az 2 ay, tüm türetilen dilimler BİREBİR. Canlı 15m motoru ve tf.Agg değişmedi; 1m tabanlı canlı akış ihtiyacı DATA-006/010 ile birlikte değerlendirilecek. | Hedef PC ölçümü 18.12.2026 (2024-01-01..2026-12-18, Binance arşivi): BTCUSDT ve ETHUSDT 1m -> 15m, 103.872 barın 103.866/103.867'si birebir, eksik dakika 0. Farklı 6/5 bar iki coinde AYNI anlarda (2024-10-28 16:30 ve 21:00, 2025-01-14 13:30 ve 15:00, 2025-01-29 01:30, 2025-08-29 06:30 UTC) -> Binance'in kendi 1m ve 15m dosyaları arasındaki tutarsızlık (borsa geneli olay), türetme hatası değil. Araca bilinen istisna listesi eklendi; karar: 15m için Binance'in 15m kline'ı esas (canlıyla aynı kaynak). Diğer zaman dilimleri (5m..1d) referansları indirilmediği için karşılaştırılmadı.",
+   "commits": [],
+   "tests": [
+    "tests/test_mqtp_data005.py (6)",
+    "arşiv/aday testleri yeşil (182)"
+   ]
+  },
+  {
+   "code": "DATA-006",
+   "phase": "DATA",
+   "title": "RAM cache, ring buffer, Parquet ve DuckDB.",
+   "status": "Geliştirildi (disk yolları ve ölçüm hedef PC'de)",
+   "decision": "GELİŞTİR",
+   "existing": "RAM: motor bellek sınırları var (memory_klines 400, memory_packets 50, kuyruk sınırları), gc.freeze. Disk: her şey tek data/ klasöründe (SQLite *.db, ham kayıt gzip JSON-satır ~52 GB, news.db); katman, taşıma, yedek, Parquet/DuckDB yoktu.",
+   "result": "Disk rolleri karara bağlandı (MQTP_DONANIM.md 'Disk rolleri'; kullanıcı: 1,8 TB eski WD Green yavaş, USB 3.0 harici daha hızlı): SSD = canlı yol + sıcak veri; WD Green = yalnız yeniden indirilebilir/üretilebilir veri (Binance zip arşivi, Parquet göl); USB harici = yeri doldurulamaz verinin yedeği; Drive = site dışı. data_agent/tiering.py: ham gün klasörleri raw_hot_days (14) sonra raw_cold_dir'e kopyala + SHA-256 doğrula + sil; bugün/dün hiç taşınmaz; backup_dir ayarlıysa yedekte olmayan gün taşınmaz (eski diskte tek kopya yok). Yedek: ham dosyalar artımlı (doğrulamalı), *.db günlük SQLite çevrimiçi yedek + quick_check, backup_keep_days. USB yoksa iş atlanır, durum /api/metrics storage_tiers'ta; canlı yol etkilenmez (ayrı iş parçacığı, saatlik). REPLAY sıcak + soğuk kökü birlikte okur. data_agent/lake.py: doğrulanmış klines zip'lerinden Parquet (zstd, kaynak SHA-256 meta verisinde, artımlı), DuckDB her zaman sınırlı (memory_limit 2 GiB, threads 4, geçici dosya gölde). Paketler isteğe bağlı (requirements-lake.txt; CI kuruyor). RAM/GC: nesne sayısını azaltma (Decimal -> float vb.) doğruluğa dokunduğu için burada yapılmadı; hedef PC'de GC ölçülür, gerekirse ayrı görev. Backtest'in gölü kullanması BT fazında.",
+   "commits": [],
+   "tests": [
+    "tests/test_mqtp_data006.py (7)",
+    "replay/metrics/config + DATA-001..005 yeşil (204)"
+   ]
+  },
+  {
+   "code": "DATA-007",
+   "phase": "DATA",
+   "title": "Eksik, gecikmiş, tekrarlanmış ve hatalı veri tespiti.",
+   "status": "Geliştirildi (gerçek veriyle ölçüm hedef PC'de)",
+   "decision": "TUT + GELİŞTİR",
+   "existing": "Tespit zaten geniş (TUT): EKSİK - kline boşluğu (KLINE_GAP + REST onarım), aggTrade kimlik boşluğu (agg_missing + REST onarım), derinlik sıra boşluğu (BOOK_SEQUENCE_GAP, yeniden senkron), funding/OI eksikliği; GECİKMİŞ - akış bayatlığı (QUOTE/MARK/BOOK/OI_STALE, KLINE_STREAM_STALE), yerel işlem gecikmesi (LOCAL_PROCESSING_LAG), saat sapması (CLOCK_SKEW), sıra dışı olay (OUT_OF_ORDER sayaç + log); TEKRAR - aggTrade kimliği, kline kapanışı (dup_closed; içerik farklıysa düzeltme yolu), derinlik u, arşiv satırları; HATALI - OHLC tutarsızlığı (OHLC_INVALID), bozuk/eksik alan (MALFORMED_PAYLOAD), kesişen defter (CROSSED_BOOK), WS kline ile REST kline farkı (SOURCE_MISMATCH / LATE_CORRECTION), sıfır payda, arşiv SHA-256 ve CSV denetimi. Eksik olan: işlem akışının (aggTrade) bar bazında EKSİKSİZ geldiğinin Binance'in kendi sayılarıyla kanıtı.",
+   "result": "İşlem mutabakatı: kapanan her barda kline'ın hacim (v), işlem sayısı (n) ve taker alış hacmi (V) ile o barda alınan aggTrade'lerin toplamı (q, l-f+1, m=false olanların q'su) Decimal ile birebir karşılaştırılır. MATCH / MISMATCH (farkı alan alan kaydedilir + uyarı logu) / PARTIAL (oturumun ilk barı: öncesi bilinemez) / REPAIR_PENDING (kimlik boşluğu onarılıyor). REST ile onarılan işlemler de bara eklenir (kimlik aralığı tekil, çift sayım yok). Yalnız GÖZLEM: paket, hazır olma ve karar değişmez; politika (ör. MISMATCH'te giriş engeli) hedef PC'de gerçek oran ölçüldükten sonra. Görünürlük: /api/metrics trade_reconcile (toplamlar, eşleşme oranı, sembol başına uyuşmazlık, son farklar), data001_report 1.3. Kabul (hedef PC): çekirdek BTC/ETH'de MATCH oranı >= %99,9; her MISMATCH açıklanabilir olmalı. | Hedef PC: MATCH %94,2 (5625/5969), MISMATCH 344 (çoğu işlem sayısı 1-11 fark, BTC/ETH/INIT yoğun), REPAIR_PENDING 395, PARTIAL 72 -> KABUL DEĞİL. Şüphe: karşılaştırma yarışı - bar kapanış kline'ı (market bağlantısı) son aggTrade'lerden (public bağlantısı) önce işleniyor olabilir; karşılaştırma barın sonunu geçen ilk aggTrade görülünce yapılmalı. Ölçüm düzeltmesi gerekli. | Çevrimdışı kanıt (tools/data007_check, Binance arşivi 18.12.2026): arşivin KENDİSİNDE de aggTrades ile 15m kline birebir değil - BTCUSDT 63/96, INITUSDT 29/96 bar farklı; aggTrade trade-id aralıklarında boşluk (BTC 459, INIT 622) -> işlem sayısı (l-f+1) kline sayısıyla aynı tanım değil; hacim farkları komşu barda ters işaretle kapanıyor (sınırdaki aggTrade kline'da bölünüyor). Canlı %94 veri kaybı DEĞİL, karşılaştırma tanımı. Yeni kural: işlem sayısı karşılaştırılmaz (yalnız sayılır), hacim + taker alış birikimli farkla: 0 -> MATCH, ilk açılış -> BOUNDARY, iki bar açık -> MISMATCH. Araç birikimli özet de verir. | Ara ölçüm (yeni kural): MATCH %94,2 -> %99,80 (3979 / 3987), MISMATCH 8 (hepsi iki bar arayla kapanan birikim: arada AGG_BEHIND zinciri kesmiş), AGG_BEHIND 842 (işlem akışı kline'dan geride - işleme gecikmesi). Düzeltme: AGG_BEHIND barı artık BEKLER (en çok 4 bar) ve işlem akışı bar sonunu geçince sırayla karşılaştırılır; geç gelen işlemler de sayılır.",
+   "commits": [],
+   "tests": [
+    "tests/test_mqtp_data007.py (6)",
+    "motor/yardımcı testleri yeşil (249)"
+   ]
+  },
+  {
+   "code": "DATA-008",
+   "phase": "DATA",
+   "title": "Reconnect, backfill, exponential backoff, rate-limit, REST fallback.",
+   "status": "Geliştirildi (gerçek kopmalarla doğrulama hedef PC'de)",
+   "decision": "TUT + GELİŞTİR",
+   "existing": "TUT: WS üstel geri çekilme + jitter (1 sn -> 60 sn), 23 sa'te rastgele yenileme, 30 sn sessizlikte kopma; REST RateGate (exchangeInfo ağırlık sınırı x 0,5, X-MBX-USED-WEIGHT, 429/418 + Retry-After, grup pencereleri), istek yeniden denemesi (backoff_s), sembol başına REST hata bayrağı; onarım/geri doldurma: kline boşluğu, aggTrade kimlik boşluğu, derinlik anlık görüntüsü, eylem kuyruğu birleştirme ve yayma; premiumIndex 5 dk'da bir. SORUN (DATA-001): geri çekilme her başarılı bağlanışta 1 sn'ye dönüyordu -> 1-10 sn ayakta kalan bağlantılar hızlı döngüde art arda kopuyordu; WS düşükken mark fiyatı 5 dk'ya kadar eskiyebiliyordu (T13 girişleri durdurur).",
+   "result": "Geri çekilme yalnız bağlantı ws.stable_after_s (60 sn) ayakta kaldıysa başa döner; kısa ömürlü bağlantıda katlanır (2, 4, 8 ... 60 sn); planlı 24 sa yenilemesi başlangıç beklemesiyle. Bağlantı denemesi bütçesi: süreç başına 5 dk'da en çok 100 (Binance IP sınırı 300; ana + ağ süreci = 200); dolarsa beklenir ve sys.error ws_connect_budget_wait kaydı, deneme atlanmaz. Kopma kaydına sonraki bekleme süresi ve kopma anındaki döngü gecikmesi / GC (host) eklendi -> yavaş okuyan istemci hipotezi hedef PC'de doğrudan sınanır. REST mark yedeği: piyasa bağlantısı düşük ve mark 3 sn'den eskiyse 5 sn'de bir premiumIndex (tek sembol ağırlık 1, çoksa toplu ağırlık 10); motor taze WS mark'ını her zaman tercih eder; yerel gecikmede (bağlantı ayakta) REST'e gidilmez. Ayarlar: ws.stable_after_s, ws.max_connects_per_5m, rest.mark_fallback(_s/_after_ms). | Hedef PC: 20 beklenmedik kopma (hepsi public/scan-public, IncompleteReadError/ConnectionReset), market bağlantıları kopmadı; 6 planlı 24 sa yenileme. 19.12 ~03:34 TR'de bütün public bağlantılar 4 sn içinde birlikte koptu (ağ/Binance olayı; Wi-Fi). 418/429 yok. | Ara ölçüm: 19 beklenmedik kopma, hepsi public/scan-public (IncompleteReadError), market bağlantıları hiç kopmadı; 20.12 ~09:09 ve ~09:57 TR kümeleri (bütün public bağlantılar birlikte) -> ağ/Binance olayı; kümede kısa ömürlü yeniden bağlanmalar geri çekilmeyi 60 sn'ye çıkardı.",
+   "commits": [],
+   "tests": [
+    "tests/test_mqtp_data008.py (5)",
+    "ws/feed/scan/DATA testleri yeşil (166)"
+   ]
+  },
+  {
+   "code": "DATA-009",
+   "phase": "DATA",
+   "title": "Funding, Open Interest, Mark Price, Index Price, Basis.",
+   "status": "Geliştirildi (gerçek arşivle doğrulama hedef PC'de)",
+   "decision": "TUT (canlı) + GELİŞTİR (geçmiş)",
+   "existing": "Canlı pakette beşi de var (TUT): mark + index + mark-index baz (bps; sıfır paydada açık neden), yayınlanan fonlama oranı + sonraki fonlama zamanı + kalan süre + fonlama aralığı (fundingInfo ya da geçmişten türetilmiş, varsayılmıyor), ödenmiş fonlama geçmişi (vade takibi + yeniden deneme), OI (60 sn REST, birim doğrulanmadı notu) + 15 dk OI değişimi (openInterestHist), mark için WS -> REST premiumIndex sırası. Bayatlık nedenleri (MARK_STALE, OI_STALE, FUNDING_HISTORY_PENDING, OI_HIST_UNAVAILABLE). Eksik: backtest için bu verilerin GEÇMİŞİ yok (yalnız 15m mum).",
+   "result": "Veri gölüne geçmiş: fundingRate (aylık: calc_time, funding_interval_hours, last_funding_rate), metrics (günlük, 5 dk: sum_open_interest, sum_open_interest_value, üst trader ve tüm hesap L/S oranları, taker L/S hacim oranı), markPriceKlines / indexPriceKlines / premiumIndexKlines (her aralık; prim negatif olabildiği için fiyat pozitifliği bu türde aranmaz, yüksek/düşük tutarlılığı aranır). Başlık sütunlarına göre okunur; beklenen sütun yoksa dosya HATA (tahmin yok); boş hücre NULL (0 değil). Komut satırı: python -m data_agent.lake. metrics sütunları Binance deposundaki örnekle doğrulandı; fundingRate sütun adları hedef PC'de gerçek dosyayla doğrulanacak (farklıysa araç hata verir, düzeltilir). Canlı paket değişmedi. Backtest'in bunları kullanması BT/strateji fazında. | Hedef PC 19.12.2026: göl G:\\BotArchive\\Kripto\\lake kuruldu (BTCUSDT/ETHUSDT, 2024-01..2026-12; klines 1m/15m, markPrice/premiumIndex 15m, fundingRate, metrics), hatasız -> fundingRate ve metrics sütun adları gerçek dosyalarla doğrulandı.",
+   "commits": [],
+   "tests": [
+    "tests/test_mqtp_data009.py (3)",
+    "DATA-004/005/006 yeşil"
+   ]
+  },
+  {
+   "code": "DATA-010",
+   "phase": "DATA",
+   "title": "Aggregate Trades, CVD, spread, Order Book Imbalance ve likidasyon.",
+   "status": "Geliştirildi (gerçek akışla doğrulama hedef PC'de)",
+   "decision": "TUT (spread, defter dengesizliği, kline taker) + EKLE (aggTrade delta/CVD, likidasyon)",
+   "existing": "aggTrade akışı + kline ile birebir mutabakat (DATA-007), quote + bar spread'i (spread_bar, kapsama >= %90), defter bantları 10/25 bps ve bant başına book_imbalance (book_bands), kline'dan taker_imbalance; S10 stratejisi CVD'yi kline taker alanlarından hesaplıyor. Likidasyon verisi yoktu.",
+   "result": "Pakete iki canlı özellik: (1) trade_flow: aggTrade'den bar delta'sı (2 x alıcı agresif - hacim) ve kesintisiz CVD. Yalnız bar kline ile BİREBİR (MATCH) uyuştuysa geçerli; PARTIAL/MISMATCH/REPAIR_PENDING barda geçersiz ve CVD zinciri sıfırlanır (yanlış birikim yok). (2) liquidations: tüm piyasa likidasyon akışı !forceOrder@arr (/market, tek akış, coin sayısından bağımsız yük); bar başına uzun/kısa adet ve USDT (ortalama fiyat x dolan miktar). Binance sembol başına 1000 ms'de yalnız son tasfiyeyi ittiği için değer ALT SINIR (pakette not). Bağlantı barın tamamında açık değilse PARTIAL_INTERVAL / NOT_OBSERVED; gözlenen sıfır geçerli değerdir. İzlenmeyen coin kayıtları yok sayılır. Ayar: market_data.liquidations (varsayılan açık). Özellikler zorunlu listede değil: kararı ya da hazır olma durumunu değiştirmez; strateji kullanımı ve geçmiş likidasyon (Binance arşivinde USD-M için yok) sonraki fazlarda.",
+   "commits": [],
+   "tests": [
+    "tests/test_mqtp_data010.py (7)",
+    "tam paket 1205 yeşil"
+   ]
+  },
+  {
+   "code": "DATA-011",
+   "phase": "DATA",
+   "title": "EventBus ile tek veri alımı ve bütün ajanlara dağıtım.",
+   "status": "Geliştiriliyor (2. dilim: çok çekirdek - kod ve testler hazır, hedef PC denemesi bekliyor)",
+   "decision": "TUT (tek alım + doğrudan karar yolu) + GELİŞTİR (yan tüketiciler için veri yolu)",
+   "existing": "Veri zaten tek yerden alınıyor (runner/feedproc -> Pipeline -> Engine); karar zinciri Engine -> Orkestratör -> ajanlar doğrudan çağrı. Yan tüketiciler tek bir 'listener' zinciriyle besleniyordu (arayüz + bildirim aynı fonksiyonda; biri hata verirse diğeri de atlanıyordu, hata sessizce yutuluyordu).",
+   "result": "1. dilim: data_agent/eventbus.py - adlı aboneler, event_type filtresi, sync / thread kipleri (thread abone kendi sınırsız kuyruğunda; yayıncıyı bekletmez), hiçbir kayıt düşürülmez (yüksek su uyarısı), sıra korunur, abone hatası yalıtılır ve sayılır; metrics_view 'eventbus'. Pipeline yayınları veri yoluna gider; pipeline.listener geriye uyumlu. Arayüz ve bildirim ayrı aboneler. Karar yolu bilinçli olarak veri yolunun dışında (gecikme). Sonraki dilim: süreçler arası yayın (ayrı analiz/ML süreçleri, hisse botundan bağımsız) ve kayıt (persist) aboneliği - hedef PC ölçümüne göre. | 2. dilim (Seçenek A, MQTP_DATA011_TASARIM.md): mirror.py (sembol özeti + ana süreç aynası), shard.py (atama, yönlendirme), sharded.py (ShardedEngine cephesi; inproc / process), workerproc.py (veri işçisi süreci: kendi WS'ini okur+uygular, REST ana süreçteki tek aracıdan, ham kayıt işçi dosyası, 250 ms özet, işçiler arası yayılım, ölen işçiyi yeniden başlatma + genel kayıtları yeniden gönderme + geçmişi tohumlama + bağlantıları yeniden açma), rawstore çok dosyayı zamana göre birleştirerek okur. Ayar: performance.data_workers (0 = tek motor, varsayılan), data_worker_transport inproc|process. Kanıt: altın test (4 sembol, 1/2/3 motor ve 2 gerçek süreç: paketler birebir), tüm paket 3 motorlu cepheyle yeşil (CI işi linux-data-workers), LiveRunner process taşımasıyla açılış/kapanış, işçi öldürülünce yeniden başlama. Sağlık: 'veri işçileri' kontrolü; data001_report data_workers + /api/health. Bilinen sınır: arayüz mum grafiği işçili düzende son mumlar; olay listesi (incidents_view) işçiden henüz gelmiyor (kalıcı kayıtlar ve rapor etkilenmez). | Hedef PC 30 dk deneme (20.12 22:35-23:01, data_workers 4, process): 4 işçi canlı, 0 yeniden başlama, 0 kopma, 71 sembol; ana süreç GC tam toplama ort 1038 -> 115 ms; paket->karar ort 0,82 -> 0,54 sn, P95 1,6 -> 1,1 sn; bellek 2,0 -> 1,1 GB (6 süreç); mutabakat MATCH 68/68 (AGG_BEHIND 0). Kapanış->paket değişmedi (ort 2,8 / P95 4,8 sn): paket kesim anı = kline kapanış mesajının ALINIŞI + 2 sn bekleme; Binance kapanış mesajı ort ~0,8 / P95 ~2,8 sn geç geliyor -> 'kapanış->karar P95 < 3 sn' bu tasarımla ulaşılamaz (kabul ölçütü kullanıcıyla yeniden tanımlanacak). Bulunan: işçi CPU'sunun çoğu özet üretimi (her 250 ms tüm semboller, tam defter kopyası) -> en iyi 50 seviye doğrudan (LocalBook.top), taranan semboller 1 sn, defter yalnız değişince.",
+   "commits": [],
+   "tests": [
+    "tests/test_mqtp_data011.py (4)",
+    "tam paket 1211 yeşil"
+   ]
+  },
+  {
+   "code": "DATA-012",
+   "phase": "DATA",
+   "title": "Sağlık paneli, zaman senkronizasyonu, kesinti ve geçiş testleri.",
+   "status": "Geliştiriliyor (1. dilim: mqtp-data011 dalı; hedef PC kesinti/geçiş testleri sonra)",
+   "decision": "TUT (ayrıntılı /api/metrics) + EKLE (tek bakış sağlık özeti)",
+   "existing": "/api/metrics çok ayrıntılı (bağlantılar, REST ağırlığı, döngü gecikmesi, GC, e2e gecikme, mutabakat, disk katmanı) ama tek bir 'sağlıklı mı' cevabı yoktu; saat sapması paket kalitesine giriyordu (CLOCK_SKEW) ama panelde görünmüyordu; süreç belleği ölçülmüyordu.",
+   "result": "memobot/health.py + GET /api/health + Sistem sekmesinde 'Sistem sağlığı' tablosu: saat (Binance sapması, tek ölçümün ±RTT/2 belirsizliğiyle), çekirdek/tarama WebSocket, karar gecikmesi (DATA-001 kabul eşikleri), olay döngüsü + GC, sembol hazır/geride, işlem mutabakatı (>= 100 bar, %99,9), EventBus abone hatası/dolan kuyruk, canlı süreç belleği (psutil; bütçe 4 GB), disk boş alanı (canlı/soğuk/yedek; yedek klasörü yoksa uyarı). OK/WARN/FAIL/UNKNOWN; ölçülmeyen 0 sayılmaz. Salt okunur. requirements.txt: psutil. Kalan: kesinti ve geçiş testleri (ağ kesintisi, USB yedek diski yok, yeniden başlatma, dal güncellemesi) hedef PC'de. | 2. dilim (kesinti/geçiş otomatik testleri, tests/test_mqtp_data012_transitions.py): güncelleyici ve bekçi o anki dalı izler (mqtp; ayrık HEAD -> main), saat kayması sınırı aşınca paketlerde CLOCK_SKEW + sağlık FAIL / küçük sapma temiz, bar ortasında market bağlantısı kopunca paket READY değil + likidasyon geçersiz + sağlık FAIL. Mevcut kapsam tekrarlanmadı: USB yedek yok (DATA-006), güncelleme/geri alma/kirli ağaç (supervisor), açılış uzlaştırması (binance_demo), veri işçisi çökmesi (DATA-011). Kalan: hedef PC'de elle oturum (kablo, USB, yeniden başlatma). | Saat ölçümü düzeltmesi: hedef PC'de Binance farkı ~470-530 ms (NTP 27 ms) - urllib her istekte yeni TCP+TLS açıyor, gönderim anı el sıkışmayı içeriyordu -> tahmin kayık. Yeni: aynı bağlantıda iki /fapi/v1/time, ikincisi ölçülür (rest.time_probe, ağırlık 2); başarısızsa eski yöntem.",
+   "commits": [],
+   "tests": [
+    "tests/test_mqtp_data012.py (7)",
+    "tam paket 1218 yeşil"
+   ]
+  },
+  {
+   "code": "RES-001",
+   "phase": "RES",
+   "title": "35 model için standart arayüz ve merkezi envanter.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RES-002",
+   "phase": "RES",
+   "title": "Girdi, çıktı, parametre ve sürüm kayıtları.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RES-003",
+   "phase": "RES",
+   "title": "Champion–Challenger karşılaştırma altyapısı.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RES-004",
+   "phase": "RES",
+   "title": "Gölge mod alternatif sinyal, boyut ve risk kararları.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RES-005",
+   "phase": "RES",
+   "title": "Aynı veri ve koşullarda kontrollü A/B deneyleri.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RES-006",
+   "phase": "RES",
+   "title": "Model aileleri karşılaştırması ve gereksiz modellerin ayrıştırılması.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RES-007",
+   "phase": "RES",
+   "title": "Aktivasyon, devre dışı bırakma, sürüm ve rollback.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RES-008",
+   "phase": "RES",
+   "title": "Araştırma paneli ve otomatik rapor.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "VAL-001",
+   "phase": "VAL",
+   "title": "In-Sample, Validation ve dokunulmamış OOS ayrımı.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "VAL-002",
+   "phase": "VAL",
+   "title": "Rolling ve Anchored Walk-Forward.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "VAL-003",
+   "phase": "VAL",
+   "title": "Purged K-Fold, Embargo, CPCV.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "VAL-004",
+   "phase": "VAL",
+   "title": "PBO, DSR, PSR ve çoklu hipotez düzeltmeleri.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "VAL-005",
+   "phase": "VAL",
+   "title": "Monte Carlo, Block Bootstrap ve güven aralıkları.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "VAL-006",
+   "phase": "VAL",
+   "title": "Parametre hassasiyeti, kararlılık ve overfitting.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "VAL-007",
+   "phase": "VAL",
+   "title": "Komisyon, funding, slippage, spread, likidite maliyetleri.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "VAL-008",
+   "phase": "VAL",
+   "title": "Look-ahead, survivorship, data leakage ve canlı/backtest tutarlılığı.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "VOL-001",
+   "phase": "VOL",
+   "title": "Mevcut pozisyon büyüklüğü referansının sabitlenmesi.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "VOL-002",
+   "phase": "VOL",
+   "title": "ATR, EWMA, GARCH, EGARCH, GJR-GARCH karşılaştırması.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "VOL-003",
+   "phase": "VOL",
+   "title": "Volatility Targeting, dinamik kaldıraç ve boyut.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "VOL-004",
+   "phase": "VOL",
+   "title": "Sabit stop ve TP ile gölge alternatif pozisyon karşılaştırması.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "VOL-005",
+   "phase": "VOL",
+   "title": "Ekonomik fayda, risk sınırları ve kontrollü aktivasyon.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "REG-001",
+   "phase": "REG",
+   "title": "Mevcut HMM’nin matematiksel ve ekonomik performansı.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "REG-002",
+   "phase": "REG",
+   "title": "HMM, GMM, Markov Switching ve kural tabanlı modeller.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "REG-003",
+   "phase": "REG",
+   "title": "Strategy-Regime Performance Matrix.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "REG-004",
+   "phase": "REG",
+   "title": "Soft Filter, Hard Filter ve dinamik ağırlıklandırma.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "REG-005",
+   "phase": "REG",
+   "title": "Rejim geçişi, belirsizlik ve yanlış veto oranı.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "PROB-001",
+   "phase": "PROB",
+   "title": "Sinyal, piyasa koşulu ve işlem sonucunun standardizasyonu.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "PROB-002",
+   "phase": "PROB",
+   "title": "Logistic ve Isotonic Calibration karşılaştırması.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "PROB-003",
+   "phase": "PROB",
+   "title": "Brier Score, Log Loss, ECE, Reliability Diagram.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "PROB-004",
+   "phase": "PROB",
+   "title": "Expected Value Engine; komisyon, funding, slippage dahil.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "PROB-005",
+   "phase": "PROB",
+   "title": "Bayesian Probability ve belirsizlik aralıkları.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "PROB-006",
+   "phase": "PROB",
+   "title": "Kalibre olasılık ve EV’nin orkestratöre gölge entegrasyonu.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RISK-001",
+   "phase": "RISK",
+   "title": "Ledoit-Wolf, EWMA ve klasik kovaryans.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RISK-002",
+   "phase": "RISK",
+   "title": "Dinamik korelasyon, kümeler ve yoğunlaşma riski.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RISK-003",
+   "phase": "RISK",
+   "title": "VaR, CVaR ve Expected Shortfall.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RISK-004",
+   "phase": "RISK",
+   "title": "Monte Carlo ve Block Bootstrap sermaye riski.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RISK-005",
+   "phase": "RISK",
+   "title": "Fractional Kelly, risk bütçesi ve toplam pozisyon limitleri.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RISK-006",
+   "phase": "RISK",
+   "title": "BTC/ETH beta, funding, liquidation distance ve stres.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "RISK-007",
+   "phase": "RISK",
+   "title": "CUSUM, drawdown, drift ve otomatik risk azaltma.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ALPHA-001",
+   "phase": "ALPHA",
+   "title": "Merkezi Feature Store ve faktör kütüphanesi.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ALPHA-002",
+   "phase": "ALPHA",
+   "title": "Momentum, reversal, volatilite, likidite, hacim.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ALPHA-003",
+   "phase": "ALPHA",
+   "title": "Funding, carry, basis, Open Interest, order flow.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ALPHA-004",
+   "phase": "ALPHA",
+   "title": "Standardizasyon, winsorization, neutralization ve korelasyon.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ALPHA-005",
+   "phase": "ALPHA",
+   "title": "IC, Rank IC, ICIR, decay, turnover.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ALPHA-006",
+   "phase": "ALPHA",
+   "title": "Linear, Ridge, Lasso, ElasticNet, LightGBM ile getiri tahmini.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ALPHA-007",
+   "phase": "ALPHA",
+   "title": "Multi-Factor Alpha Score ve SM24 karşılaştırması.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "STAT-001",
+   "phase": "STAT",
+   "title": "S17 ve S19 matematiksel ve ekonomik denetimi.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "STAT-002",
+   "phase": "STAT",
+   "title": "Engle-Granger, Johansen, ADF, KPSS, half-life ile çift seçimi.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "STAT-003",
+   "phase": "STAT",
+   "title": "Kalman Filter ve Rolling OLS ile dinamik hedge ratio.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "STAT-004",
+   "phase": "STAT",
+   "title": "PCA Residual Mean Reversion, Ornstein-Uhlenbeck ve basket.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "STAT-005",
+   "phase": "STAT",
+   "title": "Funding, iki bacaklı emir riski, cointegration breakdown ve likidite.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "PORT-001",
+   "phase": "PORT",
+   "title": "Equal Weight ve mevcut dağıtım referansı.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "PORT-002",
+   "phase": "PORT",
+   "title": "Mean-Variance, Minimum Variance, Maximum Diversification.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "PORT-003",
+   "phase": "PORT",
+   "title": "Risk Parity, HRP, HERC.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "PORT-004",
+   "phase": "PORT",
+   "title": "CVaR, Robust Optimization, Black-Litterman.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "PORT-005",
+   "phase": "PORT",
+   "title": "Stratejiler ve coinler arasında iki katmanlı sermaye dağıtımı.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "PORT-006",
+   "phase": "PORT",
+   "title": "Long/short exposure, kaldıraç, korelasyon, funding, likidite, turnover kısıtları.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "PORT-007",
+   "phase": "PORT",
+   "title": "Dinamik rebalancing, minimum emir ve güvenli fallback.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ML-001",
+   "phase": "ML",
+   "title": "Triple-Barrier Labeling ve sonuç etiketleme.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ML-002",
+   "phase": "ML",
+   "title": "Logistic, Random Forest, XGBoost, LightGBM, CatBoost karşılaştırması.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ML-003",
+   "phase": "ML",
+   "title": "Meta-Labeling ile kabul, ret veya boyut azaltma.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ML-004",
+   "phase": "ML",
+   "title": "Feature Importance, SHAP ve açıklanabilirlik.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ML-005",
+   "phase": "ML",
+   "title": "Rolling training, drift ve yeniden eğitim politikası.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ML-006",
+   "phase": "ML",
+   "title": "Gölge mod ekonomik performans doğrulaması.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "NEWS-001",
+   "phase": "NEWS",
+   "title": "FinBERT ve mevcut gölge mod performans incelemesi.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "NEWS-002",
+   "phase": "NEWS",
+   "title": "Coin, konu, önem, kaynak güvenilirliği ve yenilik sınıflandırması.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "NEWS-003",
+   "phase": "NEWS",
+   "title": "Event Study: 15M, 1H, 4H, 24H anormal getiriler.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "NEWS-004",
+   "phase": "NEWS",
+   "title": "Duygu, makro olaylar, likidasyon ve erişilebilir on-chain faktörleri.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "NEWS-005",
+   "phase": "NEWS",
+   "title": "Haber filtresi ve duygu faktörlerinin gölge orkestratör entegrasyonu.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "EXEC-001",
+   "phase": "EXEC",
+   "title": "Sinyal, emir ve gerçekleşme fiyatı farkları.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "EXEC-002",
+   "phase": "EXEC",
+   "title": "Spread, slippage, maker/taker, funding, Implementation Shortfall.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "EXEC-003",
+   "phase": "EXEC",
+   "title": "Market, Limit, Post-Only ve uygun TWAP/VWAP.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "EXEC-004",
+   "phase": "EXEC",
+   "title": "ATR, EWMA, GARCH, piyasa yapısı, MFE/MAE stop/TP/trailing.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "EXEC-005",
+   "phase": "EXEC",
+   "title": "Reconciliation, idempotency, kısmi gerçekleşme, kesinti ve acil durum.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ORCH-001",
+   "phase": "ORCH",
+   "title": "Mevcut ve Quant orkestratör karşılaştırması.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ORCH-002",
+   "phase": "ORCH",
+   "title": "Teknik sinyal, faktör, rejim, olasılık, EV, haber, likidite birleştirme.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ORCH-003",
+   "phase": "ORCH",
+   "title": "Sinyal korelasyonu ve mükerrer bilgi puanlamasının engellenmesi.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ORCH-004",
+   "phase": "ORCH",
+   "title": "Rolling performans ve rejime göre ağırlıklandırma.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ORCH-005",
+   "phase": "ORCH",
+   "title": "Quant Opportunity Radar: net getiri, güven, risk sıralaması.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "ORCH-006",
+   "phase": "ORCH",
+   "title": "Karar açıklaması, veto, model katkısı ve fallback.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "AUTO-001",
+   "phase": "AUTO",
+   "title": "RD-Agent ve Qlib izole kurulum ve test.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "AUTO-002",
+   "phase": "AUTO",
+   "title": "Otomatik faktör keşfi ve hipotez üretimi.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "AUTO-003",
+   "phase": "AUTO",
+   "title": "Optuna’yı model/faktör optimizasyonuna genişletme.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "AUTO-004",
+   "phase": "AUTO",
+   "title": "Adayları backtest, OOS, PBO, DSR ve güvenlik kapılarına gönderme.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "AUTO-005",
+   "phase": "AUTO",
+   "title": "Champion–Challenger değerlendirme ve onay adayları.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "AUTO-006",
+   "phase": "AUTO",
+   "title": "Araştırma bütçesi, mükerrer deney kontrolü, insan onayı, geçmiş.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "INFRA-001",
+   "phase": "INFRA",
+   "title": "Yerel sunucu ve GitHub görev dağılımı.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "INFRA-002",
+   "phase": "INFRA",
+   "title": "NumPy, Numba, Polars, multiprocessing, async benchmark.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "INFRA-003",
+   "phase": "INFRA",
+   "title": "Model cache, incremental calculation, job queue ve öncelik.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "INFRA-004",
+   "phase": "INFRA",
+   "title": "GitHub Actions CI/CD, test, dependency pinning, model artifact.",
+   "status": "Geliştiriliyor",
+   "decision": "YENİ",
+   "existing": "Yalnız bulut optimizasyon workflow'u vardı; test CI'ı yoktu.",
+   "result": "CI kuruldu: Linux (zorunlu, 1131 test yeşil) + Windows/Python 3.15 (bilgi amaçlı). İlk koşular 1 gerçek hata (kısmi dolum defteri olmayan pozisyonda KeyError) ve 2 kilitlenen/Windows'a özgü test yakaladı. Açık: Windows'ta startup_page soket testi (xfail).",
+   "commits": [],
+   "tests": [
+    "CI: .github/workflows/ci.yml"
+   ]
+  },
+  {
+   "code": "INFRA-005",
+   "phase": "INFRA",
+   "title": "Watchdog, secrets, yedekleme, rollback, kaynak limitleri ve kesinti.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "REP-001",
+   "phase": "REP",
+   "title": "Quant Model Registry ve 35 model durum paneli.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "REP-002",
+   "phase": "REP",
+   "title": "Champion–Challenger, equity curve, risk ve ekonomik fayda.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "REP-003",
+   "phase": "REP",
+   "title": "Günlük JSON/Markdown Quant araştırma bölümleri.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "REP-004",
+   "phase": "REP",
+   "title": "GitHub Issues ile görev, deney ve model takibi.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "REP-005",
+   "phase": "REP",
+   "title": "Telegram bildirimleri, onay adayları, veri ve drift uyarıları.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "LIVE-001",
+   "phase": "LIVE",
+   "title": "Champion ve risk parametrelerini sabitleme.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "LIVE-002",
+   "phase": "LIVE",
+   "title": "Tarihsel replay, gölge mod ve alternatif portföy simülasyonu.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "LIVE-003",
+   "phase": "LIVE",
+   "title": "Binance Demo/Testnet entegrasyon ve emir testleri.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "LIVE-004",
+   "phase": "LIVE",
+   "title": "Açık onayla sınırlı sermaye ve yetkide Canary.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "LIVE-005",
+   "phase": "LIVE",
+   "title": "Sürekli performans, risk, emir takibi, kill switch, rollback.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  },
+  {
+   "code": "LIVE-006",
+   "phase": "LIVE",
+   "title": "Tam sistem doğrulaması ve kontrollü üretim kullanımı.",
+   "status": "Planlandı",
+   "decision": null,
+   "existing": null,
+   "result": null,
+   "commits": [],
+   "tests": []
+  }
+ ]
+}
