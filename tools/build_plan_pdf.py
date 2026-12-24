@@ -157,7 +157,9 @@ def s1():
              ["25.12.2026", "N1 kodu n1-veri dalında yazıldı (ilk 100 evren, abonelik, ısınma, kalite, ölçüm, K1, funding/OI, "
                             "toplu geçmiş veri, defter + likidasyon özellikleri, toplu WS aboneliği). 24 saat kabul bekliyor."],
              ["25.12.2026", "Kullanıcı: MQTP çalışma düzeni + repo araştırması + bütün amaçlar korunacak; UI-V2 bağlama, LIVE "
-                            "hazırlığı ve dosya düzeni plana girecek → bu belge (v2.0)."]], [0.16, 0.84])]
+                            "hazırlığı ve dosya düzeni plana girecek → bu belge (v2.0)."],
+             ["25.12.2026", "Kullanıcı: erken canlı yolu (strateji başına), olgunluk eşikleri, Demo doluş gerçekçiliği, 'bot yanıt "
+                            "vermiyor' uyarısı ve tarihli ara hedefler plana doğrudan eklendi; UI'da 'çalışmayan öğe yok' kuralı."]], [0.16, 0.84])]
     s += [P("N0/N1'de hedef PC'de görülen gerçek bulgular (plan kararlarını etkiler)", "h2")]
     s += B(["Nautilus 1.231 Binance WS istemcisi her akış için ayrı SUBSCRIBE gönderiyor ve hız sınırlamıyor → "
             "Binance'in 10 msj/sn/bağlantı sınırı aşılır. Çözüm: <b>ws_batch</b> yaması (≤100 akış/mesaj, ≤4 msj/sn; "
@@ -447,7 +449,7 @@ def s9():
             "Geçiş bir <b>yapılandırma + onay</b> olayıdır, yeniden yazım değil.")]
     s += [T([["Konu", "Bugün (Demo)", "LIVE'da", "Hazırlık nerede"],
              ["Ortam ayrımı", "data_environment (MAINNET/DEMO), exec_environment = DEMO kilitli (ayar + kod)", "exec_environment = LIVE yalnız kilit açma prosedürüyle", "N0 (var) → LIVE-004"],
-             ["Anahtar", "DPAPI, yalnız DEMO kaydı", "Ayrı LIVE kaydı, ayrı entropi; yalnız işlem izni, para çekme izni KAPALI, IP kısıtlı", "LIVE-001"],
+             ["Anahtar", "DPAPI, yalnız DEMO kaydı", "Ayrı LIVE kaydı, ayrı entropi; yalnız işlem izni, para çekme izni KAPALI", "LIVE-001"],
              ["Emir hassasiyeti", "K1: mainnet veri, Demo emir; filtre farkı ölçülür", "Veri ve emir aynı ortam (mainnet); filtre tek kaynak", "N1-06 → N2"],
              ["Sermaye", "Demo bakiyesi", "Canary: kullanıcının belirlediği tavan (ör. toplam ≤ X USDT), işlem başı marjin ayarlanabilir", "LIVE-004"],
              ["Risk", "N-Risk + RiskEngine", "Aynı + canlıya özel daha sıkı başlangıç (canary); gevşetme yok", "N3 → LIVE"],
@@ -463,6 +465,21 @@ def s9():
             "4) UI'da yerel (127.0.0.1) iki adımlı onay: tavan + strateji listesi + 'CANLI' yazımı; uzaktan (Tailscale) açılamaz.",
             "5) Bot açılışta tüm koşulları doğrular; biri eksikse DEMO'da kalır ve nedeni yazar (fail-closed).",
             "6) Canary süresince tavan aşılamaz; tavan artışı ayrı onay. Her an tek komutla Demo'ya dönüş (rollback)."])
+    s += [P("9.2 Erken canlı yolu: strateji başına hazırlık (kullanıcı kararı, 25.12.2026)", "h2"),
+          BOX("Canlıya geçiş bütün quant fazlarının bitmesine bağlı <b>değildir</b>. Her strateji kendi başına canary adayı olur: "
+              "<b>temel fazlar N0–N8 (MS-N1) + RES-001/002 kayıt + VAL kapıları (aşağıdaki olgunluk eşikleri) + gerçekçi maliyet ölçümü "
+              "(N2-10, EXEC-001/002)</b> tamamsa LIVE-004 canary'ye girer. REG, PROB, RISK, ALPHA, STAT, PORT, ML, NEWS, ORCH, AUTO canary "
+              "sürerken gölgede devam eder ve kendi kapılarından geçtikçe canlı stratejilere eklenir. Değişmez kurallar aynen: gölge önce, "
+              "kullanıcı onayı, sermaye tavanı, gevşetme yok.")]
+    s += [P("9.3 Olgunluk eşikleri (VAL kapısı ve LIVE-001 ön koşulu; strateji başına)", "h2"),
+          T([["Ölçüt", "Eşik"],
+             ["Örneklem", "Maliyetler dahil en az 100 OOS işlem ya da en az 3 aylık OOS dönemi"],
+             ["Aşırı uyum", "Deflated Sharpe (DSR) ≥ 0,95 · PBO ≤ 0,2 · komşu parametrelerde kararlılık (VAL-006)"],
+             ["Getiri", "Maliyetli (komisyon, funding, kayma) kâr faktörü ≥ 1,2"],
+             ["Risk", "En büyük düşüş, risk limitlerinin (günlük %1,5, düşüş kilidi %6) içinde; kuyruk kaybı raporlu"],
+             ["Tutarlılık", "Demo sonuçları backtest ile tutarlı; fark N4-03/N2-10 ile açıklanmış"],
+             ["Süreç", "Gölge/Demo kaydı tamam, karar kaydı eksiksiz, kullanıcının yazılı onayı"]], [0.2, 0.8]),
+          P("Eşikler N_TASK_REGISTER.json 'live_gates' alanında tutulur; değişikliği yalnız kullanıcı yapar ve gevşetme gerekçesiyle kaydedilir.", "small")]
     return s
 
 
@@ -477,11 +494,13 @@ def s10():
              ["Birleştirme", "ORCH", "PROB, REG, ALPHA, NEWS, VOL çıktıları gölgede hazır olunca"],
              ["Otonom", "AUTO", "VAL + RES + ORCH; emir yetkisi yok"],
              ["Destek (sürekli)", "INFRA · REP", "Görevleri ilgili fazlarla birlikte"],
-             ["Canlı", "LIVE", "Stratejiler + istatistikler olgun + kullanıcı onayı"],
-             ["Son", "N9 Dosya düzeni", "LIVE öncesi tamamlanır (canlı kod düzenli repoda koşar); ara temizlikler her faz sonunda"]],
+             ["Canlı (erken yol)", "LIVE-001…004 strateji başına", "MS-N1 + RES-001/002 + VAL kapıları (§9.3) + maliyet ölçümü; diğer quant fazları canary sırasında gölgede"],
+             ["Canlı (tam)", "LIVE-005/006", "Olgunlaşan katmanlar eklendikçe; kontrollü üretim"],
+             ["Düzen", "N9 Dosya düzeni", "İlk canary'den önce kapanır (canlı kod düzenli repoda koşar); ara temizlikler her faz sonunda"]],
             [0.15, 0.5, 0.35])]
-    s += [P("Önerilen sıra (bağımlılık + değer): N1 → N2 → N3 → N4 (S20 ilk) → N5 → N7 → N8 → MS-N1 → RES → VAL → VOL ∥ REG → "
-            "PROB ∥ RISK → ALPHA → STAT ∥ EXEC → PORT → ML → NEWS → ORCH → AUTO → N9 → LIVE. N6 N2'den sonra paralel.")]
+    s += [P("Sıra: N1 → N2 → N3 → N4 (S20 ilk) → N5 → N7 → N8 → <b>MS-N1</b> → RES-001/002 → VAL → N9 → <b>LIVE canary (strateji başına, "
+            "§9.2)</b>; canary ile paralel ve gölgede: VOL ∥ REG → PROB ∥ RISK → ALPHA → STAT ∥ EXEC → PORT → ML → NEWS → ORCH → AUTO; "
+            "olgunlaşan katmanlar canlı stratejilere tek tek eklenir. N6 N2'den sonra paralel.")]
     return s
 
 
@@ -523,6 +542,8 @@ def s11():
                        ["N2-06", "Kill switch (HALTED) + elle kapatma uç noktası + otomatik tetikler", "HAZIR", "LIVE-005"],
                        ["N2-07", "N-Defter: dolum, komisyon, funding → işlem döngüsü (UI, rapor, LIVE ayrımı)", "YENİ", "EXEC-001/002"],
                        ["N2-08", "Kısmi dolum, idempotency, kesinti senaryoları (EXEC-005 kalan)", "HAZIR+test", "EXEC-005"],
+                       ["N2-10", "Demo doluş gerçekçiliği: her Demo doluşu, aynı andaki mainnet defterine (K1 akışı) göre 'gerçekte ne kadar "
+                        "kayardı' diye ölçülür; strateji başına kayma dağılımı backtest maliyet modeline girer", "YENİ", "EXEC-001/002"],
                        ["N2-09", "Manuel Teyit / Add Trade (eski USER_PRIORITY adımı): ayarla açılan 'operatör onayı' modu (sinyal emre "
                         "dönüşmeden UI/Telegram onayı) + elle işlem ekleme; her ikisi de Risk'ten geçer", "TAŞI", "—"]]),
           P("Kabul: ROUND_TRIP 3/3, stop Binance'te doğrulanmış; 5 yeniden başlatmada pozisyon+stop doğru, yinelenen emir yok; kill switch "
@@ -560,7 +581,9 @@ def s11():
     s += [P("N7 — Bildirim ve rapor", "h2"),
           phase_table([["N7-01", "Telegram: korumasız pozisyon, kill switch, düşüş kilidi, veri kesintisi, günlük özet (yeniden bağlantı)", "TAŞI", "REP-005"],
                        ["N7-02", "Günlük e-posta raporu (Nautilus defteri + N1 metrikleri + bulut optimizasyon özeti)", "TAŞI", "REP-003"],
-                       ["N7-03", "ChatGPT günlük yorum şablonu", "TAŞI", "—"]]),
+                       ["N7-03", "ChatGPT günlük yorum şablonu", "TAŞI", "—"],
+                       ["N7-04", "Bot yanıt vermiyor uyarısı: canlı süreç X dakika (ayar) sağlık dosyası yazmazsa ya da bekçi yeniden "
+                        "başlatamazsa telefona Telegram uyarısı (açık pozisyon ve stop durumuyla); koruyucu stoplar Binance'te durur", "YENİ", "INFRA-005"]]),
           P("Kabul: test uyarısı telefona ulaşır; günlük rapor 3 gün üst üste doğru gönderilir.", "small")]
     s += [P("N8 — Kabul ve geçiş", "h2"),
           phase_table([["N8-01", "7 gün kesintisiz Demo (bekçi + otomatik başlatma dahil)", "YENİ", "LIVE-002"],
@@ -627,7 +650,7 @@ QUANT = [
     ("VAL", "İstatistiksel doğrulama", "IS/Validation/dokunulmamış OOS; rolling/anchored walk-forward; purged K-fold, embargo, CPCV; PBO, DSR, PSR, çoklu hipotez; "
      "Monte Carlo + block bootstrap; parametre hassasiyeti; maliyetler (N5 modeli); look-ahead/survivorship/leakage + canlı/backtest tutarlılığı. "
      "Nautilus BacktestNode toplu koşu; ağır taramalar bulutta. proof.py'deki mükerrer MC/DSR tek koda iner (SM25/SM31).",
-     "SciPy, Optuna (AL); purged-cv, VectorBT (DEĞERLENDİR)", "Her strateji için doğrulama raporu; kapılar canlıya geçişin zorunlu ön koşulu"),
+     "SciPy, Optuna (AL); purged-cv, VectorBT (DEĞERLENDİR)", "Her strateji için doğrulama raporu; §9.3 olgunluk eşikleri (≥100 OOS işlem ya da 3 ay, DSR ≥ 0,95, PBO ≤ 0,2, maliyetli PF ≥ 1,2, düşüş limit içinde, Demo/backtest tutarlı) canary'nin zorunlu ön koşulu"),
     ("VOL", "Volatilite ve pozisyon boyutlandırma", "Mevcut boyut referansı sabit (VOL-001 = N3-01); ATR, EWMA, GARCH/EGARCH/GJR; volatilite hedefleme, dinamik "
      "kaldıraç (üst sınır korunur); sabit stop/TP ile gölge karşılaştırma; ekonomik fayda + kontrollü aktivasyon. N-Risk'e gölge alternatif.",
      "arch, statsmodels (AL)", "Gölgede en az VAL örneklemi; risk sınırları gevşemeden fayda kanıtı → kullanıcı onayı"),
@@ -697,13 +720,16 @@ def s13(tasks_by_phase, exps_by_phase):
 
 def s14(tasks_by_phase):
     s = H1("14. LIVE — kontrollü canlıya geçiş")
-    s += [P("Ön koşul: MS-N1 + ilgili quant fazlarının kapıları + N9 dosya düzeni + kullanıcının yazılı kararı. Tasarım §9'da; bu faz uygular.")]
+    s += [P("Ön koşul (strateji başına, §9.2): MS-N1 + RES-001/002 + VAL kapıları (§9.3 olgunluk eşikleri) + N2-10 maliyet ölçümü + N9 + "
+            "kullanıcının yazılı kararı. Diğer quant fazları canary sürerken gölgede devam eder. Tasarım §9'da; bu faz uygular.")]
     s += [T([["Görev", "MQTP başlığı", "N-Memobot uygulaması"]] +
             [[t["code"], t["title"], m] for t, m in zip(tasks_by_phase.get("LIVE", []), [
-                "Champion stratejiler + risk parametreleri sürüm etiketiyle dondurulur; LIVE anahtar kaydı (ayrı DPAPI, para çekme kapalı, IP kısıtı)",
+                "Champion stratejiler + risk parametreleri sürüm etiketiyle dondurulur; olgunluk eşikleri (§9.3) raporu; LIVE anahtar kaydı "
+                "(ayrı DPAPI, para çekme kapalı); 'bot yanıt vermiyor' uyarısı (N7-04) canlıda zorunlu",
                 "Tarihsel replay (BacktestNode) + gölge + alternatif portföy; Demo'da en az N gün paralel",
                 "Binance Demo entegrasyon ve emir testleri (N2'de yapıldı → yeniden doğrulama)",
-                "Canary: §9.1 kilit açma; sınırlı sermaye tavanı + izinli strateji listesi; yerel iki adımlı onay",
+                "Canary: §9.1 kilit açma; sınırlı sermaye tavanı + izinli strateji listesi; yerel iki adımlı onay. İlk hafta en küçük "
+                "miktarla: maliyet modeli (komisyon, kayma, funding) gerçek doluşlarla kalibre edilir, sonra tavan içinde normal boyut",
                 "Sürekli izleme, otomatik HALTED tetikleri, tek komutla Demo'ya dönüş (rollback)",
                 "Tam sistem doğrulaması; tavan artışları ayrı onaylarla; kontrollü üretim"])], [0.1, 0.35, 0.55])]
     return s
@@ -747,7 +773,16 @@ def s15():
 
 def s16():
     s = H1("16. Kilometre taşları, süre, riskler, açık kararlar")
-    s += [P("Kilometre taşları ve kaba süre (tek kişi + Claude oturumları; hedef PC kabul süreleri dahil)", "h2"),
+    s += [P("Ara hedefler (tahmini tarihler; her faz kapısı gerçek ölçümle kapanır, tarih kapıyı esnetmez)", "h2"),
+          T([["Hedef", "Ne görülecek", "Tahmini tarih"],
+             ["N1 kabul", "100 coin 24 saat raporu; eski DATA-001 ile karşılaştırma", "27.12.2026"],
+             ["N2 + N3", "Demo'da ROUND_TRIP 3/3, risk kuralları testli", "~05.01.2027"],
+             ["S20 Demo'da işlemde", "İlk strateji tam döngü (giriş → takip eden stop → çıkış)", "~12.01.2027"],
+             ["N5 + N7", "Canlıyla aynı kodla backtest; Telegram + günlük rapor", "~20.01.2027"],
+             ["MS-N1", "7 gün kabul; N-Memobot eski botun yerini aldı", "~05.02.2027"],
+             ["RES-001/002 + VAL", "Model kaydı, doğrulama kapıları, olgunluk raporu", "~mart 2027"],
+             ["İlk canary adayı", "Eşikleri geçen ilk strateji küçük sermayeyle mainnet'te", "~mart–nisan 2027"]], [0.2, 0.55, 0.25]),
+          P("Kilometre taşları ve kaba süre (tek kişi + Claude oturumları; hedef PC kabul süreleri dahil)", "h2"),
           T([["Taş", "İçerik", "Tahmin"],
              ["N1 kabul", "24 saat ölçüm + rapor", "1–2 gün"],
              ["N2–N3", "Yürütme + risk", "~1 hafta"],
@@ -758,8 +793,8 @@ def s16():
              ["RES + VAL", "Laboratuvar + doğrulama", "2–4 hafta"],
              ["Katman fazları", "VOL…EXEC (en çok 2 paralel)", "aylar; her faz kendi gölge süresiyle"],
              ["ORCH, AUTO", "Birleştirme, otonom araştırma", "katmanlardan sonra"],
-             ["N9", "Dosya düzeni", "2–3 oturum"],
-             ["LIVE", "Canary → kontrollü üretim", "olgunluğa bağlı"]], [0.18, 0.52, 0.3])]
+             ["N9", "Dosya düzeni", "2–3 oturum (ilk canary'den önce)"],
+             ["LIVE", "Strateji başına canary → kontrollü üretim", "VAL eşiklerini geçen ilk stratejiyle başlar"]], [0.18, 0.52, 0.3])]
     s += [P("Riskler", "h2"),
           T([["Risk", "Önlem"],
              ["Nautilus Windows'ta Linux kadar yaygın değil", "N0 hedef PC doğrulandı; CI Windows; sürüm sabit"],
@@ -768,7 +803,8 @@ def s16():
              ["K1 mainnet/Demo farkı", "N1-06 ölçüm; N2 emir hassasiyeti Demo; LIVE'da tek ortam"],
              ["Defter/likidasyon geçmişi kısa", "§8.4 özellik sözleşmesi; olgunluk kapısı; UNRATED"],
              ["Strateji taşımada davranış farkı", "N4-03 eşlik testi zorunlu"],
-             ["Overfitting / yanlış canlıya geçiş", "VAL kapıları (OOS, PBO, DSR, maliyet), gölge süresi, canary tavanı"],
+             ["Overfitting / yanlış canlıya geçiş", "§9.3 olgunluk eşikleri, gölge süresi, canary tavanı"],
+             ["Demo doluşları gerçek piyasadan iyimser", "N2-10 mainnet defterine göre kayma ölçümü; canary ilk hafta en küçük miktarla kalibrasyon"],
              ["İki bot aynı makinede", "Bütçe + port + zamanlanmış iş tablosu (INFRA-005)"]], [0.4, 0.6])]
     s += [P("Açık kararlar (kullanıcı)", "h2")]
     s += B(["K1 sonucu (N1-06 ölçümünden sonra): sinyal verisi mainnet mi kalsın?",
@@ -776,7 +812,7 @@ def s16():
             "30m/2h kaynağı: Nautilus iç birleştirme mi, Binance kline mı (N4-01, ölçümle önerilecek).",
             "UI: Quant Lab statik mi kısmen gerçek mi; Backup/Appearance/Sistem tercihleri kapsamı.",
             "Telegram yeniden bağlantısı (N7) ve günlük rapor saatleri (hisse botuyla çakışmasız).",
-            "LIVE: canary sermaye tavanı, izinli stratejiler, minimum Demo/gölge süresi.",
+            "LIVE: canary sermaye tavanı ve izinli stratejiler (olgunluk eşikleri §9.3'te sabit; değişikliği yalnız kullanıcı yapar).",
             "N9: lisans seçimi (public repo) ve paket yeniden yerleşiminin zamanı."])
     return s
 

@@ -186,6 +186,12 @@
     "task": "Manuel Teyit / Add Trade (operatör onayı modu + elle işlem, Risk'ten geçer)",
     "kind": "TAŞI",
     "status": "BEKLİYOR"
+   },
+   {
+    "id": "N2-10",
+    "task": "Demo doluş gerçekçiliği: mainnet defterine göre kayma ölçümü -> backtest maliyet modeli",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
    }
   ],
   "N3": [
@@ -473,6 +479,12 @@
     "task": "ChatGPT günlük yorum şablonu",
     "kind": "TAŞI",
     "status": "BEKLİYOR"
+   },
+   {
+    "id": "N7-04",
+    "task": "Bot yanıt vermiyor uyarısı (sağlık dosyası/bekçi) -> Telegram, açık pozisyon + stop durumuyla",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
    }
   ],
   "N8": [
@@ -555,5 +567,25 @@
  "phase_gates": {
   "N0": "KAPANDI 24.12.2026 23:46 (kullanıcı onayı: pushla)"
  },
- "quant_phases": "RES, VAL, VOL, REG, PROB, RISK, ALPHA, STAT, PORT, ML, NEWS, EXEC, ORCH, AUTO, INFRA, REP, LIVE — görevler MQTP kodlarıyla (docs/plan/mqtp_tasks_4513deb.json), MS-N1 sonrası"
+ "quant_phases": "RES, VAL, VOL, REG, PROB, RISK, ALPHA, STAT, PORT, ML, NEWS, EXEC, ORCH, AUTO, INFRA, REP, LIVE — görevler MQTP kodlarıyla (docs/plan/mqtp_tasks_4513deb.json), MS-N1 sonrası",
+ "live_gates": {
+  "karar": "Kullanıcı 25.12.2026: doğrudan eklendi; değişikliği yalnız kullanıcı yapar",
+  "ornekleme": "maliyetler dahil >= 100 OOS işlem ya da >= 3 aylık OOS dönemi",
+  "dsr_min": 0.95,
+  "pbo_max": 0.2,
+  "maliyetli_kar_faktoru_min": 1.2,
+  "risk": "en büyük düşüş risk limitleri içinde",
+  "tutarlilik": "Demo ~ backtest, fark açıklanmış",
+  "surec": "gölge/Demo kaydı + karar kaydı + kullanıcının yazılı onayı"
+ },
+ "live_path": "Strateji başına erken canlı yolu: MS-N1 + RES-001/002 + VAL (live_gates) + N2-10 maliyet ölçümü + N9 -> LIVE-004 canary (ilk hafta en küçük miktarla kalibrasyon); diğer quant fazları canary sırasında gölgede.",
+ "milestones": {
+  "N1 kabul": "27.12.2026",
+  "N2+N3": "~05.01.2027",
+  "S20 Demo'da işlemde": "~12.01.2027",
+  "N5+N7": "~20.01.2027",
+  "MS-N1": "~05.02.2027",
+  "RES-001/002+VAL": "~mart 2027",
+  "İlk canary adayı": "~mart-nisan 2027"
+ }
 }
