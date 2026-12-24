@@ -5,7 +5,8 @@
   "K1": "sinyal mainnet verisi, emir+stop Demo (öneri; N1-06'da ölçülecek)",
   "K2": "wolcady/N-Memobot, özel",
   "K3": "S20 Supertrend (ATR 10 × 3)",
-  "K4": "Başta Redis yok"
+  "K4": "Başta Redis yok",
+  "RAW_TICKS": "Kullanıcı 25.12.2026: ham tik diske yazılmaz (backtest mumla sorunsuzsa). Mum backtest'i Binance arşivi (klines; taker hacmi dahil -> CVD) ile tam; defter dengesizliği ve likidasyon arşivde birebir olmadığı için yalnız mum başı özetleri kaydediliyor (günde birkaç MB)."
  },
  "phases": {
   "N0": [
@@ -75,7 +76,7 @@
     "task": "Abonelikler: 15m/1h/4h mum, quote, aggTrade, mark+funding",
     "kind": "HAZIR",
     "status": "YAZILDI",
-    "result": "MarketData: 15m/1h/4h EXTERNAL mum, bookTicker, aggTrade, mark+funding+index (BinanceFuturesMarkPriceUpdate). Abonelik sn'de 4 (Nautilus WS SUBSCRIBE'ı sınırsız gönderiyor; Binance 10 msj/sn/bağlantı)."
+    "result": "MarketData: 15m/1h/4h EXTERNAL mum, bookTicker, aggTrade, mark+funding+index (BinanceFuturesMarkPriceUpdate). Abonelik sn'de 4 (Nautilus WS SUBSCRIBE'ı sınırsız gönderiyor; Binance 10 msj/sn/bağlantı). | Kullanıcı kararı 25.12.2026: DATA-010 defter + likidasyon N1'e eklendi: kısmi derinlik 20 seviye @500 ms (mum kapanışında 10/25 bps bant dengesizliği -> data/market/features/book_*.jsonl), !forceOrder@arr likidasyon akışı (ayrı WS; Binance 1 sn anlık görüntü = alt sınır) -> data/market/liquidations_*.jsonl."
    },
    {
     "id": "N1-03",

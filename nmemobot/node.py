@@ -98,6 +98,10 @@ def build_node_config(settings: Settings) -> TradingNodeConfig:
             "stale_mark_s": md.stale_mark_s,
             "stale_quote_s": md.stale_quote_s,
             "status_interval_s": md.status_interval_s,
+            "order_book": md.order_book,
+            "book_depth": md.book_depth,
+            "book_speed_ms": md.book_speed_ms,
+            "book_bands_bps": list(md.book_bands_bps),
             "data_dir": str(settings.paths.data_dir),
             "status_path": str(settings.paths.status_dir / "feed.json"),   # bekçinin sağlık dosyası (adı sabit)
             "metrics_dir": str(settings.paths.data_dir / "metrics"),
@@ -106,13 +110,14 @@ def build_node_config(settings: Settings) -> TradingNodeConfig:
         },
     )]
     ex = settings.market_extras
-    if ex.k1_enabled or ex.funding_enabled or ex.oi_enabled:
+    if ex.k1_enabled or ex.funding_enabled or ex.oi_enabled or ex.liquidations:
         actors.append(ImportableActorConfig(
             actor_path="nmemobot.actors.market_extras:MarketExtras",
             config_path="nmemobot.actors.market_extras:MarketExtrasConfig",
             config={"core_symbols": list(b.symbols), "data_dir": str(settings.paths.data_dir),
                     "k1_enabled": ex.k1_enabled, "funding_enabled": ex.funding_enabled, "oi_enabled": ex.oi_enabled,
-                    "requests_per_s": ex.requests_per_s},
+                    "requests_per_s": ex.requests_per_s, "liquidations": ex.liquidations,
+                    "data_environment": b.data_environment},
         ))
 
     lg = settings.logging

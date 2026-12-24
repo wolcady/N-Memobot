@@ -26,6 +26,7 @@ from nautilus_trader.adapters.binance.futures.types import BinanceFuturesMarkPri
 from nautilus_trader.common.actor import Actor
 from nautilus_trader.config import ActorConfig
 from nautilus_trader.model.data import Bar, BarType, DataType, QuoteTick, TradeTick
+from nautilus_trader.model.enums import BookType
 from nautilus_trader.model.identifiers import InstrumentId, Venue
 
 NS = 1_000_000_000
@@ -50,6 +51,11 @@ class MarketDataConfig(ActorConfig, frozen=True):
     stale_quote_s: float = 30.0
     stale_grace_s: float = 60.0
     recon_delay_s: float = 3.0                 # mum kapanışından sonra geç gelen aggTrade için bekleme
+    order_book: bool = True                    # DATA-010: kısmi derinlik (ilk N seviye) -> mum kapanışında defter özellikleri
+    book_depth: int = 20
+    book_speed_ms: int = 500
+    book_bands_bps: tuple[int, ...] = (10, 25)
+    stale_book_s: float = 10.0
     clock_offset_refresh_s: int = 300
     status_interval_s: int = 10
     data_dir: str = "data"
@@ -94,7 +100,8 @@ class LagHist:
 class SymState:
     __slots__ = ("iid", "subscribed_at_ns", "quotes", "trades", "marks", "last_quote_ns", "last_mark_ns",
                  "last_quote", "last_mark", "funding_rate", "next_funding_ns", "stale", "bars", "bar_src",
-                 "basis_bps", "last_trade_id", "first_trade_ns", "agg_gaps", "missing_trades", "vol")
+                 "basis_bps", "last_trade_id", "first_trade_ns", "agg_gaps", "missing_trades", "vol",
+                 "books", "last_book_ns")
 
     def __init__(self, iid: InstrumentId) -> None:
         self.iid = iid
@@ -114,6 +121,8 @@ class SymState:
         self.agg_gaps = 0
         self.missing_trades = 0
         self.vol: dict[int, int] = {}            # mutabakat kovası açılışı (ns) -> aggTrade miktarı toplamı (ham sabit nokta)
+        self.books = 0
+        self.last_book_ns = 0
 
 
 class MarketData(Actor):
@@ -132,10 +141,11 @@ class MarketData(Actor):
         self._bt_tf: dict[BarType, int] = {}
         self._pending_gaps: dict[tuple[str, int], set[int]] = {}
         self._metrics_buf: list[str] = []
+        self._features_buf: list[str] = []
         self._loop_lag = LagHist()
         self._tick_lag = LagHist()
         self._bar_lags: list[tuple[float, float]] = []
-        self._counts = {"quotes": 0, "trades": 0, "marks": 0, "bars": 0, "gaps": 0, "dups": 0, "stale_events": 0,
+        self._counts = {"quotes": 0, "trades": 0, "marks": 0, "bars": 0, "gaps": 0, "dups": 0, "stale_events": 0, "books": 0,
                         "agg_gaps": 0, "missing_trades": 0, "recon_total": 0, "recon_match": 0, "recon_partial": 0}
         self._recon_q: deque = deque()          # (vade ns, sembol, kova açılışı ns, mum hacmi ham, kapanış ns)
         self._ticks = 0
@@ -276,6 +286,9 @@ class MarketData(Actor):
             self.subscribe_trade_ticks(iid)
         if cfg.mark_prices:
             self.subscribe_data(DataType(BinanceFuturesMarkPriceUpdate, metadata={"instrument_id": iid}))
+        if cfg.order_book:
+            self.subscribe_order_book_deltas(iid, book_type=BookType.L2_MBP, depth=cfg.book_depth,
+                                             params={"update_speed": cfg.book_speed_ms})
         return True
 
     def _unsubscribe_symbol(self, s: str) -> None:
@@ -292,6 +305,8 @@ class MarketData(Actor):
                 self.unsubscribe_trade_ticks(st.iid)
             if cfg.mark_prices:
                 self.unsubscribe_data(DataType(BinanceFuturesMarkPriceUpdate, metadata={"instrument_id": st.iid}))
+            if cfg.order_book:
+                self.unsubscribe_order_book_deltas(st.iid)
         except Exception as e:
             self.log.warning(f"{s}: abonelik kapatılamadı: {e}")
 
@@ -324,7 +339,7 @@ class MarketData(Actor):
 
     def streams_per_symbol(self) -> int:
         c = self.config
-        return len(c.timeframes_min) + int(c.quote_ticks) + int(c.trade_ticks) + int(c.mark_prices)
+        return len(c.timeframes_min) + int(c.quote_ticks) + int(c.trade_ticks) + int(c.mark_prices) + int(c.order_book)
 
     # ================================================================== zamanlayıcı
     def _on_tick(self, event) -> None:
@@ -402,6 +417,37 @@ class MarketData(Actor):
         b = tick.ts_event // step * step
         st.vol[b] = st.vol.get(b, 0) + tick.size.raw
 
+    def on_order_book_deltas(self, deltas) -> None:
+        st = self.syms.get(deltas.instrument_id.symbol.value.removesuffix("-PERP"))
+        self._counts["books"] = self._counts.get("books", 0) + 1
+        if st is not None:
+            st.books += 1
+            st.last_book_ns = self.clock.timestamp_ns()
+
+    def book_features(self, st: SymState) -> dict | None:
+        """DATA-010: mum kapanışında defter özellikleri (orta fiyat bantlarında alış/satış miktarı ve dengesizlik).
+        Defter yoksa/boşsa None (uydurma yok)."""
+        book = self.cache.order_book(st.iid)
+        if book is None:
+            return None
+        bids, asks = book.bids(), book.asks()
+        if not bids or not asks:
+            return None
+        bb, ba = float(bids[0].price), float(asks[0].price)
+        mid = (bb + ba) / 2
+        out = {"mid": round(mid, 10), "spread_bps": round((ba - bb) / mid * 10_000, 3),
+               "levels": [len(bids), len(asks)], "book_age_ms": round((self.clock.timestamp_ns() - st.last_book_ns) / MS, 0)
+               if st.last_book_ns else None}
+        for band in self.config.book_bands_bps:
+            lo, hi = mid * (1 - band / 10_000), mid * (1 + band / 10_000)
+            bq = sum(lv.size() for lv in bids if float(lv.price) >= lo)
+            aq = sum(lv.size() for lv in asks if float(lv.price) <= hi)
+            # derinlik bandı ilk N seviyenin ötesine taşıyorsa (kısmi defter) işaretlenir: değer eksik olabilir
+            full = float(bids[-1].price) < lo and float(asks[-1].price) > hi
+            out[f"b{band}"] = {"bid": round(bq, 8), "ask": round(aq, 8),
+                               "imb": round((bq - aq) / (bq + aq), 4) if bq + aq > 0 else None, "covered": full}
+        return out
+
     def on_data(self, data) -> None:
         if isinstance(data, BinanceFuturesMarkPriceUpdate):
             st = self.syms.get(data.instrument_id.symbol.value.removesuffix("-PERP"))
@@ -435,6 +481,14 @@ class MarketData(Actor):
                       "close_to_dec_ms": round(close_ms, 1), "pkt_to_dec_ms": round(pkt_ms, 2),
                       "close_to_pkt_ms": round(close_pkt_ms, 1), "offset_known": self.offset_ms is not None})
         self._check_continuity(st, tf, bar, live=True)
+        if self.config.order_book and tf * 60 * NS == self._recon_step:
+            feat = self.book_features(st)
+            rec = {"s": s, "tf": tf, "close": _iso(bar.ts_event), "at": _iso(now)}
+            if feat is None:
+                rec["book"] = None
+            else:
+                rec.update(feat)
+            self._features_buf.append(json.dumps(rec, ensure_ascii=False))
         if self.config.trade_ticks and tf * 60 * NS == self._recon_step:
             self._recon_q.append((now + int(self.config.recon_delay_s * NS), s, bar.ts_event // self._recon_step * self._recon_step,
                                   bar.volume.raw, bar.ts_event))
@@ -495,8 +549,10 @@ class MarketData(Actor):
         newly = []
         eligible = [st for st in self.syms.values() if st.subscribed_at_ns and now - st.subscribed_at_ns > grace]
         for st in eligible:
-            for kind, last, limit in (("mark", st.last_mark_ns, cfg.stale_mark_s), ("quote", st.last_quote_ns, cfg.stale_quote_s)):
-                if (kind == "mark" and not cfg.mark_prices) or (kind == "quote" and not cfg.quote_ticks):
+            for kind, last, limit in (("mark", st.last_mark_ns, cfg.stale_mark_s), ("quote", st.last_quote_ns, cfg.stale_quote_s),
+                                      ("book", st.last_book_ns, cfg.stale_book_s)):
+                if ((kind == "mark" and not cfg.mark_prices) or (kind == "quote" and not cfg.quote_ticks)
+                        or (kind == "book" and not cfg.order_book)):
                     continue
                 ref = last or st.subscribed_at_ns
                 is_stale = now - ref > limit * NS
@@ -542,6 +598,16 @@ class MarketData(Actor):
                       "pending_gaps": sum(len(v) for v in self._pending_gaps.values())})
 
     def _flush_metrics(self, final: bool = False) -> None:
+        if self._features_buf:
+            try:
+                fdir = Path(self.config.data_dir) / "market" / "features"
+                fdir.mkdir(parents=True, exist_ok=True)
+                with open(fdir / f"book_{datetime.now(timezone.utc):%Y%m%d}.jsonl", "a", encoding="utf-8") as fh:
+                    fh.write("\n".join(self._features_buf) + "\n")
+                self._features_buf.clear()
+            except OSError as e:
+                if final or self._ticks % 60 == 0:
+                    self.log.warning(f"defter özellik dosyası yazılamadı: {e}")
         if not self._metrics_buf:
             return
         try:
@@ -566,7 +632,8 @@ class MarketData(Actor):
                 "quotes": st.quotes, "trades": st.trades, "marks": st.marks,
                 "bid_ask": list(st.last_quote) if st.last_quote else None, "mark": st.last_mark,
                 "funding_rate": st.funding_rate, "next_funding": _iso(st.next_funding_ns), "basis_bps": st.basis_bps,
-                "agg_gaps": st.agg_gaps, "missing_trades": st.missing_trades,
+                "agg_gaps": st.agg_gaps, "missing_trades": st.missing_trades, "books": st.books,
+                "book_age_s": age(st.last_book_ns),
                 "quote_age_s": age(st.last_quote_ns), "mark_age_s": age(st.last_mark_ns),
                 "last_bar_close": {str(tf): _iso(ts) for tf, ts in st.bars.items()} or None,
                 "stale": sorted(st.stale) or None,

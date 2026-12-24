@@ -175,7 +175,7 @@ def test_stale_classification(actor):
     for s in ("BTCUSDT", "ETHUSDT", "SOLUSDT"):
         st = SymState(InstrumentId.from_str(f"{s}-PERP.BINANCE"))
         st.subscribed_at_ns = now - 300 * NS
-        st.last_mark_ns = st.last_quote_ns = now - 1 * NS
+        st.last_mark_ns = st.last_quote_ns = st.last_book_ns = now - 1 * NS
         actor.syms[s] = st
     actor.syms["SOLUSDT"].last_mark_ns = now - 20 * NS        # yalnız SOL mark bayat
     actor._check_stale(now)
@@ -241,8 +241,9 @@ def test_compare_filters():
 
 
 def test_subscription_pacing_respects_message_budget(actor):
-    """Coin başı 6 akış (3 mum + quote + trade + mark), bütçe 6 msj/sn -> zamanlayıcı başına 1 coin."""
-    assert actor.streams_per_symbol() == 6
+    """Coin başı 7 akış (3 mum + quote + trade + mark + defter), bütçe 6 msj/sn -> zamanlayıcı başına 1 coin
+    (market bağlantısına 5, public bağlantısına 2 mesaj; ikisi de 10 sınırının altında)."""
+    assert actor.streams_per_symbol() == 7
     calls = []
     actor._subscribe_symbol = lambda s: calls.append(s) or True
     for s in ("SOLUSDT", "XRPUSDT", "INITUSDT"):
@@ -298,3 +299,45 @@ def test_recon_partial_bucket_not_counted(actor):
     actor._recon_q.append((0, "ETHUSDT", b, Quantity.from_str("9.000").raw, b + step - 1_000_000))
     actor._process_recon(1)
     assert actor._counts["recon_total"] == 0 and actor._counts["recon_partial"] == 1
+
+
+# ------------------------------------------------------------------ DATA-010: defter + likidasyon
+def test_book_features_from_cache(actor):
+    from nautilus_trader.model.book import OrderBook
+    from nautilus_trader.model.data import BookOrder
+    from nautilus_trader.model.enums import BookType, OrderSide
+    from nautilus_trader.model.identifiers import InstrumentId
+    iid = InstrumentId.from_str("BTCUSDT-PERP.BINANCE")
+    st = SymState(iid)
+    assert actor.book_features(st) is None                        # defter yok: uydurma yok
+    book = OrderBook(iid, BookType.L2_MBP)
+    for side, px, q in [(OrderSide.BUY, "99.95", "2"), (OrderSide.BUY, "99.50", "3"),
+                        (OrderSide.SELL, "100.05", "1"), (OrderSide.SELL, "101.00", "5")]:
+        book.add(BookOrder(side, Price.from_str(px), Quantity.from_str(q), 0), 0, 0)
+    actor.cache.add_order_book(book)
+    f = actor.book_features(st)
+    assert f["mid"] == 100.0 and round(f["spread_bps"], 2) == 10.0
+    assert f["b10"]["bid"] == 2.0 and f["b10"]["ask"] == 1.0 and f["b10"]["imb"] == round(1 / 3, 4)
+    assert f["b25"]["covered"] is True                           # defter 25 bps bandının ötesine uzanıyor: tam kapsam
+    assert actor.streams_per_symbol() == 7
+
+
+def test_parse_force_order():
+    from nmemobot.liquidations import parse_force_order, ws_url
+    raw = json.dumps({"stream": "!forceOrder@arr", "data": {"e": "forceOrder", "E": 1, "o": {
+        "s": "BTCUSDT", "S": "SELL", "o": "LIMIT", "q": "0.014", "p": "9910", "ap": "9910", "X": "FILLED",
+        "l": "0.014", "z": "0.014", "T": 1798000000000}}})
+    r = parse_force_order(raw)
+    assert r["symbol"] == "BTCUSDT" and r["notional_usdt"] == 138.74 and r["kind"] == "snapshot_1s"
+    assert parse_force_order("bozuk") is None
+    assert ws_url("MAINNET").endswith("/market/stream?streams=!forceOrder@arr")
+
+
+def test_liquidation_feed_writes(tmp_path):
+    from nmemobot.liquidations import LiquidationFeed
+    f = LiquidationFeed("MAINNET", tmp_path)
+    f.handle(json.dumps({"data": {"o": {"s": "ETHUSDT", "S": "BUY", "q": "1", "z": "1", "p": "2000", "ap": "2000",
+                                        "X": "FILLED", "T": 1798000000000}}}))
+    f.handle("{}")
+    assert f.counts["events"] == 1 and f.counts["bad"] == 1
+    assert len(list(tmp_path.glob("liquidations_*.jsonl"))) == 1

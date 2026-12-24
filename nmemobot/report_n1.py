@@ -86,7 +86,8 @@ def k1_summary(xrecs: list[dict]) -> dict:
 
 
 def build_report(recs: list[dict], hours: float | None = None) -> dict:
-    xrecs = [r for r in recs if r.get("t") in ("k1", "k1_hour", "oi_round") or r.get("kind") in ("k1_filters", "rest_error")]
+    xrecs = [r for r in recs if r.get("t") in ("k1", "k1_hour", "oi_round", "liq_hour")
+             or r.get("kind") in ("k1_filters", "rest_error")]
     recs = [r for r in recs if r not in xrecs]
     bars = [r for r in recs if r.get("t") == "bar"]
     mins = [r for r in recs if r.get("t") == "min"]
@@ -193,6 +194,8 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
                             "n": len(offsets)},
         "universe_changes": sum(1 for e in events if e["kind"] == "universe"),
         "k1": k1_summary(xrecs),
+        "liquidations": next((r for r in reversed(xrecs) if r.get("t") == "liq_hour"), None),
+        "stale_by_stream": {k: sum(1 for e in stale if e.get("stream") == k) for k in ("mark", "quote", "book")},
     }
 
 
@@ -220,7 +223,8 @@ def format_report(rep: dict) -> str:
               f"saat farkı {rep['clock_offset_ms']['min']}..{rep['clock_offset_ms']['max']} ms; evren değişimi "
               f"{rep['universe_changes']}",
               f"  K1 mainnet-Demo mark farkı: p95(p95) {rep['k1']['p95_of_p95_bps']} bps, maks {rep['k1']['max_bps']} bps "
-              f"({rep['k1']['samples']} örnek); filtre: {rep['k1']['filters']}"]
+              f"({rep['k1']['samples']} örnek); filtre: {rep['k1']['filters']}",
+              f"  bayatlık akışa göre {rep['stale_by_stream']}; likidasyon akışı {rep['liquidations']}"]
     return "\n".join(lines)
 
 

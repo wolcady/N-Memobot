@@ -41,12 +41,18 @@ market_data:                       # N1: evren + abonelik + ısınma + veri kali
   stale_mark_s: 5                  # mark 1 sn'de bir gelir; 5 sn gelmezse bayat
   stale_quote_s: 30                # bookTicker; az işlem gören coinlerde sessizlik olabilir
   status_interval_s: 10            # data/status/feed.json (bekçinin sağlık dosyası)
+  order_book: true                 # DATA-010: kısmi derinlik akışı (ilk N seviye); ham defter kaydedilmez,
+  book_depth: 20                   #   yalnız mum kapanışında özellikler -> data/market/features/book_YYYYMMDD.jsonl
+  book_speed_ms: 500               #   (eski botun tarama hızı); 100 coin ~200 msj/sn
+  book_bands_bps: [10, 25]         #   orta fiyat bantlarında alış/satış miktarı + dengesizlik
 
 market_extras:                     # REST ek veri (arka plan iş parçacığı; canlı yolla yarışmaz)
   k1_enabled: true                 # N1-06: mainnet vs Demo mark farkı (dakikada 1) + exchangeInfo filtre karşılaştırması (saatte 1)
   funding_enabled: true            # N1-07: funding geçmişi -> data/market/funding/<SYM>.jsonl (30 dk'da bir, yalnız yeni)
   oi_enabled: true                 # N1-07: open interest -> data/market/oi_YYYYMMDD.jsonl (5 dk'da bir)
   requests_per_s: 5                # sembol başı REST istekleri arası tempo
+  liquidations: true               # DATA-010: !forceOrder@arr -> data/market/liquidations_YYYYMMDD.jsonl
+                                   #   (Binance sembol başı 1 sn'de son likidasyonu yayınlar: alt sınır)
 
 logging:
   level: INFO                      # konsol

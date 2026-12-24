@@ -74,6 +74,10 @@ class MarketDataSettings:
     stale_mark_s: float
     stale_quote_s: float
     status_interval_s: int
+    order_book: bool = True
+    book_depth: int = 20
+    book_speed_ms: int = 500
+    book_bands_bps: tuple[int, ...] = (10, 25)
 
 
 @dataclass(frozen=True)
@@ -82,6 +86,7 @@ class MarketExtrasSettings:
     funding_enabled: bool
     oi_enabled: bool
     requests_per_s: float
+    liquidations: bool = True
 
 
 @dataclass(frozen=True)
@@ -284,7 +289,17 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
         mark_prices=_bool(_take(m, "mark_prices", w), f"{w}.mark_prices"),
         stale_mark_s=_secs_pos("stale_mark_s"), stale_quote_s=_secs_pos("stale_quote_s"),
         status_interval_s=_pos_int(_take(m, "status_interval_s", w), f"{w}.status_interval_s"),
+        order_book=_bool(_take(m, "order_book", w), f"{w}.order_book"),
+        book_depth=_take(m, "book_depth", w),
+        book_speed_ms=_take(m, "book_speed_ms", w),
+        book_bands_bps=tuple(_take(m, "book_bands_bps", w) or ()),
     )
+    if md.book_depth not in (5, 10, 20):
+        raise SettingsError("market_data.book_depth 5, 10 ya da 20 olmalı (Binance kısmi defter)")
+    if md.book_speed_ms not in (100, 250, 500):
+        raise SettingsError("market_data.book_speed_ms 100, 250 ya da 500 olmalı")
+    if not md.book_bands_bps or any(not isinstance(x, int) or not 1 <= x <= 500 for x in md.book_bands_bps):
+        raise SettingsError("market_data.book_bands_bps 1..500 tam sayı listesi olmalı")
     if md.subscribe_msgs_per_s > 8:
         raise SettingsError("market_data.subscribe_msgs_per_s en çok 8 (Binance: bağlantı başına sn'de 10 gelen mesaj)")
     if md.universe_size > 200:
@@ -300,6 +315,7 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
         funding_enabled=_bool(_take(x, "funding_enabled", "market_extras"), "market_extras.funding_enabled"),
         oi_enabled=_bool(_take(x, "oi_enabled", "market_extras"), "market_extras.oi_enabled"),
         requests_per_s=float(rps),
+        liquidations=_bool(_take(x, "liquidations", "market_extras"), "market_extras.liquidations"),
     )
     _no_leftovers(x, "market_extras")
 

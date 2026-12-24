@@ -41,6 +41,8 @@ class MarketExtrasConfig(ActorConfig, frozen=True):
     oi_enabled: bool = True
     oi_interval_s: int = 300
     requests_per_s: float = 5.0
+    liquidations: bool = True
+    data_environment: str = "MAINNET"
 
 
 def _utc(ms: float | None = None) -> str:
@@ -105,15 +107,23 @@ class MarketExtras(Actor):
         self._metrics_dir, self._market_dir, self._status = d / "metrics", d / "market", d / "status" / "k1.json"
         self._k1_hour: dict[str, list[float]] = {}
         self._k1_state: dict = {"status": "BEKLENİYOR"}
+        self._liq = None
 
     def on_start(self) -> None:
         self._th = threading.Thread(target=self._run, name="nmemobot-extras", daemon=True)
         self._th.start()
+        if self.config.liquidations:
+            from nmemobot.liquidations import LiquidationFeed
+            self._liq = LiquidationFeed(self.config.data_environment, self._market_dir,
+                                        report=lambda lv, msg: self._q.put((lv, msg)))
+            self._liq.start()
         self.clock.set_timer("extras_tick", timedelta(seconds=5), callback=lambda _e: self._drain())
-        self.log.info("Ek veri (REST): K1 mark farkı + filtre karşılaştırması, funding geçmişi, open interest")
+        self.log.info("Ek veri: K1 mark farkı + filtre karşılaştırması, funding geçmişi, open interest, likidasyon akışı")
 
     def on_stop(self) -> None:
         self._stop.set()
+        if self._liq is not None:
+            self._liq.stop()
         if "extras_tick" in self.clock.timer_names:
             self.clock.cancel_timer("extras_tick")
         self._drain()
@@ -165,7 +175,7 @@ class MarketExtras(Actor):
                 if cfg.k1_enabled and now >= nxt["filters"]:
                     nxt["filters"] = now + cfg.filters_interval_s
                     self._k1_filters(main, demo)
-                if cfg.k1_enabled and now >= nxt["k1_hour"]:
+                if (cfg.k1_enabled or cfg.liquidations) and now >= nxt["k1_hour"]:
                     nxt["k1_hour"] = now + 3600
                     self._k1_hourly()
                 if cfg.funding_enabled and now >= nxt["funding"]:
@@ -206,6 +216,8 @@ class MarketExtras(Actor):
             self._q.put(("I", f"[K1] exchangeInfo filtreleri {res['checked']} sembolde aynı"))
 
     def _k1_hourly(self) -> None:
+        if self._liq is not None:
+            self._metric({"t": "liq_hour", **self._liq.counts})
         stats = {s: {"n": len(v), "p50_bps": pct(v, 50), "p95_bps": pct(v, 95), "max_bps": round(max(v), 2)}
                  for s, v in self._k1_hour.items() if v}
         self._k1_hour = {}
