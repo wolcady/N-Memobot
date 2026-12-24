@@ -103,8 +103,8 @@ class FeedMonitor(Actor):
                 self.unsubscribe_bars(self._bar_types[iid])
                 if self.config.quote_ticks:
                     self.unsubscribe_quote_ticks(iid)
-                if self.config.mark_prices:
-                    self.unsubscribe_mark_prices(iid)
+                # mark price aboneliği kapatılmaz: Nautilus 1.231 Binance adaptöründe _unsubscribe_mark_prices yok
+                # (NotImplementedError); akış istemci bağlantısı kesilirken zaten kapanır.
             except Exception as e:  # kapanışta abonelik zaten düşmüş olabilir
                 self.log.warning(f"{iid}: abonelik kapatılamadı: {e}")
         self.write_status()
@@ -123,7 +123,7 @@ class FeedMonitor(Actor):
         if st is None:
             return
         st.bars += 1
-        lag_ms = (bar.ts_init - bar.ts_event) / 1e6
+        lag_ms = (bar.ts_init - bar.ts_event) / 1e6   # negatif = yerel saat Binance'in gerisinde (saat farkı)
         st.bar_lag_ms.append(lag_ms)
         if len(st.bar_lag_ms) > 500:
             del st.bar_lag_ms[:-500]

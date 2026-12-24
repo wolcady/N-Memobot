@@ -40,6 +40,7 @@ logging:
   file_level: INFO                 # dosya
   file_max_mb: 50
   file_backups: 10
+  colors: false                    # PowerShell 5.1 konsolu renk kodlarını '←[1m' diye basar; Windows Terminal'de true olabilir
 
 timeouts:                          # saniye
   connection: 60

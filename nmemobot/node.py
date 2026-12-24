@@ -105,7 +105,7 @@ def build_node_config(settings: Settings) -> TradingNodeConfig:
         log_file_format=None,
         log_file_max_size=lg.file_max_mb * 1024 * 1024,
         log_file_max_backup_count=lg.file_backups,
-        log_colors=True,
+        log_colors=lg.colors,
     )
 
     return TradingNodeConfig(

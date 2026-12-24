@@ -13,29 +13,29 @@
     "id": "N0-01",
     "task": "Repo, dal düzeni, .gitignore, README, N_TASK_REGISTER.json, N_DEVAM.md",
     "kind": "YENİ",
-    "status": "YAZILDI",
+    "status": "TAMAM",
     "result": "İskelet, kayıt, devir notu, .claude/agents kopyası, docs/KAYNAK_KOPYALAR.md. Dal n0-kurulum."
    },
    {
     "id": "N0-02",
     "task": "Python 3.12 venv, nautilus_trader sürüm sabitleme (lock), Windows kurulum betiği",
     "kind": "YENİ",
-    "status": "YAZILDI",
-    "result": "requirements.in -> requirements-win.lock / requirements-linux.lock (uv, hash'li; nautilus 1.231.0 cp312 win_amd64 hash'i doğrulandı). scripts/kurulum.ps1. Hedef PC'de kurulum bekleniyor."
+    "status": "DOĞRULANDI",
+    "result": "requirements.in -> requirements-win.lock / requirements-linux.lock (uv, hash'li; nautilus 1.231.0 cp312 win_amd64 hash'i doğrulandı). scripts/kurulum.ps1. Hedef PC'de kurulum bekleniyor. | Hedef PC'de kurulum + testler geçti (Python 3.12.10)."
    },
    {
     "id": "N0-03",
     "task": "Ayar sistemi: config.yaml + config.local.yaml; TradingNodeConfig üretimi",
     "kind": "YENİ",
-    "status": "YAZILDI",
-    "result": "settings.py (mainnet kilidi, bilinmeyen anahtar/gizli alan reddi), node.py (veri MAINNET anahtarsız, exec DEMO, strateji yok, RiskEngine HALTED), FeedMonitor Actor. Ağsız build/run/stop/dispose çalışma alanında doğrulandı; canlı akış hedef PC'de bekleniyor."
+    "status": "DOĞRULANDI",
+    "result": "settings.py (mainnet kilidi, bilinmeyen anahtar/gizli alan reddi), node.py (veri MAINNET anahtarsız, exec DEMO, strateji yok, RiskEngine HALTED), FeedMonitor Actor. Ağsız build/run/stop/dispose çalışma alanında doğrulandı; canlı akış hedef PC'de bekleniyor. | Hedef PC 24.12.2026 20:08-20:28 UTC: 4 ısınma mumu, 20:14:59 15m mum (BTC/ETH), bookTicker ~780k/~700k tik/20 dk, mark 1 sn, Demo hesap + mutabakat başarılı, temiz kapanış."
    },
    {
     "id": "N0-04",
     "task": "Anahtar saklama: secret_store.py (DPAPI) taşınır",
     "kind": "TAŞI",
-    "status": "YAZILDI",
-    "result": "secret_store.py taşındı (yalnız DEMO). CLI: python -m nmemobot anahtar. DPAPI hedef PC'de doğrulanacak.",
+    "status": "DOĞRULANDI",
+    "result": "secret_store.py taşındı (yalnız DEMO). CLI: python -m nmemobot anahtar. DPAPI hedef PC'de doğrulanacak. | Hedef PC: anahtar --pano ile DPAPI'ye kaydedildi, Demo kimlik doğrulaması geçti.",
     "source": "wolcady/Memobot binance_link/secret_store.py @ 4513deb"
    },
    {
@@ -110,7 +110,8 @@
     "id": "N1-08",
     "task": "Veri kalite izleyici Actor",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "BEKLİYOR",
+    "note": "Hedef PC'de yerel saat Binance'ten ~112 ms geride (mum alma gecikmesi -52 ms çıktı). Gecikme ölçümü saat farkını düzeltmeli; w32time senkronu kontrolü (DATA-012) buraya."
    },
    {
     "id": "N1-09",
@@ -149,7 +150,8 @@
     "id": "N2-05",
     "task": "Dış pozisyon politikası",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "BEKLİYOR",
+    "note": "Hedef PC ilk çalıştırması: Demo'da INITUSDT pozisyonu vardı (marj ~91 USDT; 20:09:42'de kapandı). Mutabakat 'succeeded' dedi ama instrument yüklü olmadığından Portfolio '0 open positions' gösterdi -> dış pozisyon görünmez kalıyor. N2-05: hesaptaki tüm pozisyonların instrument'ı yüklenmeli ve gösterilmeli."
    },
    {
     "id": "N2-06",

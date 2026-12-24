@@ -75,6 +75,7 @@ class LoggingSettings:
     file_level: str
     file_max_mb: int
     file_backups: int
+    colors: bool = False
 
 
 @dataclass(frozen=True)
@@ -260,6 +261,7 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
         file_level=str(_take(lg, "file_level", "logging")).upper(),
         file_max_mb=_pos_int(_take(lg, "file_max_mb", "logging"), "logging.file_max_mb"),
         file_backups=_pos_int(_take(lg, "file_backups", "logging"), "logging.file_backups", minimum=0),
+        colors=_bool(lg.pop("colors", False), "logging.colors"),
     )
     for name, lv in (("logging.level", log.level), ("logging.file_level", log.file_level)):
         if lv not in levels:

@@ -1,7 +1,7 @@
 # N-Memobot — yeni sohbete devir notu (her faz sonunda güncellenir)
 
-Son güncelleme: 24.12.2026 · Faz: **N0 (Kurulum)** · Dal: `n0-kurulum` · Durum: N0-01…07 yazıldı, CI yeşil (Linux + Windows);
-hedef PC doğrulaması bekleniyor. Plan: `N-Memobot_Plan.pdf` v1.0 (onaylı). Görev kaydı: `N_TASK_REGISTER.json`.
+Son güncelleme: 24.12.2026 · Faz: **N0 (Kurulum)** · Dal: `n0-kurulum` · Durum: N0-01…07 yazıldı, CI yeşil; hedef PC'de
+node + 15m mum/fiyat akışı + Demo hesap DOĞRULANDI (24.12.2026). Kalan kapı: bekçinin main'den boş commit çekmesi. Plan: `N-Memobot_Plan.pdf` v1.0 (onaylı). Görev kaydı: `N_TASK_REGISTER.json`.
 
 ## Kullanıcı ve çalışma biçimi (MQTP_DEVAM.md + CLAUDE_NOTLAR.md'den aktarıldı, 4513deb)
 - Kullanıcı: wolcady. Yanıtlar **Türkçe**, kısa ve net. Kod yorumları, raporlar, günlük mesajları Türkçe.
@@ -66,9 +66,15 @@ hedef PC doğrulaması bekleniyor. Plan: `N-Memobot_Plan.pdf` v1.0 (onaylı). G�
 - Bilinen nokta: Nautilus DEMO exec WS API adresi `wss://testnet.binancefuture.com/ws-fapi/v1` (yerleşik eşleme);
   hedef PC'de bağlantı günlüğünde doğrulanacak.
 
+## Hedef PC bulguları (24.12.2026 ilk çalıştırma)
+- Demo'da INITUSDT dış pozisyonu vardı; instrument yüklü olmadığı için Portfolio onu görmedi -> N2-05.
+- Yerel saat Binance'ten ~112 ms geride -> N1-08 (saat farkı düzeltmesi, w32time).
+- Nautilus 1.231 Binance adaptöründe mark price aboneliği kapatılamıyor (NotImplementedError); FeedMonitor kapatmıyor.
+- PowerShell 5.1 renk kodlarını göstermiyor -> `logging.colors: false` varsayılan.
+
 ## Bekleyenler
 - Kullanıcı: hedef PC'de kurulum + Demo anahtarı + çalıştırma → BTCUSDT/ETHUSDT 15m mum + fiyat akışı görülünce N0-01..04 kapanır.
-- N0 faz kapısı: (1) hedef PC'de node açılıp temiz kapanıyor + 15m mum/fiyat akışı, (2) CI iki OS yeşil (TAMAM),
+- N0 faz kapısı: (1) hedef PC'de node açılıp temiz kapanıyor + 15m mum/fiyat akışı (TAMAM, 24.12.2026), (2) CI iki OS yeşil (TAMAM),
   (3) anahtar düz metin değil (DPAPI; CI Windows'ta doğrulandı), (4) bekçi main'e gelen boş commit'i çekip yeniden
   başlatıyor -> `main` ilk kez kullanıcının "pushla"sıyla açılınca test edilir.
 - Kullanıcının gerçek ayar JSON'ları (risk_limits, entry_guards, strategy_settings, coordinator_policy) bu sohbete
