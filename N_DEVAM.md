@@ -67,7 +67,7 @@ node + 15m mum/fiyat akışı + Demo hesap DOĞRULANDI (24.12.2026). Kalan kapı
   hedef PC'de bağlantı günlüğünde doğrulanacak.
 
 ## Hedef PC bulguları (24.12.2026 ilk çalıştırma)
-- Demo'da INITUSDT dış pozisyonu vardı; instrument yüklü olmadığı için Portfolio onu görmedi -> N2-05.
+- Demo'da INITUSDT dış pozisyonu vardı (kullanıcı 20:09'da elle kapattı; not açık); instrument yüklü olmadığı için Portfolio onu görmedi -> N2-05.
 - Yerel saat Binance'ten ~112 ms geride -> N1-08 (saat farkı düzeltmesi, w32time).
 - Nautilus 1.231 Binance adaptöründe mark price aboneliği kapatılamıyor (NotImplementedError); FeedMonitor kapatmıyor.
 - PowerShell 5.1 renk kodlarını göstermiyor -> `logging.colors: false` varsayılan.
