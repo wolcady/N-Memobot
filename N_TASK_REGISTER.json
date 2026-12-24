@@ -590,5 +590,16 @@
    "MS-N1",
    "İlk canary adayı"
   ]
+ },
+ "pending_after_n1": [
+  {
+   "what": "bd4ad97 (MarketExtras _stop -> _bg_stop kapanış düzeltmesi) main'e",
+   "when": "N1 ölçümü bitince, kullanıcı onayıyla",
+   "why": "main push botu yeniden başlatır; ölçüm bölünmesin (kullanıcı 25.12.2026)"
+  }
+ ],
+ "n1_measurement": {
+  "start": "25.12.2026 01:30 TSİ (d6dc343)",
+  "plan": "kullanıcı ~20 saatte rapor alabilir; ölçütler temizse kabul kullanıcı kararı"
  }
 }
