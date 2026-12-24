@@ -473,7 +473,8 @@ def s9():
               "kullanıcı onayı, sermaye tavanı, gevşetme yok.")]
     s += [P("9.3 Olgunluk eşikleri (VAL kapısı ve LIVE-001 ön koşulu; strateji başına)", "h2"),
           T([["Ölçüt", "Eşik"],
-             ["Örneklem", "Maliyetler dahil en az 100 OOS işlem ya da en az 3 aylık OOS dönemi"],
+             ["Örneklem", "Maliyetler dahil en az 100 OOS işlem ya da en az 3 aylık OOS dönemi — OOS, Binance arşivinin hiç "
+              "kullanılmamış geçmiş dönemidir (takvimde bekleme değil)"],
              ["Aşırı uyum", "Deflated Sharpe (DSR) ≥ 0,95 · PBO ≤ 0,2 · komşu parametrelerde kararlılık (VAL-006)"],
              ["Getiri", "Maliyetli (komisyon, funding, kayma) kâr faktörü ≥ 1,2"],
              ["Risk", "En büyük düşüş, risk limitlerinin (günlük %1,5, düşüş kilidi %6) içinde; kuyruk kaybı raporlu"],
@@ -498,7 +499,7 @@ def s10():
              ["Canlı (tam)", "LIVE-005/006", "Olgunlaşan katmanlar eklendikçe; kontrollü üretim"],
              ["Düzen", "N9 Dosya düzeni", "İlk canary'den önce kapanır (canlı kod düzenli repoda koşar); ara temizlikler her faz sonunda"]],
             [0.15, 0.5, 0.35])]
-    s += [P("Sıra: N1 → N2 → N3 → N4 (S20 ilk) → N5 → N7 → N8 → <b>MS-N1</b> → RES-001/002 → VAL → N9 → <b>LIVE canary (strateji başına, "
+    s += [P("Sıra: N1 → N2 → N3 → N4 (S20) → N5 → N7 → N8 (7 gün) ∥ S20 VAL → <b>MS-N1</b> → RES-001/002 → VAL → N9 → <b>LIVE canary (strateji başına, "
             "§9.2)</b>; canary ile paralel ve gölgede: VOL ∥ REG → PROB ∥ RISK → ALPHA → STAT ∥ EXEC → PORT → ML → NEWS → ORCH → AUTO; "
             "olgunlaşan katmanlar canlı stratejilere tek tek eklenir. N6 N2'den sonra paralel.")]
     return s
@@ -569,7 +570,8 @@ def s11():
                        ["N4-08", "Puan ailesi eksikleri (S06, S11, S17–S21) — ORCH-002 bulgusu", "GELİŞTİR", "ORCH-002"],
                        ["N4-09", "Haber kapısı EVENT_GATED_V1 karar zincirine (takvim WAIT, fiyat teyitli yön sınırı, HALTED) — mevcut kural, "
                         "yeni özellik değil; resmî kaynaklar Haber Actor'ünde. FinBERT ve haber faktörleri gölgede kalır (NEWS fazı)", "TAŞI", "NEWS-005 (temel)"]]),
-          P("Kabul: her stratejide sinyallerin ≥ %99'u eskiyle aynı, farklar tek tek açıklanmış; S20 Demo'da tam bir işlem döngüsü (giriş → takip eden stop → çıkış).", "small")]
+          P("Kabul (N4 faz kapısı, MS-N1 için): S20 eşlik testi ≥ %99 ve Demo'da tam bir işlem döngüsü. S01–S21'in kalanı MS-N1 sonrası "
+            "gruplar hâlinde eklenir; her strateji kendi eşlik testi (≥ %99, farklar açıklanmış) geçmeden Demo'da işlem açmaz.", "small")]
     s += [P("N5 — Backtest ve optimizasyon", "h2"),
           phase_table([["N5-01", "BacktestNode + katalog + maliyet modeli (taker %0,05, funding, kayma ≤ 10 bps) + instrument'lar kataloğa", "HAZIR", "VAL-007"],
                        ["N5-02", "Backtest'te giriş korumaları her zaman kapalı (eski hata)", "TAŞI", "—"],
@@ -590,7 +592,7 @@ def s11():
                        ["N8-02", "Kesinti testleri: internet kopması, PC yeniden başlatma, Binance bakımı", "TAŞI", "DATA-008/012"],
                        ["N8-03", "Kapanış raporu: veri, emir, risk, UI metrikleri; eski botla karşılaştırma", "YENİ", "—"],
                        ["N8-04", "Eski botun kalıntılarının kapatılması (eski repo N9'da arşiv)", "YENİ", "—"]]),
-          P("Kabul: 7 günde korumasız pozisyon 0, mutabakat hatası 0, N1 veri kabulü korunuyor → kullanıcı onayı → MS-N1.", "small")]
+          P("Kabul: 7 günde (N5/N7 bitince başlar) korumasız pozisyon 0, mutabakat hatası 0, N1 veri kabulü korunuyor → kullanıcı onayı → MS-N1.", "small")]
     return s
 
 
@@ -776,21 +778,24 @@ def s16():
     s += [P("Ara hedefler (tahmini tarihler; her faz kapısı gerçek ölçümle kapanır, tarih kapıyı esnetmez)", "h2"),
           T([["Hedef", "Ne görülecek", "Tahmini tarih"],
              ["N1 kabul", "100 coin 24 saat raporu; eski DATA-001 ile karşılaştırma", "27.12.2026"],
-             ["N2 + N3", "Demo'da ROUND_TRIP 3/3, risk kuralları testli", "~05.01.2027"],
-             ["S20 Demo'da işlemde", "İlk strateji tam döngü (giriş → takip eden stop → çıkış)", "~12.01.2027"],
-             ["N5 + N7", "Canlıyla aynı kodla backtest; Telegram + günlük rapor", "~20.01.2027"],
-             ["MS-N1", "7 gün kabul; N-Memobot eski botun yerini aldı", "~05.02.2027"],
-             ["RES-001/002 + VAL", "Model kaydı, doğrulama kapıları, olgunluk raporu", "~mart 2027"],
-             ["İlk canary adayı", "Eşikleri geçen ilk strateji küçük sermayeyle mainnet'te", "~mart–nisan 2027"]], [0.2, 0.55, 0.25]),
+             ["N2 + N3", "Demo'da ROUND_TRIP 3/3, risk kuralları testli", "~30.12.2026"],
+             ["S20 Demo'da işlemde", "İlk strateji tam döngü (giriş → takip eden stop → çıkış)", "~02.01.2027"],
+             ["N5 + N7", "Canlıyla aynı kodla backtest; Telegram + günlük rapor", "~06.01.2027"],
+             ["S20 VAL", "Geçmiş arşivin ayrılmış OOS dönemiyle olgunluk raporu (§9.3)", "~08.01.2027"],
+             ["MS-N1", "7 gün kesintisiz Demo (06.01'de başlar); N-Memobot eski botun yerini aldı", "~13.01.2027"],
+             ["İlk canary adayı", "Eşikleri geçen ilk strateji (S20 hedef) küçük sermayeyle mainnet'te", "~ocak 2027 sonu"]], [0.2, 0.55, 0.25]),
+          P("Hızlandıran kararlar: OOS, Binance arşivinin ayrılmış geçmiş dönemidir (takvim beklemesi değil); MS-N1 S20 ile yapılır, "
+            "S01–S21'in kalanı MS-N1 sonrası gruplar hâlinde eşlik testiyle eklenir; N8'in 7 günü N5/N7 biter bitmez başlar. "
+            "Sıkıştırılamayan süreler: N1 24 saat, N8 7 gün, günlük rapor 3 gün, Demo/backtest tutarlılığı için yeterli Demo işlemi.", "small"),
           P("Kilometre taşları ve kaba süre (tek kişi + Claude oturumları; hedef PC kabul süreleri dahil)", "h2"),
           T([["Taş", "İçerik", "Tahmin"],
              ["N1 kabul", "24 saat ölçüm + rapor", "1–2 gün"],
-             ["N2–N3", "Yürütme + risk", "~1 hafta"],
+             ["N2–N3", "Yürütme + risk", "~3–4 gün"],
              ["N4 (S20) + N5", "İlk strateji + backtest", "~1 hafta"],
-             ["N4 (tamamı)", "S01–S21 eşlik testleriyle", "birkaç hafta (gruplar hâlinde)"],
+             ["N4 (kalanı)", "S01–S21 eşlik testleriyle, MS-N1 sonrası gruplar hâlinde (canary ile paralel)", "gruplar hâlinde"],
              ["N6", "UI-V2 bağlama (paralel)", "ekran başına 1 oturum"],
-             ["N7–N8 → MS-N1", "Bildirim/rapor + 7 gün kabul", "~10 gün"],
-             ["RES + VAL", "Laboratuvar + doğrulama", "2–4 hafta"],
+             ["N7–N8 → MS-N1", "Bildirim/rapor + 7 gün kabul", "~7–8 gün"],
+             ["RES-001/002 + VAL (ilk strateji)", "Kayıt + doğrulama kapıları, geçmiş OOS ile", "birkaç gün"],
              ["Katman fazları", "VOL…EXEC (en çok 2 paralel)", "aylar; her faz kendi gölge süresiyle"],
              ["ORCH, AUTO", "Birleştirme, otonom araştırma", "katmanlardan sonra"],
              ["N9", "Dosya düzeni", "2–3 oturum (ilk canary'den önce)"],
