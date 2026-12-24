@@ -101,7 +101,7 @@ class MarketExtras(Actor):
     def __init__(self, config: MarketExtrasConfig) -> None:
         super().__init__(config)
         self._q: queue.Queue = queue.Queue()
-        self._stop = threading.Event()
+        self._bg_stop = threading.Event()
         self._th: threading.Thread | None = None
         d = Path(config.data_dir)
         self._metrics_dir, self._market_dir, self._status = d / "metrics", d / "market", d / "status" / "k1.json"
@@ -121,7 +121,7 @@ class MarketExtras(Actor):
         self.log.info("Ek veri: K1 mark farkı + filtre karşılaştırması, funding geçmişi, open interest, likidasyon akışı")
 
     def on_stop(self) -> None:
-        self._stop.set()
+        self._bg_stop.set()
         if self._liq is not None:
             self._liq.stop()
         if "extras_tick" in self.clock.timer_names:
@@ -157,7 +157,7 @@ class MarketExtras(Actor):
         self._write(self._metrics_dir / f"n1x_{datetime.now(timezone.utc):%Y%m%d}.jsonl", {"at": _utc(), **rec})
 
     def _pace(self) -> None:
-        self._stop.wait(1.0 / max(0.1, self.config.requests_per_s))
+        self._bg_stop.wait(1.0 / max(0.1, self.config.requests_per_s))
 
     def _run(self) -> None:
         from nmemobot.binance_rest import BinanceRest, RestError
@@ -166,7 +166,7 @@ class MarketExtras(Actor):
         main, demo = BinanceRest("MAINNET"), BinanceRest("DEMO")
         nxt = {"k1": 0.0, "filters": 0.0, "funding": 0.0, "oi": 0.0, "k1_hour": time.time() + 3600}
         last_funding: dict[str, int] = {}
-        while not self._stop.is_set():
+        while not self._bg_stop.is_set():
             now = time.time()
             try:
                 if cfg.k1_enabled and now >= nxt["k1"]:
@@ -189,7 +189,7 @@ class MarketExtras(Actor):
                 self._metric({"t": "event", "kind": "rest_error", "error": str(e)})
             except Exception as e:  # arka plan iş parçacığı ölmesin
                 self._q.put(("W", f"Ek veri beklenmeyen hata: {type(e).__name__}: {e}"))
-            self._stop.wait(1.0)
+            self._bg_stop.wait(1.0)
 
     def _k1_sample(self, main, demo) -> None:
         mem = self.members()
@@ -226,7 +226,7 @@ class MarketExtras(Actor):
     def _funding(self, main, last: dict[str, int]) -> None:
         added = 0
         for s in sorted(self.members()):
-            if self._stop.is_set():
+            if self._bg_stop.is_set():
                 return
             rows = main.funding_history(s, limit=100 if s not in last else 10)
             path = self._market_dir / "funding" / f"{s}.jsonl"
@@ -253,7 +253,7 @@ class MarketExtras(Actor):
         path = self._market_dir / f"oi_{datetime.now(timezone.utc):%Y%m%d}.jsonl"
         n = 0
         for s in sorted(self.members()):
-            if self._stop.is_set():
+            if self._bg_stop.is_set():
                 return
             r = main.open_interest(s)
             self._write(path, {"symbol": s, "openInterest": r.get("openInterest"), "time": r.get("time")})

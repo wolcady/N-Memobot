@@ -377,3 +377,16 @@ def test_universe_qty_limit_excludes_and_reports():
     assert "ZILUSDT" in removed and new == {"BTCUSDT", "ETHUSDT", "BBBUSDT"}
     rows2, _ = build_universe(info, tick, 100)          # sınır yoksa (yüksek hassasiyet) dışlama yok
     assert "ZILUSDT" in {r["symbol"] for r in rows2}
+
+
+def test_actors_do_not_shadow_component_methods():
+    """25.12.2026 hedef PC: MarketExtras.self._stop (threading.Event) Component._stop'u gölgeledi -> STOP hatası."""
+    import inspect
+    from nautilus_trader.common.actor import Actor
+    from nmemobot.actors import market_data, market_extras
+    names = {n for n, _ in inspect.getmembers(Actor)}
+    for mod in (market_data, market_extras):
+        src = inspect.getsource(mod)
+        for n in names:
+            if n.startswith("_") and not n.startswith("__"):
+                assert f"self.{n} =" not in src, f"{mod.__name__}: self.{n} Actor üyesini gölgeliyor"
