@@ -5,6 +5,7 @@
   python -m nmemobot anahtar-durum         saklı anahtarın maskeli bilgisi
   python -m nmemobot anahtar-sil           saklı Demo anahtarını sil
   python -m nmemobot yedekle               günlükleri paths.backup_dir'e kopyala (N0-07)
+  python -m nmemobot gecmis indir|katalog   Binance Public Data -> G: arşivi -> ParquetDataCatalog (N1-05)
   python -m nmemobot n1-rapor [--saat 24]  N1 veri kabul raporu (data/metrics -> data/reports)
   python -m nmemobot calistir [--sure SN]  TradingNode'u başlat (emir yok); --sure verilirse SN saniye sonra temiz kapanır
 """
@@ -150,6 +151,63 @@ def cmd_n1_rapor(args) -> int:
     return 0
 
 
+def _below_normal() -> None:
+    """Ağır yerel iş canlı yolu boğmasın (MQTP_DONANIM kural 1)."""
+    try:
+        import psutil
+        p = psutil.Process()
+        p.nice(psutil.BELOW_NORMAL_PRIORITY_CLASS if sys.platform == "win32" else 10)
+    except Exception:
+        pass
+
+
+def _history_targets(args, s):
+    import json as _json
+    base = s.paths.archive_dir or (s.paths.data_dir / "archive")
+    if args.semboller == "evren":
+        p = s.paths.data_dir / "universe_archive" / "last_members.json"
+        try:
+            syms = sorted(set(_json.loads(p.read_text(encoding="utf-8"))["members"]) | set(s.binance.symbols))
+        except (OSError, ValueError, KeyError):
+            print("[UYARI] evren arşivi yok (bot henüz evren çekmedi); yalnız çekirdek semboller")
+            syms = list(s.binance.symbols)
+    else:
+        syms = [x.strip().upper() for x in args.semboller.split(",") if x.strip()]
+    ivs = [x.strip() for x in args.araliklar.split(",") if x.strip()]
+    return base / "binance_public", base / "catalog", syms, ivs
+
+
+def cmd_gecmis(args) -> int:
+    import json as _json
+    from datetime import datetime, timezone
+
+    from nmemobot import history as H
+
+    s = _settings(args)
+    _below_normal()
+    dest, cat_dir, syms, ivs = _history_targets(args, s)
+    if s.paths.archive_dir is None:
+        print(f"[UYARI] paths.archive_dir ayarlı değil; {dest.parent} kullanılıyor (config.local.yaml: G:\\BotArchive\\N-Memobot)")
+    print(f"{len(syms)} sembol, aralıklar {ivs}, hedef {dest}")
+    if args.islem == "indir":
+        end = args.bitis or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        dest.mkdir(parents=True, exist_ok=True)
+        r = H.run(str(dest), syms, [f"klines:{iv}" for iv in ivs], H.day_ms(args.baslangic), H.day_ms(end),
+                  workers=args.isci, min_free_gb=args.min_bos_gb, dry_run=args.deneme)
+        print(_json.dumps({k: v for k, v in r.items() if k != "plan"}, ensure_ascii=False, indent=1))
+        return 0 if not r["errors"] and not r["stopped"] else 1
+    from nmemobot.binance_rest import BinanceRest, RestError
+    from nmemobot.catalog import import_klines, precisions
+    try:
+        prec = precisions(BinanceRest("MAINNET").exchange_info())
+    except RestError as e:
+        print(f"[HATA] exchangeInfo alınamadı (fiyat hassasiyeti için gerekli): {e}")
+        return 2
+    r = import_klines(dest, cat_dir, syms, ivs, prec)
+    print(_json.dumps(r, ensure_ascii=False, indent=1))
+    return 0 if not r["errors"] else 1
+
+
 def cmd_calistir(args) -> int:
     from nmemobot.node import build_node, load_demo_credentials
 
@@ -186,6 +244,16 @@ def main(argv=None) -> int:
     sub.add_parser("anahtar-durum").set_defaults(fn=cmd_anahtar_durum)
     sub.add_parser("anahtar-sil").set_defaults(fn=cmd_anahtar_sil)
     sub.add_parser("yedekle").set_defaults(fn=cmd_yedekle)
+    gp = sub.add_parser("gecmis", help="Binance Public Data indir / kataloğa yaz (N1-05)")
+    gp.add_argument("islem", choices=["indir", "katalog"])
+    gp.add_argument("--semboller", default="evren", help="evren (varsayılan) ya da BTCUSDT,ETHUSDT")
+    gp.add_argument("--araliklar", default="15m,1h,4h")
+    gp.add_argument("--baslangic", default="2024-01-01", help="YYYY-MM-DD (dahil)")
+    gp.add_argument("--bitis", default=None, help="YYYY-MM-DD (hariç; varsayılan bugün)")
+    gp.add_argument("--isci", type=int, default=3)
+    gp.add_argument("--min-bos-gb", type=float, default=20.0)
+    gp.add_argument("--deneme", action="store_true", help="indirmeden planı göster")
+    gp.set_defaults(fn=cmd_gecmis)
     rp = sub.add_parser("n1-rapor")
     rp.add_argument("--saat", type=float, default=24.0, help="son kaç saat (varsayılan 24)")
     rp.set_defaults(fn=cmd_n1_rapor)

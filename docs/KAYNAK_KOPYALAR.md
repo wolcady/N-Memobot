@@ -15,3 +15,4 @@ Kaynak repo: `wolcady/Memobot` (yalnız okunur). Her satır: hedef ← kaynak @ 
 | `scripts/N_MEMOBOT_*.bat` | `MEMOBOT_BEKCI/DURDUR/OTOBASLAT_KUR/KALDIR.bat` | mqtp @ 4513deb | Yollar ve adlar; DURDUR bayrak bırakır |
 | `nmemobot/universe.py` (build_universe, archive_universe) | `memobot/market.py` | mqtp @ 4513deb | Seçim saf fonksiyon + histerezis (select_members YENİ); abonelik Nautilus'ta |
 | `nmemobot/report_n1.py` (eşikler/metrik adları) | `tools/data001_report.py` | mqtp @ 4513deb | Fikir/eşikler; kod YENİ (kaynak MarketData metrikleri) |
+| `nmemobot/history.py` | `data_agent/bulk.py` + `data_agent/archive.py` (http, plan, checksum) | mqtp @ 4513deb | Tek modül; eski bağımlılıklar çıkarıldı; ağ aşaması basit sınıflandırma |

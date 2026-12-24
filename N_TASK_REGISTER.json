@@ -67,57 +67,66 @@
     "id": "N1-01",
     "task": "Instrument yükleme (USDT-M perpetual)",
     "kind": "HAZIR",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "Tüm USD-M instrument'ları yüklenir (load_all): evren dinamik + dış pozisyonlar görünür."
    },
    {
     "id": "N1-02",
     "task": "Abonelikler: 15m/1h/4h mum, quote, aggTrade, mark+funding",
     "kind": "HAZIR",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "MarketData: 15m/1h/4h EXTERNAL mum, bookTicker, aggTrade, mark+funding+index (BinanceFuturesMarkPriceUpdate). Abonelik sn'de 4 (Nautilus WS SUBSCRIBE'ı sınırsız gönderiyor; Binance 10 msj/sn/bağlantı)."
    },
    {
     "id": "N1-03",
     "task": "Coin tarayıcı: ilk 100 hacim evreni",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "universe.py (market.py'den TAŞI) + histerezis N+10 + arşiv; 5 dk'da bir yenileme; açık pozisyonlu coin çıkarılmaz."
    },
    {
     "id": "N1-04",
     "task": "Isınma: request_bars / katalog",
     "kind": "HAZIR",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "Isınma kuyruğu: 15m 1000, 1h 1000, 4h 500 mum, sn'de 4 istek (REST ağırlığı)."
    },
    {
     "id": "N1-05",
     "task": "Toplu geçmiş veri -> ParquetDataCatalog (G:)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "history.py (bulk.py+archive.py TAŞI, SHA-256) + catalog.py (YENİ: zip -> Bar -> ParquetDataCatalog, ts_event=kapanış, _imported.jsonl). CLI: python -m nmemobot gecmis indir|katalog. Instrument kataloğa N5'te."
    },
    {
     "id": "N1-06",
     "task": "Ortam ayrımı (K1): veri mainnet, emir DEMO; sembol eşleşmesi testi",
     "kind": "YENİ",
-    "status": "BEKLİYOR",
-    "note": "K1 önerisi N0'da varsayılan: data_environment=MAINNET. Ölçüm burada."
+    "status": "YAZILDI",
+    "note": "K1 önerisi N0'da varsayılan: data_environment=MAINNET. Ölçüm burada.",
+    "result": "market_extras: dakikada mainnet vs Demo mark farkı (bps), saatte exchangeInfo filtre karşılaştırması; data/status/k1.json; n1-rapor K1 özeti. Not: Nautilus iki ortamın instrument'ını aynı kimlikle cache'e yazar -> filtre farkı varsa N2'de emir hassasiyeti Demo'ya göre zorlanmalı."
    },
    {
     "id": "N1-07",
     "task": "Funding geçmişi + OI REST Actor",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "Funding geçmişi (30 dk, yalnız yeni) + OI (5 dk) -> data/market/. Stratejilere sunumu N4'te."
    },
    {
     "id": "N1-08",
     "task": "Veri kalite izleyici Actor",
     "kind": "YENİ",
-    "status": "BEKLİYOR",
-    "note": "Hedef PC'de yerel saat Binance'ten ~112 ms geride (mum alma gecikmesi -52 ms çıktı). Gecikme ölçümü saat farkını düzeltmeli; w32time senkronu kontrolü (DATA-012) buraya."
+    "status": "YAZILDI",
+    "note": "Hedef PC'de yerel saat Binance'ten ~112 ms geride (mum alma gecikmesi -52 ms çıktı). Gecikme ölçümü saat farkını düzeltmeli; w32time senkronu kontrolü (DATA-012) buraya.",
+    "result": "Boşluk tespiti + otomatik geri doldurma (gap/gap_filled), tekrar/sıra dışı, bayatlık (mark 5 sn, quote 30 sn; neden SYMBOL/CONNECTION/LOCAL), saat farkı (NTP orta nokta, 5 dk'da bir) ile düzeltilmiş gecikme."
    },
    {
     "id": "N1-09",
     "task": "Ölçüm aracı (data001_report karşılığı)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "Metrik: data/metrics/n1_*.jsonl (mum başına kapanış->karar + paket->karar, dakikada döngü/tik histogramı, RSS/CPU). python -m nmemobot n1-rapor --saat 24 -> kabul tablosu + JSON."
    }
   ],
   "N2": [

@@ -66,6 +66,15 @@ node + 15m mum/fiyat akışı + Demo hesap DOĞRULANDI (24.12.2026). Bekçi 23:4
 - Bilinen nokta: Nautilus DEMO exec WS API adresi `wss://testnet.binancefuture.com/ws-fapi/v1` (yerleşik eşleme);
   hedef PC'de bağlantı günlüğünde doğrulanacak.
 
+## N1 (Veri) — dal `n1-veri` (25.12.2026)
+- N1-01..09 yazıldı (bkz. N_TASK_REGISTER.json). Kabul hedef PC'de 24 saat koşu + `python -m nmemobot n1-rapor --saat 24`.
+- `nmemobot/actors/market_data.py`: evren + abonelik (sn'de 4) + ısınma + kalite + ölçüm; sağlık dosyası adı `feed.json`
+  KORUNDU (bekçi eski sürümle doğrularken yeni botu sağlıksız sanıp geri almasın).
+- `nmemobot/actors/market_extras.py`: K1 (mark farkı, filtreler), funding geçmişi, OI (arka plan iş parçacığı).
+- `nmemobot/history.py` + `catalog.py`: `gecmis indir` -> G:\BotArchive\N-Memobot\binance_public, `gecmis katalog` -> ...\catalog.
+- Nautilus 1.231 notları: Binance WS istemcisi SUBSCRIBE'ı hızsız gönderir (bizde sınır var); Binance mark aboneliği
+  kapatılamaz; bağlantı kurulamazsa Actor'lar hiç başlamaz.
+
 ## Hedef PC bulguları (24.12.2026 ilk çalıştırma)
 - Demo'da INITUSDT dış pozisyonu vardı (kullanıcı 20:09'da elle kapattı; not açık); instrument yüklü olmadığı için Portfolio onu görmedi -> N2-05.
 - Yerel saat Binance'ten ~112 ms geride -> N1-08 (saat farkı düzeltmesi, w32time).
