@@ -1,7 +1,7 @@
 # N-Memobot — yeni sohbete devir notu (her faz sonunda güncellenir)
 
-Son güncelleme: 24.12.2026 · Faz: **N0 (Kurulum)** · Dal: `n0-kurulum` · Durum: N0-01…07 yazıldı, CI yeşil; hedef PC'de
-node + 15m mum/fiyat akışı + Demo hesap DOĞRULANDI (24.12.2026). Kalan kapı: bekçinin main'den boş commit çekmesi. Plan: `N-Memobot_Plan.pdf` v1.0 (onaylı). Görev kaydı: `N_TASK_REGISTER.json`.
+Son güncelleme: 24.12.2026 · Faz: **N0 KAPANDI → sıradaki N1 (Veri)** · Dal: `main` (bot bunu çalıştırıyor, bekçi açık) · Durum: N0-01…07 yazıldı, CI yeşil; hedef PC'de
+node + 15m mum/fiyat akışı + Demo hesap DOĞRULANDI (24.12.2026). Bekçi 23:46'da main'den yeni commit çekip botu yeniden başlattı (UPDATED). **N0 KAPANDI.** Plan: `N-Memobot_Plan.pdf` v1.0 (onaylı). Görev kaydı: `N_TASK_REGISTER.json`.
 
 ## Kullanıcı ve çalışma biçimi (MQTP_DEVAM.md + CLAUDE_NOTLAR.md'den aktarıldı, 4513deb)
 - Kullanıcı: wolcady. Yanıtlar **Türkçe**, kısa ve net. Kod yorumları, raporlar, günlük mesajları Türkçe.
@@ -75,7 +75,10 @@ node + 15m mum/fiyat akışı + Demo hesap DOĞRULANDI (24.12.2026). Kalan kapı
 ## Bekleyenler
 - Kullanıcı: hedef PC'de kurulum + Demo anahtarı + çalıştırma → BTCUSDT/ETHUSDT 15m mum + fiyat akışı görülünce N0-01..04 kapanır.
 - N0 faz kapısı: (1) hedef PC'de node açılıp temiz kapanıyor + 15m mum/fiyat akışı (TAMAM, 24.12.2026), (2) CI iki OS yeşil (TAMAM),
-  (3) anahtar düz metin değil (DPAPI; CI Windows'ta doğrulandı), (4) bekçi main'e gelen boş commit'i çekip yeniden
-  başlatıyor -> `main` ilk kez kullanıcının "pushla"sıyla açılınca test edilir.
+  (3) anahtar düz metin değil (DPAPI) (TAMAM), (4) bekçi main'den yeni commit çekip yeniden başlatıyor (TAMAM, 23:46).
+- `n0-kurulum`'da main'e girmemiş: 9aa2dd3 bekçi kilidi PID kontrolü (zararsız iyileştirme) + bu kayıt güncellemesi.
+  Sonraki "pushla"da birlikte gider.
+- PowerShell 5.1'de `Get-Content data\bekci.log` Türkçe karakterleri bozuk gösterir: `Get-Content -Encoding UTF8` kullan.
+- Kullanıcı gereksiz doğrulama adımlarından rahatsız: günlükte/çıktıda zaten görünen şeyi tekrar kontrol ettirme.
 - Kullanıcının gerçek ayar JSON'ları (risk_limits, entry_guards, strategy_settings, coordinator_policy) bu sohbete
   ulaşmadı; N3/N4 varsayılanları bunlardan alınacak (mqtp_ref/20261208'den değil).
