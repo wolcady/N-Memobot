@@ -208,3 +208,33 @@ def test_lag_hist():
     snap = h.snapshot_reset()
     assert snap["n"] == 3 and snap["counts"][0] == 1 and snap["counts"][-1] == 1 and snap["max_ms"] == 7000
     assert h.n == 0
+
+
+# ------------------------------------------------------------------ N1-06 / N1-07
+from nmemobot.actors.market_extras import compare_filters, compare_marks, symbol_filters  # noqa: E402
+
+
+def test_compare_marks_bps_and_missing():
+    main = [{"symbol": "BTCUSDT", "markPrice": "50000"}, {"symbol": "ETHUSDT", "markPrice": "2000"},
+            {"symbol": "XUSDT", "markPrice": "bozuk"}]
+    demo = [{"symbol": "BTCUSDT", "markPrice": "50005"}, {"symbol": "ETHUSDT", "markPrice": "2000"},
+            {"symbol": "XUSDT", "markPrice": "1"}]
+    d = compare_marks(main, demo)
+    assert round(d["BTCUSDT"], 3) == 1.0 and d["ETHUSDT"] == 0.0 and "XUSDT" not in d
+    assert set(compare_marks(main, demo, {"ETHUSDT"})) == {"ETHUSDT"}
+
+
+def _info(tick):
+    return {"symbols": [{"symbol": "BTCUSDT", "contractType": "PERPETUAL", "quoteAsset": "USDT", "status": "TRADING",
+                         "filters": [{"filterType": "PRICE_FILTER", "tickSize": tick},
+                                     {"filterType": "LOT_SIZE", "stepSize": "0.001", "minQty": "0.001"},
+                                     {"filterType": "MIN_NOTIONAL", "notional": "100"}]}]}
+
+
+def test_compare_filters():
+    assert symbol_filters(_info("0.10"))["BTCUSDT"]["tickSize"] == "0.10"
+    same = compare_filters(_info("0.10"), _info("0.10"), {"BTCUSDT", "ETHUSDT"})
+    assert same == {"checked": 1, "missing_on_demo": [], "mismatches": {}}
+    diff = compare_filters(_info("0.10"), _info("0.01"), {"BTCUSDT"})
+    assert diff["mismatches"]["BTCUSDT"]["tickSize"] == {"mainnet": "0.10", "demo": "0.01"}
+    assert compare_filters(_info("0.1"), {"symbols": []}, {"BTCUSDT"})["missing_on_demo"] == ["BTCUSDT"]

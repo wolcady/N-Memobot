@@ -46,3 +46,14 @@ def test_offset_unknown_bars_excluded_from_close_metric():
     rep = build_report(recs, hours=None)
     assert rep["bars"]["n_offset_unknown"] == 1 and rep["metrics"]["close_to_dec_p95_ms"] is None
     json.dumps(rep)
+
+
+def test_k1_summary_in_report():
+    recs = [{"t": "k1", "at": "2026-12-25T00:00:00Z", "n": 100, "of": 100, "p50_bps": 1.0, "p95_bps": 4.0,
+             "max_bps": 9.0, "worst": {"INITUSDT": 9.0}},
+            {"t": "event", "kind": "k1_filters", "at": "2026-12-25T00:00:00Z", "checked": 100,
+             "missing_on_demo": ["NEWUSDT"], "mismatches": {"BTCUSDT": {}}}]
+    rep = build_report(recs, hours=None)
+    assert rep["k1"]["p95_of_p95_bps"] == 4.0 and rep["k1"]["worst_symbols"] == {"INITUSDT": 9.0}
+    assert rep["k1"]["filters"] == {"checked": 100, "mismatches": 1, "missing_on_demo": ["NEWUSDT"]}
+    assert rep["bars"]["n"] == 0                                    # K1 kayıtları N1 metriklerine karışmaz

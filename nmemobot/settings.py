@@ -77,6 +77,14 @@ class MarketDataSettings:
 
 
 @dataclass(frozen=True)
+class MarketExtrasSettings:
+    k1_enabled: bool
+    funding_enabled: bool
+    oi_enabled: bool
+    requests_per_s: float
+
+
+@dataclass(frozen=True)
 class LoggingSettings:
     level: str
     file_level: str
@@ -99,6 +107,7 @@ class Settings:
     binance: BinanceSettings
     orders_enabled: bool
     market_data: MarketDataSettings
+    market_extras: MarketExtrasSettings
     logging: LoggingSettings
     timeouts: Timeouts
     sources: tuple[str, ...] = field(default_factory=tuple)
@@ -282,6 +291,18 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
         raise SettingsError("market_data.universe_size en çok 200 (kaynak bütçesi; ölçmeden artırılmaz)")
     _no_leftovers(m, w)
 
+    x = dict(_take(raw, "market_extras", "") or {})
+    rps = _take(x, "requests_per_s", "market_extras")
+    if isinstance(rps, bool) or not isinstance(rps, (int, float)) or not 0 < rps <= 10:
+        raise SettingsError("market_extras.requests_per_s 0 < x <= 10 olmalı")
+    extras = MarketExtrasSettings(
+        k1_enabled=_bool(_take(x, "k1_enabled", "market_extras"), "market_extras.k1_enabled"),
+        funding_enabled=_bool(_take(x, "funding_enabled", "market_extras"), "market_extras.funding_enabled"),
+        oi_enabled=_bool(_take(x, "oi_enabled", "market_extras"), "market_extras.oi_enabled"),
+        requests_per_s=float(rps),
+    )
+    _no_leftovers(x, "market_extras")
+
     lg = dict(_take(raw, "logging", "") or {})
     levels = ("TRACE", "DEBUG", "INFO", "WARNING", "ERROR", "OFF")
     log = LoggingSettings(
@@ -310,4 +331,4 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
 
     _no_leftovers(raw, "")
     return Settings(trader_id=trader_id, paths=paths, binance=binance, orders_enabled=orders_enabled,
-                    market_data=md, logging=log, timeouts=timeouts, sources=sources)
+                    market_data=md, market_extras=extras, logging=log, timeouts=timeouts, sources=sources)

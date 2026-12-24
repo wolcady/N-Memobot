@@ -105,6 +105,15 @@ def build_node_config(settings: Settings) -> TradingNodeConfig:
             "exec_environment": b.exec_environment,
         },
     )]
+    ex = settings.market_extras
+    if ex.k1_enabled or ex.funding_enabled or ex.oi_enabled:
+        actors.append(ImportableActorConfig(
+            actor_path="nmemobot.actors.market_extras:MarketExtras",
+            config_path="nmemobot.actors.market_extras:MarketExtrasConfig",
+            config={"core_symbols": list(b.symbols), "data_dir": str(settings.paths.data_dir),
+                    "k1_enabled": ex.k1_enabled, "funding_enabled": ex.funding_enabled, "oi_enabled": ex.oi_enabled,
+                    "requests_per_s": ex.requests_per_s},
+        ))
 
     lg = settings.logging
     logging = LoggingConfig(

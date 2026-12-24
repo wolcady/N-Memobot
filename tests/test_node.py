@@ -30,7 +30,8 @@ def test_config_environments_and_no_keys(settings):
     assert exe.api_key is None and exe.api_secret is None      # anahtar config'e/repr'a girmez
     assert exe.futures_leverages is None and exe.futures_margin_types is None   # N0: hesap ayarına yazma yok
     assert cfg.strategies == []
-    assert [a.actor_path for a in cfg.actors] == ["nmemobot.actors.market_data:MarketData"]
+    assert [a.actor_path for a in cfg.actors] == ["nmemobot.actors.market_data:MarketData",
+                                                  "nmemobot.actors.market_extras:MarketExtras"]
     assert data.instrument_provider.load_all is True                # evren dinamik + dış pozisyonlar görünür
 
 
@@ -107,3 +108,18 @@ def test_anahtar_clipboard_flow(monkeypatch, tmp_path, capsys):
     assert m._ask_secrets(True) == ("DEMOKEY1234567890ABCD", "DEMOSECRET1234567890XYZ")
     out = capsys.readouterr().out
     assert "DEMOSECRET" not in out and "DEMOKEY1234567890ABCD" not in out     # ekrana yalnız maskeli
+
+
+def test_extras_members_from_universe_archive(settings, monkeypatch):
+    monkeypatch.setenv(nodemod.DEMO_KEY_ENV, "TESTKEY_ORNEK_0000000")
+    monkeypatch.setenv(nodemod.DEMO_SECRET_ENV, "TESTSECRET_ORNEK_000000")
+    n = nodemod.build_node(settings)
+    try:
+        ex = [a for a in n.trader.actors() if type(a).__name__ == "MarketExtras"][0]
+        assert ex.members() == {"BTCUSDT", "ETHUSDT"}                  # arşiv yok: çekirdek
+        p = settings.paths.data_dir / "universe_archive"
+        p.mkdir(parents=True)
+        (p / "last_members.json").write_text(json.dumps({"members": ["SOLUSDT"]}), encoding="utf-8")
+        assert ex.members() == {"BTCUSDT", "ETHUSDT", "SOLUSDT"}
+    finally:
+        n.dispose()

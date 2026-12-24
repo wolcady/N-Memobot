@@ -54,7 +54,7 @@ def hist_pct(buckets: list[float], counts: list[int], p: float):
 
 def load_records(metrics_dir: Path, since: datetime | None) -> list[dict]:
     recs = []
-    for f in sorted(metrics_dir.glob("n1_*.jsonl")):
+    for f in sorted(list(metrics_dir.glob("n1_*.jsonl")) + list(metrics_dir.glob("n1x_*.jsonl"))):
         with open(f, encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 try:
@@ -67,7 +67,26 @@ def load_records(metrics_dir: Path, since: datetime | None) -> list[dict]:
     return recs
 
 
+def k1_summary(xrecs: list[dict]) -> dict:
+    """N1-06: mainnet vs Demo mark farkı (dakika örneklerinin p95'leri) + son filtre karşılaştırması."""
+    k1 = [r for r in xrecs if r.get("t") == "k1" and r.get("n")]
+    filt = [r for r in xrecs if r.get("t") == "event" and r.get("kind") == "k1_filters"]
+    worst = {}
+    for r in k1:
+        for s, v in (r.get("worst") or {}).items():
+            worst[s] = max(worst.get(s, 0), v)
+    last_f = filt[-1] if filt else None
+    return {"samples": len(k1), "p95_of_p95_bps": pct([r["p95_bps"] for r in k1 if r.get("p95_bps") is not None], 95),
+            "max_bps": max((r["max_bps"] for r in k1 if r.get("max_bps") is not None), default=None),
+            "worst_symbols": dict(sorted(worst.items(), key=lambda kv: -kv[1])[:10]),
+            "filters": None if last_f is None else {"checked": last_f.get("checked"),
+                                                   "mismatches": len(last_f.get("mismatches") or {}),
+                                                   "missing_on_demo": last_f.get("missing_on_demo")}}
+
+
 def build_report(recs: list[dict], hours: float | None = None) -> dict:
+    xrecs = [r for r in recs if r.get("t") in ("k1", "k1_hour", "oi_round") or r.get("kind") in ("k1_filters", "rest_error")]
+    recs = [r for r in recs if r not in xrecs]
     bars = [r for r in recs if r.get("t") == "bar"]
     mins = [r for r in recs if r.get("t") == "min"]
     events = [r for r in recs if r.get("t") == "event"]
@@ -153,6 +172,7 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
         "clock_offset_ms": {"min": min(offsets) if offsets else None, "max": max(offsets) if offsets else None,
                             "n": len(offsets)},
         "universe_changes": sum(1 for e in events if e["kind"] == "universe"),
+        "k1": k1_summary(xrecs),
     }
 
 
@@ -175,7 +195,9 @@ def format_report(rep: dict) -> str:
               f"{rep['gaps']['filled']}, çözülmemiş {rep['gaps']['unresolved_last']}; tekrar {rep['dups']}",
               f"  bayatlık {rep['stale']['events']} olay {rep['stale']['by_cause']} toplam {rep['stale']['total_duration_s']} sn; "
               f"saat farkı {rep['clock_offset_ms']['min']}..{rep['clock_offset_ms']['max']} ms; evren değişimi "
-              f"{rep['universe_changes']}"]
+              f"{rep['universe_changes']}",
+              f"  K1 mainnet-Demo mark farkı: p95(p95) {rep['k1']['p95_of_p95_bps']} bps, maks {rep['k1']['max_bps']} bps "
+              f"({rep['k1']['samples']} örnek); filtre: {rep['k1']['filters']}"]
     return "\n".join(lines)
 
 
