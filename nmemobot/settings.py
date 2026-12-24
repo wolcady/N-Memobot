@@ -59,13 +59,20 @@ class BinanceSettings:
 
 
 @dataclass(frozen=True)
-class FeedMonitorSettings:
-    enabled: bool
-    bar_minutes: int
-    warmup_bars: int
+class MarketDataSettings:
+    universe_enabled: bool
+    universe_size: int
+    universe_hysteresis: int
+    universe_refresh_s: int
+    timeframes_min: tuple[int, ...]
+    warmup_bars: tuple[int, ...]
+    warmup_requests_per_s: int
+    subscribe_per_s: int
     quote_ticks: bool
+    trade_ticks: bool
     mark_prices: bool
-    price_log_interval_s: int
+    stale_mark_s: float
+    stale_quote_s: float
     status_interval_s: int
 
 
@@ -91,7 +98,7 @@ class Settings:
     paths: Paths
     binance: BinanceSettings
     orders_enabled: bool
-    feed_monitor: FeedMonitorSettings
+    market_data: MarketDataSettings
     logging: LoggingSettings
     timeouts: Timeouts
     sources: tuple[str, ...] = field(default_factory=tuple)
@@ -240,19 +247,40 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
     orders_enabled = _bool(_take(o, "enabled", "orders"), "orders.enabled")
     _no_leftovers(o, "orders")
 
-    f = dict(_take(raw, "feed_monitor", "") or {})
-    feed = FeedMonitorSettings(
-        enabled=_bool(_take(f, "enabled", "feed_monitor"), "feed_monitor.enabled"),
-        bar_minutes=_pos_int(_take(f, "bar_minutes", "feed_monitor"), "feed_monitor.bar_minutes"),
-        warmup_bars=_pos_int(_take(f, "warmup_bars", "feed_monitor"), "feed_monitor.warmup_bars", minimum=0),
-        quote_ticks=_bool(_take(f, "quote_ticks", "feed_monitor"), "feed_monitor.quote_ticks"),
-        mark_prices=_bool(_take(f, "mark_prices", "feed_monitor"), "feed_monitor.mark_prices"),
-        price_log_interval_s=_pos_int(_take(f, "price_log_interval_s", "feed_monitor"), "feed_monitor.price_log_interval_s"),
-        status_interval_s=_pos_int(_take(f, "status_interval_s", "feed_monitor"), "feed_monitor.status_interval_s"),
+    m = dict(_take(raw, "market_data", "") or {})
+    w = "market_data"
+    tfs = _take(m, "timeframes_min", w)
+    warm = _take(m, "warmup_bars", w)
+    if not isinstance(tfs, list) or not tfs or any(t not in (1, 3, 5, 15, 30, 60, 120, 240) for t in tfs):
+        raise SettingsError("market_data.timeframes_min Binance aralıklarından bir liste olmalı (1,3,5,15,30,60,120,240)")
+    if not isinstance(warm, list) or len(warm) != len(tfs) or any(not isinstance(x, int) or not 0 <= x <= 1500 for x in warm):
+        raise SettingsError("market_data.warmup_bars timeframes_min ile aynı uzunlukta, 0..1500 tam sayı listesi olmalı")
+
+    def _secs_pos(k):
+        v = _take(m, k, w)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
+            raise SettingsError(f"{w}.{k} pozitif sayı olmalı")
+        return float(v)
+
+    md = MarketDataSettings(
+        universe_enabled=_bool(_take(m, "universe_enabled", w), f"{w}.universe_enabled"),
+        universe_size=_pos_int(_take(m, "universe_size", w), f"{w}.universe_size", minimum=2),
+        universe_hysteresis=_pos_int(_take(m, "universe_hysteresis", w), f"{w}.universe_hysteresis", minimum=0),
+        universe_refresh_s=_pos_int(_take(m, "universe_refresh_s", w), f"{w}.universe_refresh_s", minimum=60),
+        timeframes_min=tuple(tfs), warmup_bars=tuple(warm),
+        warmup_requests_per_s=_pos_int(_take(m, "warmup_requests_per_s", w), f"{w}.warmup_requests_per_s"),
+        subscribe_per_s=_pos_int(_take(m, "subscribe_per_s", w), f"{w}.subscribe_per_s"),
+        quote_ticks=_bool(_take(m, "quote_ticks", w), f"{w}.quote_ticks"),
+        trade_ticks=_bool(_take(m, "trade_ticks", w), f"{w}.trade_ticks"),
+        mark_prices=_bool(_take(m, "mark_prices", w), f"{w}.mark_prices"),
+        stale_mark_s=_secs_pos("stale_mark_s"), stale_quote_s=_secs_pos("stale_quote_s"),
+        status_interval_s=_pos_int(_take(m, "status_interval_s", w), f"{w}.status_interval_s"),
     )
-    if feed.bar_minutes not in (1, 3, 5, 15, 30, 60, 120, 240):
-        raise SettingsError("feed_monitor.bar_minutes Binance aralıklarından olmalı (1,3,5,15,30,60,120,240)")
-    _no_leftovers(f, "feed_monitor")
+    if md.subscribe_per_s > 8:
+        raise SettingsError("market_data.subscribe_per_s en çok 8 (Binance: bağlantı başına sn'de 10 gelen mesaj)")
+    if md.universe_size > 200:
+        raise SettingsError("market_data.universe_size en çok 200 (kaynak bütçesi; ölçmeden artırılmaz)")
+    _no_leftovers(m, w)
 
     lg = dict(_take(raw, "logging", "") or {})
     levels = ("TRACE", "DEBUG", "INFO", "WARNING", "ERROR", "OFF")
@@ -282,4 +310,4 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
 
     _no_leftovers(raw, "")
     return Settings(trader_id=trader_id, paths=paths, binance=binance, orders_enabled=orders_enabled,
-                    feed_monitor=feed, logging=log, timeouts=timeouts, sources=sources)
+                    market_data=md, logging=log, timeouts=timeouts, sources=sources)

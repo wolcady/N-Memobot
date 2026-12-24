@@ -1,0 +1,48 @@
+import json
+
+from nmemobot.report_n1 import build_report, format_report, hist_pct, pct
+
+B = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
+
+
+def mk_min(at, loop_counts, rss=800, syms=100, pending=0):
+    return {"t": "min", "at": at, "symbols": syms, "rss_mb": rss, "cpu_pct": 5.0, "pending_gaps": pending,
+            "loop_lag": {"n": sum(loop_counts), "max_ms": 3.0, "buckets_ms": B, "counts": loop_counts},
+            "tick_lag": {"n": 10, "max_ms": 1.0, "buckets_ms": B, "counts": [10] + [0] * 12}}
+
+
+def test_pct_and_hist():
+    assert pct([], 95) is None and pct([1, 2, 3, 4], 50) == 2
+    assert hist_pct(B, [0, 10] + [0] * 11, 95) == 2
+    assert hist_pct(B, [0] * 12 + [5], 95) == float("inf")
+
+
+def test_report_pass_and_insufficient_window():
+    recs = [mk_min("2026-12-25T00:00:00Z", [60] + [0] * 12)]
+    recs += [{"t": "bar", "s": "BTCUSDT", "tf": 15, "close": "2026-12-25T00:14:59Z", "close_to_dec_ms": 400.0,
+              "pkt_to_dec_ms": 0.3, "offset_known": True} for _ in range(20)]
+    recs += [mk_min("2026-12-26T00:00:00Z", [60] + [0] * 12)]
+    rep = build_report(recs, hours=24)
+    assert rep["overall"] == "GEÇTİ" and all(v == "GEÇTİ" for v in rep["acceptance"].values())
+    rep2 = build_report(recs[:5], hours=24)
+    assert rep2["overall"] == "YETERSİZ SÜRE"
+    assert "GENEL" in format_report(rep)
+
+
+def test_report_fails_and_no_data():
+    recs = [mk_min("2026-12-25T00:00:00Z", [0] * 9 + [60, 0, 0, 0], rss=5000, syms=40, pending=3),
+            mk_min("2026-12-26T00:00:00Z", [0] * 9 + [60, 0, 0, 0], rss=5000, syms=40, pending=3)]
+    rep = build_report(recs, hours=24)
+    a = rep["acceptance"]
+    assert a["olay döngüsü P95 < 500 ms"] == "KALDI" and a["canlı RAM <= 4 GB"] == "KALDI"
+    assert a["çözülmemiş mum boşluğu 0"] == "KALDI" and a["kapsam >= 100 coin"] == "KALDI"
+    assert a["mum kapanışı -> karar P95 < 3 sn"] == "VERİ YOK"           # mum yok: geçti sayılmaz
+    assert rep["overall"] == "KALDI"
+
+
+def test_offset_unknown_bars_excluded_from_close_metric():
+    recs = [{"t": "bar", "s": "X", "tf": 15, "close": "2026-12-25T00:14:59Z", "close_to_dec_ms": 99999.0,
+             "pkt_to_dec_ms": 0.1, "offset_known": False}]
+    rep = build_report(recs, hours=None)
+    assert rep["bars"]["n_offset_unknown"] == 1 and rep["metrics"]["close_to_dec_p95_ms"] is None
+    json.dumps(rep)

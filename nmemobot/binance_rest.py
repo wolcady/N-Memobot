@@ -1,0 +1,97 @@
+"""Küçük, anahtarsız Binance USD-M REST istemcisi (yalnız herkese açık uçlar; urllib, standart kütüphane).
+
+Nautilus'un istemcisinin vermediği uçlar için: 24 saatlik ticker (evren), sunucu saati (saat farkı),
+premiumIndex (K1 fiyat farkı), open interest, funding geçmişi.  İmzalı uç YOK; anahtar burada hiç kullanılmaz.
+Ağırlık başlığı (X-MBX-USED-WEIGHT-1M) izlenir; sınırın %70'i aşılırsa istek bekletilir.
+Hata durumunda istisna fırlatır; çağıran 'veri yok' olarak işler (uydurma değer yok).
+"""
+from __future__ import annotations
+
+import json
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+BASE = {"MAINNET": "https://fapi.binance.com", "DEMO": "https://demo-fapi.binance.com"}
+WEIGHT_LIMIT_1M = 2400
+WEIGHT_SOFT = int(WEIGHT_LIMIT_1M * 0.7)
+
+
+class RestError(RuntimeError):
+    pass
+
+
+class BinanceRest:
+    def __init__(self, environment: str = "MAINNET", timeout_s: float = 10.0, opener=None, clock=time.time,
+                 sleep=time.sleep):
+        if environment not in BASE:
+            raise ValueError(f"ortam {tuple(BASE)} olmalı")
+        self.environment = environment
+        self.base = BASE[environment]
+        self.timeout_s = timeout_s
+        self._open = opener or urllib.request.urlopen
+        self._clock, self._sleep = clock, sleep
+        self._lock = threading.Lock()
+        self.used_weight = 0
+        self._weight_at = 0.0
+
+    def get(self, path: str, params: dict | None = None):
+        with self._lock:
+            if self.used_weight >= WEIGHT_SOFT and self._clock() - self._weight_at < 60:
+                self._sleep(max(0.0, 61 - (self._clock() - self._weight_at)))
+        url = self.base + path + ("?" + urllib.parse.urlencode(params) if params else "")
+        req = urllib.request.Request(url, headers={"User-Agent": "N-Memobot/0 (+public data)"})
+        try:
+            with self._open(req, timeout=self.timeout_s) as r:
+                body = r.read()
+                w = r.headers.get("X-MBX-USED-WEIGHT-1M") if getattr(r, "headers", None) else None
+        except urllib.error.HTTPError as e:
+            raise RestError(f"{path}: HTTP {e.code}") from e
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            raise RestError(f"{path}: {type(e).__name__}: {e}") from e
+        if w is not None:
+            with self._lock:
+                try:
+                    self.used_weight, self._weight_at = int(w), self._clock()
+                except ValueError:
+                    pass
+        try:
+            return json.loads(body)
+        except ValueError as e:
+            raise RestError(f"{path}: JSON değil") from e
+
+    # ------------------------------------------------------------------ uçlar
+    def exchange_info(self) -> dict:
+        return self.get("/fapi/v1/exchangeInfo")
+
+    def tickers_24h(self) -> list:
+        return self.get("/fapi/v1/ticker/24hr")
+
+    def server_time_ms(self) -> int:
+        return int(self.get("/fapi/v1/time")["serverTime"])
+
+    def premium_index_all(self) -> list:
+        return self.get("/fapi/v1/premiumIndex")
+
+    def open_interest(self, symbol: str) -> dict:
+        return self.get("/fapi/v1/openInterest", {"symbol": symbol})
+
+    def funding_history(self, symbol: str, limit: int = 100) -> list:
+        return self.get("/fapi/v1/fundingRate", {"symbol": symbol, "limit": limit})
+
+
+def measure_clock_offset_ms(rest: BinanceRest, samples: int = 3, clock=time.time) -> dict:
+    """Sunucu saati - yerel saat (ms), en düşük gidiş-dönüşlü örnekten (NTP benzeri orta nokta).
+    Pozitif = yerel saat Binance'in GERİSİNDE."""
+    best = None
+    for _ in range(samples):
+        t0 = clock()
+        srv = rest.server_time_ms()
+        t1 = clock()
+        rtt = (t1 - t0) * 1000
+        off = srv - (t0 + t1) / 2 * 1000
+        if best is None or rtt < best["rtt_ms"]:
+            best = {"offset_ms": round(off, 1), "rtt_ms": round(rtt, 1)}
+    return best

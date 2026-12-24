@@ -23,6 +23,7 @@ from nautilus_trader.adapters.binance import (
 from nautilus_trader.adapters.binance.common.enums import BinanceEnvironment
 from nautilus_trader.adapters.binance.config import BinanceInstrumentProviderConfig
 from nautilus_trader.config import (
+    CacheConfig,
     ImportableActorConfig,
     LiveDataEngineConfig,
     LiveExecEngineConfig,
@@ -32,7 +33,7 @@ from nautilus_trader.config import (
 )
 from nautilus_trader.live.node import TradingNode
 from nautilus_trader.model.enums import TradingState
-from nautilus_trader.model.identifiers import InstrumentId, TraderId
+from nautilus_trader.model.identifiers import TraderId
 
 from nmemobot.settings import LOCKED_EXEC_ENV, Settings
 
@@ -55,8 +56,9 @@ def exec_environment(settings: Settings) -> BinanceEnvironment:
 
 def build_node_config(settings: Settings) -> TradingNodeConfig:
     b = settings.binance
-    instrument_ids = frozenset(InstrumentId.from_str(i) for i in b.instrument_ids)
-    provider = BinanceInstrumentProviderConfig(load_ids=instrument_ids)
+    # Tüm USD-M instrument'ları yüklenir: evren dinamik (ilk 100 değişir) ve hesaptaki dış pozisyonlar da
+    # görünür olmalı (24.12.2026: INITUSDT pozisyonu instrument yüklü olmadığı için Portfolio'da görünmedi; N2-05).
+    provider = BinanceInstrumentProviderConfig(load_all=True)
 
     data_client = BinanceDataClientConfig(
         api_key=None,             # MAINNET: anahtarsız; DEMO: herkese açık akış için de anahtar gerekmez
@@ -76,25 +78,33 @@ def build_node_config(settings: Settings) -> TradingNodeConfig:
         # futures_leverages / futures_margin_types: N2-01'de (N0'da hesap ayarına YAZMA yok)
     )
 
-    actors = []
-    if settings.feed_monitor.enabled:
-        fm = settings.feed_monitor
-        actors.append(ImportableActorConfig(
-            actor_path="nmemobot.actors.feed_monitor:FeedMonitor",
-            config_path="nmemobot.actors.feed_monitor:FeedMonitorConfig",
-            config={
-                "instrument_ids": list(b.instrument_ids),
-                "bar_minutes": fm.bar_minutes,
-                "warmup_bars": fm.warmup_bars,
-                "quote_ticks": fm.quote_ticks,
-                "mark_prices": fm.mark_prices,
-                "price_log_interval_s": fm.price_log_interval_s,
-                "status_interval_s": fm.status_interval_s,
-                "status_path": str(settings.paths.status_dir / "feed.json"),
-                "data_environment": b.data_environment,
-                "exec_environment": b.exec_environment,
-            },
-        ))
+    md = settings.market_data
+    actors = [ImportableActorConfig(
+        actor_path="nmemobot.actors.market_data:MarketData",
+        config_path="nmemobot.actors.market_data:MarketDataConfig",
+        config={
+            "core_symbols": list(b.symbols),
+            "universe_enabled": md.universe_enabled,
+            "universe_size": md.universe_size,
+            "universe_hysteresis": md.universe_hysteresis,
+            "universe_refresh_s": md.universe_refresh_s,
+            "timeframes_min": list(md.timeframes_min),
+            "warmup_bars": list(md.warmup_bars),
+            "warmup_requests_per_s": md.warmup_requests_per_s,
+            "subscribe_per_s": md.subscribe_per_s,
+            "quote_ticks": md.quote_ticks,
+            "trade_ticks": md.trade_ticks,
+            "mark_prices": md.mark_prices,
+            "stale_mark_s": md.stale_mark_s,
+            "stale_quote_s": md.stale_quote_s,
+            "status_interval_s": md.status_interval_s,
+            "data_dir": str(settings.paths.data_dir),
+            "status_path": str(settings.paths.status_dir / "feed.json"),   # bekçinin sağlık dosyası (adı sabit)
+            "metrics_dir": str(settings.paths.data_dir / "metrics"),
+            "data_environment": b.data_environment,
+            "exec_environment": b.exec_environment,
+        },
+    )]
 
     lg = settings.logging
     logging = LoggingConfig(
@@ -110,6 +120,7 @@ def build_node_config(settings: Settings) -> TradingNodeConfig:
 
     return TradingNodeConfig(
         trader_id=TraderId(settings.trader_id),
+        cache=CacheConfig(tick_capacity=1_000, bar_capacity=2_000),   # 100+ coin: RAM bütçesi (canlı <= 4 GB)
         logging=logging,
         data_engine=LiveDataEngineConfig(),
         risk_engine=LiveRiskEngineConfig(bypass=False),

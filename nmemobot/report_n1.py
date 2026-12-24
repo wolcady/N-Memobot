@@ -1,0 +1,189 @@
+"""N1-09 ölçüm raporu: data/metrics/n1_*.jsonl -> kabul tablosu + JSON (data/reports/).
+
+Kaynak: wolcady/Memobot tools/data001_report.py @ 4513deb fikri (metrik adları ve DATA-001 kabul eşikleri);
+veri kaynağı N-Memobot MarketData Actor'ünün metrik dosyası olduğu için kod YENİ.
+
+Kabul (plan N1, DATA-001 aynen):
+  mum kapanışı -> karar P95 < 3 sn   (saat farkı düzeltilmiş; düzeltilemeyen örnek ayrı sayılır)
+  paket -> karar P95 < 1 sn
+  mum boşluğu: çözülmemiş 0
+  olay döngüsü gecikmesi P95 < 500 ms
+  canlı süreç RAM <= 4 GB
+  kapsam: >= 100 coin
+Veri yetersizse sonuç 'VERİ YOK' / 'YETERSİZ' olur, geçti sayılmaz.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+THRESH = {"close_to_dec_p95_ms": 3000, "pkt_to_dec_p95_ms": 1000, "loop_lag_p95_ms": 500, "rss_max_mb": 4096,
+          "symbols_min": 100}
+
+
+def _ts(s: str | None):
+    if not s:
+        return None
+    try:
+        return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def pct(values: list[float], p: float):
+    if not values:
+        return None
+    v = sorted(values)
+    k = min(len(v) - 1, max(0, int(round(p / 100 * len(v) + 0.5)) - 1))
+    return round(v[k], 1)
+
+
+def hist_pct(buckets: list[float], counts: list[int], p: float):
+    """Kova histogramından yüzdelik: kovanın ÜST sınırı (temkinli). Son kova (> son sınır) -> 'inf'."""
+    n = sum(counts)
+    if not n:
+        return None
+    need, acc = p / 100 * n, 0
+    for i, c in enumerate(counts):
+        acc += c
+        if acc >= need:
+            return buckets[i] if i < len(buckets) else float("inf")
+    return float("inf")
+
+
+def load_records(metrics_dir: Path, since: datetime | None) -> list[dict]:
+    recs = []
+    for f in sorted(metrics_dir.glob("n1_*.jsonl")):
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                t = _ts(r.get("at") or r.get("close"))
+                if since is None or (t is not None and t >= since):
+                    recs.append(r)
+    return recs
+
+
+def build_report(recs: list[dict], hours: float | None = None) -> dict:
+    bars = [r for r in recs if r.get("t") == "bar"]
+    mins = [r for r in recs if r.get("t") == "min"]
+    events = [r for r in recs if r.get("t") == "event"]
+    close_ok = [r["close_to_dec_ms"] for r in bars if r.get("offset_known")]
+    pkt = [r["pkt_to_dec_ms"] for r in bars]
+    by_tf = {}
+    for tf in sorted({r["tf"] for r in bars}):
+        sub = [r for r in bars if r["tf"] == tf]
+        by_tf[str(tf)] = {"n": len(sub), "close_to_dec_p95_ms": pct([r["close_to_dec_ms"] for r in sub if r.get("offset_known")], 95),
+                          "pkt_to_dec_p95_ms": pct([r["pkt_to_dec_ms"] for r in sub], 95)}
+
+    def merge(key):
+        buckets, counts, mx = None, None, 0.0
+        for m in mins:
+            h = m.get(key) or {}
+            if not h.get("counts"):
+                continue
+            buckets = h["buckets_ms"]
+            counts = h["counts"] if counts is None else [a + b for a, b in zip(counts, h["counts"])]
+            mx = max(mx, h.get("max_ms") or 0)
+        if counts is None:
+            return {"n": 0, "p95_ms": None, "max_ms": None}
+        return {"n": sum(counts), "p50_ms": hist_pct(buckets, counts, 50), "p95_ms": hist_pct(buckets, counts, 95),
+                "p99_ms": hist_pct(buckets, counts, 99), "max_ms": round(mx, 1)}
+
+    loop, tick = merge("loop_lag"), merge("tick_lag")
+    rss = [m["rss_mb"] for m in mins if m.get("rss_mb") is not None]
+    cpu = [m["cpu_pct"] for m in mins if m.get("cpu_pct") is not None]
+    syms = [m.get("symbols", 0) for m in mins]
+    gaps = [e for e in events if e["kind"] == "gap"]
+    filled = [e for e in events if e["kind"] == "gap_filled"]
+    pending_last = mins[-1].get("pending_gaps") if mins else None
+    stale = [e for e in events if e["kind"] == "stale_start"]
+    stale_by_cause = {}
+    for e in stale:
+        stale_by_cause[e.get("cause", "?")] = stale_by_cause.get(e.get("cause", "?"), 0) + 1
+    stale_dur = sum(e.get("duration_s", 0) for e in events if e["kind"] == "stale_end")
+    offsets = [e["offset_ms"] for e in events if e["kind"] == "clock_offset"]
+    first = _ts(next((r.get("at") or r.get("close") for r in recs if (r.get("at") or r.get("close"))), None))
+    last = _ts(next((r.get("at") or r.get("close") for r in reversed(recs) if (r.get("at") or r.get("close"))), None))
+    span_h = round((last - first).total_seconds() / 3600, 2) if first and last else 0.0
+
+    m = {
+        "close_to_dec_p95_ms": pct(close_ok, 95), "pkt_to_dec_p95_ms": pct(pkt, 95),
+        "loop_lag_p95_ms": loop["p95_ms"], "rss_max_mb": max(rss) if rss else None,
+        "symbols_max": max(syms) if syms else None, "gaps_unresolved": pending_last,
+    }
+
+    def verdict(val, ok):
+        if val is None:
+            return "VERİ YOK"
+        return "GEÇTİ" if ok(val) else "KALDI"
+
+    acceptance = {
+        "mum kapanışı -> karar P95 < 3 sn": verdict(m["close_to_dec_p95_ms"], lambda v: v < THRESH["close_to_dec_p95_ms"]),
+        "paket -> karar P95 < 1 sn": verdict(m["pkt_to_dec_p95_ms"], lambda v: v < THRESH["pkt_to_dec_p95_ms"]),
+        "çözülmemiş mum boşluğu 0": verdict(m["gaps_unresolved"], lambda v: v == 0),
+        "olay döngüsü P95 < 500 ms": verdict(m["loop_lag_p95_ms"], lambda v: v < THRESH["loop_lag_p95_ms"]),
+        "canlı RAM <= 4 GB": verdict(m["rss_max_mb"], lambda v: v <= THRESH["rss_max_mb"]),
+        "kapsam >= 100 coin": verdict(m["symbols_max"], lambda v: v >= THRESH["symbols_min"]),
+    }
+    coverage_ok = span_h >= (hours or 24) * 0.95
+    return {
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "window": {"first": first.strftime("%Y-%m-%dT%H:%M:%SZ") if first else None,
+                   "last": last.strftime("%Y-%m-%dT%H:%M:%SZ") if last else None, "span_h": span_h,
+                   "requested_h": hours, "sufficient": coverage_ok},
+        "acceptance": acceptance,
+        "overall": ("YETERSİZ SÜRE" if not coverage_ok else
+                    "GEÇTİ" if all(v == "GEÇTİ" for v in acceptance.values()) else "KALDI"),
+        "metrics": m,
+        "bars": {"n": len(bars), "n_offset_unknown": len(bars) - len(close_ok),
+                 "close_to_dec": {"p50_ms": pct(close_ok, 50), "p95_ms": pct(close_ok, 95), "max_ms": max(close_ok) if close_ok else None},
+                 "pkt_to_dec": {"p50_ms": pct(pkt, 50), "p95_ms": pct(pkt, 95), "max_ms": max(pkt) if pkt else None},
+                 "by_timeframe": by_tf},
+        "loop_lag": loop, "tick_lag": tick,
+        "resources": {"rss_max_mb": max(rss) if rss else None, "rss_avg_mb": round(sum(rss) / len(rss), 1) if rss else None,
+                      "cpu_avg_pct": round(sum(cpu) / len(cpu), 1) if cpu else None},
+        "gaps": {"events": len(gaps), "missing_bars": sum(e.get("missing", 0) for e in gaps), "filled": len(filled),
+                 "unresolved_last": pending_last},
+        "dups": sum(1 for e in events if e["kind"] == "dup"),
+        "stale": {"events": len(stale), "by_cause": stale_by_cause, "total_duration_s": round(stale_dur, 1)},
+        "clock_offset_ms": {"min": min(offsets) if offsets else None, "max": max(offsets) if offsets else None,
+                            "n": len(offsets)},
+        "universe_changes": sum(1 for e in events if e["kind"] == "universe"),
+    }
+
+
+def format_report(rep: dict) -> str:
+    w = rep["window"]
+    lines = [f"N1 veri raporu  {w['first']} -> {w['last']}  ({w['span_h']} sa; istenen {w['requested_h']} sa)",
+             f"GENEL: {rep['overall']}", ""]
+    for k, v in rep["acceptance"].items():
+        lines.append(f"  {v:9s} {k}")
+    m, b = rep["metrics"], rep["bars"]
+    lines += ["",
+              f"  mum: {b['n']} (saat farkı bilinmeyen {b['n_offset_unknown']}); kapanış->karar P50/P95/maks "
+              f"{b['close_to_dec']['p50_ms']}/{b['close_to_dec']['p95_ms']}/{b['close_to_dec']['max_ms']} ms; "
+              f"paket->karar P95 {b['pkt_to_dec']['p95_ms']} ms",
+              f"  olay döngüsü P95 {rep['loop_lag']['p95_ms']} ms (maks {rep['loop_lag']['max_ms']}); "
+              f"tik işleme P95 {rep['tick_lag']['p95_ms']} ms ({rep['tick_lag']['n']} tik)",
+              f"  RAM maks/ort {rep['resources']['rss_max_mb']}/{rep['resources']['rss_avg_mb']} MB; "
+              f"CPU ort %{rep['resources']['cpu_avg_pct']}; coin maks {m['symbols_max']}",
+              f"  boşluk olayı {rep['gaps']['events']} ({rep['gaps']['missing_bars']} mum), doldurulan "
+              f"{rep['gaps']['filled']}, çözülmemiş {rep['gaps']['unresolved_last']}; tekrar {rep['dups']}",
+              f"  bayatlık {rep['stale']['events']} olay {rep['stale']['by_cause']} toplam {rep['stale']['total_duration_s']} sn; "
+              f"saat farkı {rep['clock_offset_ms']['min']}..{rep['clock_offset_ms']['max']} ms; evren değişimi "
+              f"{rep['universe_changes']}"]
+    return "\n".join(lines)
+
+
+def run(data_dir: Path, hours: float = 24.0) -> tuple[dict, Path]:
+    since = datetime.now(timezone.utc) - timedelta(hours=hours) if hours else None
+    rep = build_report(load_records(data_dir / "metrics", since), hours)
+    out = data_dir / "reports"
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"n1_rapor_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
+    path.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+    return rep, path

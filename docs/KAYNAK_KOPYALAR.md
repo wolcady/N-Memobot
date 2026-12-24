@@ -13,3 +13,5 @@ Kaynak repo: `wolcady/Memobot` (yalnız okunur). Her satır: hedef ← kaynak @ 
 | `nmemobot/supervisor.py` | `tools/supervisor.py` | mqtp @ 4513deb | Güncellemeyi bekçi yoklar (bot istemez); sağlık feed.json; durdur.flag ile temiz kapanış; hash'li pip; çift bekçi kilidi |
 | `nmemobot/bekci.py` | `tools/bekci.py` | mqtp @ 4513deb | Modül yolu |
 | `scripts/N_MEMOBOT_*.bat` | `MEMOBOT_BEKCI/DURDUR/OTOBASLAT_KUR/KALDIR.bat` | mqtp @ 4513deb | Yollar ve adlar; DURDUR bayrak bırakır |
+| `nmemobot/universe.py` (build_universe, archive_universe) | `memobot/market.py` | mqtp @ 4513deb | Seçim saf fonksiyon + histerezis (select_members YENİ); abonelik Nautilus'ta |
+| `nmemobot/report_n1.py` (eşikler/metrik adları) | `tools/data001_report.py` | mqtp @ 4513deb | Fikir/eşikler; kod YENİ (kaynak MarketData metrikleri) |

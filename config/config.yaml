@@ -18,7 +18,7 @@ binance:
   # emir ve hesap DEMO'dan.  DEMO yazılırsa veri de Demo akışından gelir.
   data_environment: MAINNET        # MAINNET | DEMO
   exec_environment: DEMO           # KİLİTLİ: DEMO dışındaki her değer açılışta reddedilir (mainnet emir yok)
-  symbols: [BTCUSDT, ETHUSDT]      # USD-M perpetual; Nautilus kimliği BTCUSDT-PERP.BINANCE olur
+  symbols: [BTCUSDT, ETHUSDT]      # çekirdek: evrende her zaman (Nautilus kimliği BTCUSDT-PERP.BINANCE)
   update_instruments_interval_mins: 60
 
 orders:
@@ -26,14 +26,21 @@ orders:
   # Emir yolu N2'de, ayrı görev ve onayla açılır.
   enabled: false
 
-feed_monitor:                      # N0 duman testi: mum + fiyat akışını görünür yapan Actor (emir gönderemez)
-  enabled: true
-  bar_minutes: 15                  # Binance'in kendi kapanmış mumu (EXTERNAL)
-  warmup_bars: 4                   # açılışta REST ile son N mum (akışı beklemeden görmek için)
+market_data:                       # N1: evren + abonelik + ısınma + veri kalitesi + ölçüm (emir gönderemez)
+  universe_enabled: true           # false: yalnız binance.symbols (çekirdek)
+  universe_size: 100               # 24 saatlik USDT hacmine göre ilk N USD-M perpetual (çekirdek dahil)
+  universe_hysteresis: 10          # evrendeki coin sırası N+10'dan kötüleşmedikçe çıkarılmaz
+  universe_refresh_s: 300
+  timeframes_min: [15, 60, 240]    # Binance'in kendi kapanmış mumları (EXTERNAL)
+  warmup_bars: [1000, 1000, 500]   # açılışta REST ile geçmiş mum (zaman dilimi başına)
+  warmup_requests_per_s: 4         # REST ağırlığı: 1000 mum = 5 ağırlık -> dakikada ~1200 (sınır 2400)
+  subscribe_per_s: 4               # Binance bağlantı başına sn'de 10 mesaj sınırı; Nautilus kendisi sınırlamıyor
   quote_ticks: true                # bookTicker
-  mark_prices: true                # mark price + anlık funding
-  price_log_interval_s: 30         # fiyat özeti günlüğe bu aralıkla (her tik değil)
-  status_interval_s: 10            # data/status/feed.json yazma aralığı
+  trade_ticks: true                # aggTrade
+  mark_prices: true                # mark price + funding + index (1 sn)
+  stale_mark_s: 5                  # mark 1 sn'de bir gelir; 5 sn gelmezse bayat
+  stale_quote_s: 30                # bookTicker; az işlem gören coinlerde sessizlik olabilir
+  status_interval_s: 10            # data/status/feed.json (bekçinin sağlık dosyası)
 
 logging:
   level: INFO                      # konsol

@@ -1,0 +1,210 @@
+"""N1 piyasa verisi: evren, REST yardımcısı, Actor mantığı (ağsız; Actor build edilmiş node üzerinden, başlatılmadan)."""
+import copy
+import io
+import json
+
+import pytest
+import yaml
+from nautilus_trader.model.data import Bar
+from nautilus_trader.model.objects import Price, Quantity
+
+from nmemobot import node as nodemod
+from nmemobot.actors.market_data import NS, LagHist, SymState, bar_type_for
+from nmemobot.binance_rest import BinanceRest, RestError, measure_clock_offset_ms
+from nmemobot.settings import DEFAULT_CONFIG, deep_merge, parse_settings
+from nmemobot.universe import archive_universe, build_universe, select_members
+
+BASE = yaml.safe_load(DEFAULT_CONFIG.read_text(encoding="utf-8"))
+
+EXINFO = {"symbols": [
+    {"symbol": s, "contractType": "PERPETUAL", "status": "TRADING", "quoteAsset": "USDT"} for s in
+    ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT", "INITUSDT")
+] + [{"symbol": "BTCUSDT_261231", "contractType": "CURRENT_QUARTER", "status": "TRADING", "quoteAsset": "USDT"},
+     {"symbol": "OLDUSDT", "contractType": "PERPETUAL", "status": "SETTLING", "quoteAsset": "USDT"}]}
+TICKERS = [{"symbol": "BTCUSDT", "quoteVolume": "9e9"}, {"symbol": "ETHUSDT", "quoteVolume": "5e9"},
+           {"symbol": "SOLUSDT", "quoteVolume": "3e9"}, {"symbol": "XRPUSDT", "quoteVolume": "2e9"},
+           {"symbol": "DOGEUSDT", "quoteVolume": "bozuk"}, {"symbol": "INITUSDT", "quoteVolume": "1e6"},
+           {"symbol": "BTCUSDT_261231", "quoteVolume": "1e12"}, {"symbol": "OLDUSDT", "quoteVolume": "1e12"}]
+
+
+# ------------------------------------------------------------------ evren
+def test_build_universe_filters_and_never_zero_fills():
+    rows, problems = build_universe(EXINFO, TICKERS)
+    assert [r["symbol"] for r in rows] == ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "INITUSDT"]
+    assert rows[0]["rank"] == 1 and "QUOTE_VOLUME_UNPARSEABLE:1" in problems      # DOGE: sıfır sayılmadı
+
+
+def test_build_universe_schema_errors():
+    assert build_universe({}, [])[1] == ["EXCHANGE_INFO_SCHEMA"]
+    assert build_universe(EXINFO, None)[1] == ["TICKER_24HR_SCHEMA"]
+
+
+def test_select_members_core_size_and_hysteresis():
+    rows, _ = build_universe(EXINFO, TICKERS)
+    core = ("BTCUSDT", "ETHUSDT")
+    m, add, rem = select_members(rows, set(), core, size=3, hysteresis=0)
+    assert m == {"BTCUSDT", "ETHUSDT", "SOLUSDT"} and add == m and rem == set()
+    # INITUSDT (sıra 5) evrende: size=3 + histerezis 2 = 5 içinde kaldığı için tutulur
+    m2, add2, rem2 = select_members(rows, {"BTCUSDT", "ETHUSDT", "INITUSDT"}, core, size=3, hysteresis=2)
+    assert m2 == {"BTCUSDT", "ETHUSDT", "INITUSDT"} and not add2 and not rem2
+    m3, add3, rem3 = select_members(rows, {"BTCUSDT", "ETHUSDT", "INITUSDT"}, core, size=3, hysteresis=0)
+    assert rem3 == {"INITUSDT"} and add3 == {"SOLUSDT"}
+
+
+def test_core_kept_even_if_not_listed():
+    m, _, _ = select_members([], set(), ("BTCUSDT", "ETHUSDT"), size=100)
+    assert m == {"BTCUSDT", "ETHUSDT"}
+
+
+def test_archive_only_on_change(tmp_path):
+    rows, _ = build_universe(EXINFO, TICKERS)
+    p1 = archive_universe(str(tmp_path), 1_798_000_000_000, {"BTCUSDT", "ETHUSDT"}, rows)
+    assert p1 and archive_universe(str(tmp_path), 1_798_000_300_000, {"BTCUSDT", "ETHUSDT"}, rows) is None
+    archive_universe(str(tmp_path), 1_798_000_600_000, {"BTCUSDT", "SOLUSDT"}, rows)
+    lines = [json.loads(x) for x in open(p1, encoding="utf-8")]
+    assert lines[-1]["added"] == ["SOLUSDT"] and lines[-1]["removed"] == ["ETHUSDT"]
+
+
+# ------------------------------------------------------------------ REST
+class FakeResp:
+    def __init__(self, body, weight="10"):
+        self._b, self.headers = json.dumps(body).encode(), {"X-MBX-USED-WEIGHT-1M": weight}
+
+    def read(self):
+        return self._b
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_rest_get_and_weight():
+    seen = []
+    r = BinanceRest("MAINNET", opener=lambda req, timeout: (seen.append(req.full_url), FakeResp({"serverTime": 5}))[1])
+    assert r.server_time_ms() == 5 and r.used_weight == 10
+    assert seen == ["https://fapi.binance.com/fapi/v1/time"]
+    assert BinanceRest("DEMO").base == "https://demo-fapi.binance.com"
+    with pytest.raises(ValueError):
+        BinanceRest("LIVE")
+
+
+def test_rest_errors_raise():
+    def boom(req, timeout):
+        raise OSError("ağ yok")
+    with pytest.raises(RestError):
+        BinanceRest(opener=boom).server_time_ms()
+
+
+def test_clock_offset_midpoint():
+    ticks = iter([100.000, 100.010, 200.000, 200.100])      # ilk örnek rtt 10 ms, ikinci 100 ms
+
+    class R:
+        calls = iter([100_005 + 112, 200_050 + 999])
+
+        def server_time_ms(self):
+            return next(self.calls)
+    off = measure_clock_offset_ms(R(), samples=2, clock=lambda: next(ticks))
+    assert off == {"offset_ms": 112.0, "rtt_ms": 10.0}        # düşük rtt'li örnek seçildi; yerel 112 ms geride
+
+
+# ------------------------------------------------------------------ Actor mantığı
+@pytest.fixture
+def actor(tmp_path, monkeypatch):
+    monkeypatch.setenv(nodemod.DEMO_KEY_ENV, "TESTKEY_ORNEK_0000000")
+    monkeypatch.setenv(nodemod.DEMO_SECRET_ENV, "TESTSECRET_ORNEK_000000")
+    r = deep_merge(copy.deepcopy(BASE), {"paths": {"data_dir": str(tmp_path / "data"),
+                                                    "log_dir": str(tmp_path / "data" / "logs"),
+                                                    "secrets_dir": str(tmp_path / "data" / "secrets")}})
+    n = nodemod.build_node(parse_settings(r, root=tmp_path))
+    a = n.trader.actors()[0]
+    a.requests = []
+    a.request_bars = lambda bt, start=None, end=None, limit=0, **k: a.requests.append((str(bt), start, end, limit))
+    yield a
+    n.dispose()
+
+
+def mkbar(bt, close_ns):
+    p, q = Price.from_str("100.0"), Quantity.from_str("1.0")
+    return Bar(bt, p, p, p, p, q, close_ns, close_ns + 50 * 1_000_000)
+
+
+def test_gap_detected_and_backfill_requested_then_filled(actor):
+    iid = actor.cache  # noqa: F841  (cache erişilebilir)
+    from nautilus_trader.model.identifiers import InstrumentId
+    st = SymState(InstrumentId.from_str("BTCUSDT-PERP.BINANCE"))
+    actor.syms["BTCUSDT"] = st
+    bt = bar_type_for("BTCUSDT-PERP.BINANCE", 15)
+    actor._bt_tf[bt] = 15
+    step = 15 * 60 * NS
+    t0 = 1_798_000_000 * NS
+    actor._check_continuity(st, 15, mkbar(bt, t0), live=True)
+    actor._check_continuity(st, 15, mkbar(bt, t0 + 3 * step), live=True)          # 2 mum eksik
+    assert actor._counts["gaps"] == 1 and len(actor.requests) == 1
+    assert actor._pending_gaps[("BTCUSDT", 15)] == {t0 + step, t0 + 2 * step}
+    actor.on_historical_data(mkbar(bt, t0 + step))
+    actor.on_historical_data(mkbar(bt, t0 + 2 * step))
+    assert ("BTCUSDT", 15) not in actor._pending_gaps
+    recs = [json.loads(x) for x in actor._metrics_buf]
+    assert [r["kind"] for r in recs if r["t"] == "event"] == ["gap", "gap_filled"]
+
+
+def test_dup_vs_warmup_same_bar(actor):
+    from nautilus_trader.model.identifiers import InstrumentId
+    st = SymState(InstrumentId.from_str("ETHUSDT-PERP.BINANCE"))
+    actor.syms["ETHUSDT"] = st
+    bt = bar_type_for("ETHUSDT-PERP.BINANCE", 60)
+    actor._bt_tf[bt] = 60
+    t0 = 1_798_000_000 * NS
+    actor.on_historical_data(mkbar(bt, t0))                 # ısınma bu mumu getirdi
+    actor._check_continuity(st, 60, mkbar(bt, t0), live=True)  # canlı aynı mum: tekrar SAYILMAZ
+    assert actor._counts["dups"] == 0
+    actor._check_continuity(st, 60, mkbar(bt, t0), live=True)  # canlı ikinci kez: tekrar
+    assert actor._counts["dups"] == 1
+
+
+def test_bar_types_hour_naming():
+    assert str(bar_type_for("BTCUSDT-PERP.BINANCE", 240)) == "BTCUSDT-PERP.BINANCE-4-HOUR-LAST-EXTERNAL"
+    assert str(bar_type_for("BTCUSDT-PERP.BINANCE", 15)) == "BTCUSDT-PERP.BINANCE-15-MINUTE-LAST-EXTERNAL"
+
+
+def test_stale_classification(actor):
+    from nautilus_trader.model.identifiers import InstrumentId
+    now = 10_000 * NS
+    for s in ("BTCUSDT", "ETHUSDT", "SOLUSDT"):
+        st = SymState(InstrumentId.from_str(f"{s}-PERP.BINANCE"))
+        st.subscribed_at_ns = now - 300 * NS
+        st.last_mark_ns = st.last_quote_ns = now - 1 * NS
+        actor.syms[s] = st
+    actor.syms["SOLUSDT"].last_mark_ns = now - 20 * NS        # yalnız SOL mark bayat
+    actor._check_stale(now)
+    ev = [json.loads(x) for x in actor._metrics_buf if '"stale_start"' in x]
+    assert len(ev) == 1 and ev[0]["cause"] == "SYMBOL" and ev[0]["stream"] == "mark"
+    for st in actor.syms.values():                              # hepsi bayat -> bağlantı
+        st.last_mark_ns = now - 20 * NS
+    actor._metrics_buf.clear()
+    actor._check_stale(now)
+    ev = [json.loads(x) for x in actor._metrics_buf if '"stale_start"' in x]
+    assert ev and all(e["cause"] == "CONNECTION" for e in ev)
+    actor.syms["BTCUSDT"].last_mark_ns = now                    # toparlandı
+    actor._check_stale(now)
+    assert any('"stale_end"' in x for x in actor._metrics_buf)
+
+
+def test_universe_result_applies_and_queues_subscriptions(actor):
+    rows, problems = build_universe(EXINFO, TICKERS, 4)
+    actor._results.put(("universe", (1_798_000_000_000, rows, problems)))
+    actor._drain_results()
+    assert actor.members == {"BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "INITUSDT"}   # size=100: uygunların hepsi
+    queued = {s for op, s in actor._sub_q if op == "sub"}
+    assert {"SOLUSDT", "XRPUSDT"} <= queued
+
+
+def test_lag_hist():
+    h = LagHist()
+    for v in (0.5, 3, 7000):
+        h.add(v)
+    snap = h.snapshot_reset()
+    assert snap["n"] == 3 and snap["counts"][0] == 1 and snap["counts"][-1] == 1 and snap["max_ms"] == 7000
+    assert h.n == 0

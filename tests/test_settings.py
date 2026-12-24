@@ -19,7 +19,7 @@ def test_repo_config_is_valid():
     assert s.binance.data_environment == "MAINNET"          # K1 önerisi
     assert s.binance.instrument_ids == ("BTCUSDT-PERP.BINANCE", "ETHUSDT-PERP.BINANCE")
     assert s.orders_enabled is False
-    assert s.feed_monitor.bar_minutes == 15
+    assert s.market_data.timeframes_min == (15, 60, 240) and s.market_data.universe_size == 100
 
 
 @pytest.mark.parametrize("env", ["LIVE", "MAINNET", "TESTNET", "live", ""])
@@ -58,7 +58,11 @@ def test_bad_types():
     with pytest.raises(SettingsError):
         parse_settings(raw(orders={"enabled": "false"}))
     with pytest.raises(SettingsError):
-        parse_settings(raw(feed_monitor={"bar_minutes": 7}))
+        parse_settings(raw(market_data={"timeframes_min": [7]}))
+    with pytest.raises(SettingsError):
+        parse_settings(raw(market_data={"warmup_bars": [10]}))           # uzunluk uyuşmuyor
+    with pytest.raises(SettingsError):
+        parse_settings(raw(market_data={"subscribe_per_s": 20}))         # Binance mesaj sınırı
     with pytest.raises(SettingsError):
         parse_settings(raw(bot={"trader_id": "NMEMOBOT"}))
 

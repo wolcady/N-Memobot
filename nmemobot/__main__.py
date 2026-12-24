@@ -5,6 +5,7 @@
   python -m nmemobot anahtar-durum         saklı anahtarın maskeli bilgisi
   python -m nmemobot anahtar-sil           saklı Demo anahtarını sil
   python -m nmemobot yedekle               günlükleri paths.backup_dir'e kopyala (N0-07)
+  python -m nmemobot n1-rapor [--saat 24]  N1 veri kabul raporu (data/metrics -> data/reports)
   python -m nmemobot calistir [--sure SN]  TradingNode'u başlat (emir yok); --sure verilirse SN saniye sonra temiz kapanır
 """
 from __future__ import annotations
@@ -139,6 +140,16 @@ def cmd_yedekle(args) -> int:
     return 0 if r["status"] in ("TAMAM", "KAPALI") else 1
 
 
+def cmd_n1_rapor(args) -> int:
+    from nmemobot.report_n1 import format_report, run
+
+    s = _settings(args)
+    rep, path = run(s.paths.data_dir, args.saat)
+    print(format_report(rep))
+    print(f"\nJSON: {path}")
+    return 0
+
+
 def cmd_calistir(args) -> int:
     from nmemobot.node import build_node, load_demo_credentials
 
@@ -175,6 +186,9 @@ def main(argv=None) -> int:
     sub.add_parser("anahtar-durum").set_defaults(fn=cmd_anahtar_durum)
     sub.add_parser("anahtar-sil").set_defaults(fn=cmd_anahtar_sil)
     sub.add_parser("yedekle").set_defaults(fn=cmd_yedekle)
+    rp = sub.add_parser("n1-rapor")
+    rp.add_argument("--saat", type=float, default=24.0, help="son kaç saat (varsayılan 24)")
+    rp.set_defaults(fn=cmd_n1_rapor)
     run = sub.add_parser("calistir")
     run.add_argument("--sure", type=int, default=0, help="saniye; verilirse sonra temiz kapanır")
     run.set_defaults(fn=cmd_calistir)

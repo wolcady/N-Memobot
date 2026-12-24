@@ -30,7 +30,8 @@ def test_config_environments_and_no_keys(settings):
     assert exe.api_key is None and exe.api_secret is None      # anahtar config'e/repr'a girmez
     assert exe.futures_leverages is None and exe.futures_margin_types is None   # N0: hesap ayarına yazma yok
     assert cfg.strategies == []
-    assert [a.actor_path for a in cfg.actors] == ["nmemobot.actors.feed_monitor:FeedMonitor"]
+    assert [a.actor_path for a in cfg.actors] == ["nmemobot.actors.market_data:MarketData"]
+    assert data.instrument_provider.load_all is True                # evren dinamik + dış pozisyonlar görünür
 
 
 def test_data_env_demo(settings):
@@ -63,9 +64,8 @@ def test_build_node_halted_and_status_file(settings, monkeypatch):
         actor = n.trader.actors()[0]
         actor.write_status()
         st = json.loads((settings.paths.status_dir / "feed.json").read_text(encoding="utf-8"))
-        assert st["orders"] == "KAPALI" and st["exec_environment"] == "DEMO"
-        btc = st["symbols"]["BTCUSDT-PERP.BINANCE"]
-        assert btc["bars"] == 0 and btc["last_bar"] is None and btc["last_quote"] is None   # veri yok: uydurma yok
+        assert st["orders"] == "KAPALI" and st["exec_environment"] == "DEMO" and st["phase"] == "N1"
+        assert st["symbols"] == {} and st["clock_offset_ms"] is None and st["account"] is None   # veri yok: uydurma yok
     finally:
         n.dispose()
 
