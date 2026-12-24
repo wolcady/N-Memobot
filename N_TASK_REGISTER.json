@@ -580,13 +580,15 @@
  },
  "live_path": "Strateji başına erken canlı yolu: MS-N1 + RES-001/002 + VAL (live_gates) + N2-10 maliyet ölçümü + N9 -> LIVE-004 canary (ilk hafta en küçük miktarla kalibrasyon); diğer quant fazları canary sırasında gölgede.",
  "milestones": {
-  "N1 kabul": "27.12.2026",
-  "N2+N3": "~30.12.2026",
-  "S20 Demo'da işlemde": "~02.01.2027",
-  "N5+N7": "~06.01.2027",
-  "S20 VAL (geçmiş OOS)": "~08.01.2027",
-  "MS-N1 (7 gün Demo 06.01'de başlar)": "~13.01.2027",
-  "İlk canary adayı (S20 hedef)": "~ocak 2027 sonu",
-  "not": "Kullanıcı 25.12.2026: tarihler çok uzaktı; OOS geçmiş arşivden, MS-N1 S20 ile, kalan stratejiler sonra gruplar hâlinde."
+  "kural": "Kullanıcı 25.12.2026: tarih/süre zorunluluğu yok; her hedef koşulu sağlanınca kapanır. Bekleme yalnız ölçüm gerektiriyorsa (N1 24 saat). MS-N1 Demo koşusu arka planda, işi durdurmaz, yalnız canary'yi bekletir.",
+  "sira": [
+   "N1 kabul",
+   "N2+N3",
+   "S20 Demo'da işlemde",
+   "N5+N7",
+   "S20 VAL",
+   "MS-N1",
+   "İlk canary adayı"
+  ]
  }
 }

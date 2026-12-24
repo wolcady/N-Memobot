@@ -499,7 +499,7 @@ def s10():
              ["Canlı (tam)", "LIVE-005/006", "Olgunlaşan katmanlar eklendikçe; kontrollü üretim"],
              ["Düzen", "N9 Dosya düzeni", "İlk canary'den önce kapanır (canlı kod düzenli repoda koşar); ara temizlikler her faz sonunda"]],
             [0.15, 0.5, 0.35])]
-    s += [P("Sıra: N1 → N2 → N3 → N4 (S20) → N5 → N7 → N8 (7 gün) ∥ S20 VAL → <b>MS-N1</b> → RES-001/002 → VAL → N9 → <b>LIVE canary (strateji başına, "
+    s += [P("Sıra: N1 → N2 → N3 → N4 (S20) → N5 → N7 → N8 Demo koşusu (arka planda) ∥ S20 VAL ∥ sonraki işler → <b>MS-N1</b> → RES-001/002 → VAL → N9 → <b>LIVE canary (strateji başına, "
             "§9.2)</b>; canary ile paralel ve gölgede: VOL ∥ REG → PROB ∥ RISK → ALPHA → STAT ∥ EXEC → PORT → ML → NEWS → ORCH → AUTO; "
             "olgunlaşan katmanlar canlı stratejilere tek tek eklenir. N6 N2'den sonra paralel.")]
     return s
@@ -592,7 +592,8 @@ def s11():
                        ["N8-02", "Kesinti testleri: internet kopması, PC yeniden başlatma, Binance bakımı", "TAŞI", "DATA-008/012"],
                        ["N8-03", "Kapanış raporu: veri, emir, risk, UI metrikleri; eski botla karşılaştırma", "YENİ", "—"],
                        ["N8-04", "Eski botun kalıntılarının kapatılması (eski repo N9'da arşiv)", "YENİ", "—"]]),
-          P("Kabul: 7 günde (N5/N7 bitince başlar) korumasız pozisyon 0, mutabakat hatası 0, N1 veri kabulü korunuyor → kullanıcı onayı → MS-N1.", "small")]
+          P("Kabul: kesintisiz Demo koşusunda korumasız pozisyon 0, mutabakat hatası 0, N1 veri kabulü korunuyor → kullanıcı onayı → MS-N1. "
+            "Koşu arka planda sürer; bu sırada sonraki işler görev dallarında devam eder, koşu yalnız canary'yi bekletir.", "small")]
     return s
 
 
@@ -775,31 +776,18 @@ def s15():
 
 def s16():
     s = H1("16. Kilometre taşları, süre, riskler, açık kararlar")
-    s += [P("Ara hedefler (tahmini tarihler; her faz kapısı gerçek ölçümle kapanır, tarih kapıyı esnetmez)", "h2"),
-          T([["Hedef", "Ne görülecek", "Tahmini tarih"],
-             ["N1 kabul", "100 coin 24 saat raporu; eski DATA-001 ile karşılaştırma", "27.12.2026"],
-             ["N2 + N3", "Demo'da ROUND_TRIP 3/3, risk kuralları testli", "~30.12.2026"],
-             ["S20 Demo'da işlemde", "İlk strateji tam döngü (giriş → takip eden stop → çıkış)", "~02.01.2027"],
-             ["N5 + N7", "Canlıyla aynı kodla backtest; Telegram + günlük rapor", "~06.01.2027"],
-             ["S20 VAL", "Geçmiş arşivin ayrılmış OOS dönemiyle olgunluk raporu (§9.3)", "~08.01.2027"],
-             ["MS-N1", "7 gün kesintisiz Demo (06.01'de başlar); N-Memobot eski botun yerini aldı", "~13.01.2027"],
-             ["İlk canary adayı", "Eşikleri geçen ilk strateji (S20 hedef) küçük sermayeyle mainnet'te", "~ocak 2027 sonu"]], [0.2, 0.55, 0.25]),
-          P("Hızlandıran kararlar: OOS, Binance arşivinin ayrılmış geçmiş dönemidir (takvim beklemesi değil); MS-N1 S20 ile yapılır, "
-            "S01–S21'in kalanı MS-N1 sonrası gruplar hâlinde eşlik testiyle eklenir; N8'in 7 günü N5/N7 biter bitmez başlar. "
-            "Sıkıştırılamayan süreler: N1 24 saat, N8 7 gün, günlük rapor 3 gün, Demo/backtest tutarlılığı için yeterli Demo işlemi.", "small"),
-          P("Kilometre taşları ve kaba süre (tek kişi + Claude oturumları; hedef PC kabul süreleri dahil)", "h2"),
-          T([["Taş", "İçerik", "Tahmin"],
-             ["N1 kabul", "24 saat ölçüm + rapor", "1–2 gün"],
-             ["N2–N3", "Yürütme + risk", "~3–4 gün"],
-             ["N4 (S20) + N5", "İlk strateji + backtest", "~1 hafta"],
-             ["N4 (kalanı)", "S01–S21 eşlik testleriyle, MS-N1 sonrası gruplar hâlinde (canary ile paralel)", "gruplar hâlinde"],
-             ["N6", "UI-V2 bağlama (paralel)", "ekran başına 1 oturum"],
-             ["N7–N8 → MS-N1", "Bildirim/rapor + 7 gün kabul", "~7–8 gün"],
-             ["RES-001/002 + VAL (ilk strateji)", "Kayıt + doğrulama kapıları, geçmiş OOS ile", "birkaç gün"],
-             ["Katman fazları", "VOL…EXEC (en çok 2 paralel)", "aylar; her faz kendi gölge süresiyle"],
-             ["ORCH, AUTO", "Birleştirme, otonom araştırma", "katmanlardan sonra"],
-             ["N9", "Dosya düzeni", "2–3 oturum (ilk canary'den önce)"],
-             ["LIVE", "Strateji başına canary → kontrollü üretim", "VAL eşiklerini geçen ilk stratejiyle başlar"]], [0.18, 0.52, 0.3])]
+    s += [P("Ara hedefler (tarih yok: her hedef, koşulu sağlandığı an kapanır)", "h2"),
+          T([["Hedef", "Kapanış koşulu", "Zorunlu bekleme"],
+             ["N1 kabul", "24 saat raporu kabul ölçütlerini geçer; eski DATA-001 ile karşılaştırma", "Ölçüm süresi (24 saat)"],
+             ["N2 + N3", "Demo'da ROUND_TRIP 3/3, OUO stop+hedef, risk kuralları testli", "Yok: testler geçince kapanır"],
+             ["S20 Demo'da işlemde", "Eşlik testi ≥ %99 + Demo'da tam döngü (giriş → takip eden stop → çıkış)", "İlk sinyale kadar"],
+             ["N5 + N7", "Canlıyla aynı kodla backtest; Telegram + günlük rapor (eski çalışan parçalar taşınır)", "Yok"],
+             ["S20 VAL", "Geçmiş arşivin ayrılmış OOS dönemiyle §9.3 olgunluk raporu", "Yok (geçmiş veri)"],
+             ["MS-N1", "Kesintisiz Demo koşusu: korumasız pozisyon 0, mutabakat hatası 0", "Koşu arka planda; iş durmaz"],
+             ["İlk canary adayı", "§9.3 eşikleri + yeterli Demo işlemiyle Demo/backtest tutarlılığı + kullanıcı onayı", "Demo işlem sayısına bağlı"]],
+            [0.2, 0.55, 0.25]),
+          P("Bekleme yalnız ölçümün kendisi gerektirdiğinde vardır. MS-N1 Demo koşusu sürerken sonraki işler (S01–S21 kalanı, RES, VAL, "
+            "katman fazları) görev dallarında devam eder; koşu yalnız canary'yi bekletir. Koşu süresi kabulde kullanıcı kararıdır.", "small")]
     s += [P("Riskler", "h2"),
           T([["Risk", "Önlem"],
              ["Nautilus Windows'ta Linux kadar yaygın değil", "N0 hedef PC doğrulandı; CI Windows; sürüm sabit"],
