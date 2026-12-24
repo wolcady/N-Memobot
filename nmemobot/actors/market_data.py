@@ -188,7 +188,8 @@ class MarketData(Actor):
     # ================================================================== arka plan (REST)
     def _background(self) -> None:
         from nmemobot.binance_rest import BinanceRest, RestError, measure_clock_offset_ms
-        from nmemobot.universe import build_universe
+        from nmemobot.universe import build_universe, quantity_max
+        qmax = quantity_max()
 
         cfg = self.config
         rest = BinanceRest(cfg.data_environment)
@@ -205,7 +206,7 @@ class MarketData(Actor):
             if now >= next_uni:
                 next_uni = now + cfg.universe_refresh_s
                 try:
-                    rows, problems = build_universe(rest.exchange_info(), rest.tickers_24h(), cfg.universe_size)
+                    rows, problems = build_universe(rest.exchange_info(), rest.tickers_24h(), cfg.universe_size, qmax)
                     self._results.put(("universe", (int(now * 1000), rows, problems)))
                 except RestError as e:
                     self._results.put(("universe_err", str(e)))
@@ -234,6 +235,12 @@ class MarketData(Actor):
                     self.log.error(f"Evren alınamadı (boş): {problems}")
                     continue
                 cfg = self.config
+                qty = [x for x in problems if x.startswith("QTY_")]
+                if qty != self.universe_state.get("qty_excluded"):
+                    self.universe_state["qty_excluded"] = qty
+                    if qty:
+                        self.log.warning(f"Evren dışı (Nautilus miktar sınırı, 1s/4s mum temsil edilemez): {'; '.join(qty)}")
+                        self._event("universe_qty_excluded", items=qty)
                 new, added, removed = select_members(rows, self.members, cfg.core_symbols, cfg.universe_size,
                                                      cfg.universe_hysteresis)
                 self.universe_state.update(status="GÜNCEL", fetched_ms=fetched_ms, problems=problems, error=None)

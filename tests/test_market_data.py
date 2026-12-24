@@ -359,3 +359,21 @@ def test_liquidation_feed_writes(tmp_path):
     f.handle("{}")
     assert f.counts["events"] == 1 and f.counts["bad"] == 1
     assert len(list(tmp_path.glob("liquidations_*.jsonl"))) == 1
+
+
+def test_universe_qty_limit_excludes_and_reports():
+    from nmemobot.universe import build_universe, select_members
+    info = {"symbols": [{"symbol": s, "contractType": "PERPETUAL", "status": "TRADING", "quoteAsset": "USDT"}
+                        for s in ("BTCUSDT", "ETHUSDT", "ZILUSDT", "AAAUSDT", "BBBUSDT")]}
+    tick = [{"symbol": "BTCUSDT", "quoteVolume": "9e9", "volume": "1e5"},
+            {"symbol": "ETHUSDT", "quoteVolume": "5e9", "volume": "2e6"},
+            {"symbol": "ZILUSDT", "quoteVolume": "4e9", "volume": "2.5e11"},
+            {"symbol": "AAAUSDT", "quoteVolume": "3e9"},
+            {"symbol": "BBBUSDT", "quoteVolume": "1e9", "volume": "1e6"}]
+    rows, probs = build_universe(info, tick, 100, qty_max=18446744073.0)
+    assert [r["symbol"] for r in rows] == ["BTCUSDT", "ETHUSDT", "BBBUSDT"]
+    assert "QTY_LIMIT:ZILUSDT" in probs and "QTY_UNVERIFIED:AAAUSDT" in probs
+    new, added, removed = select_members(rows, {"BTCUSDT", "ETHUSDT", "ZILUSDT"}, ("BTCUSDT", "ETHUSDT"), 3, 1)
+    assert "ZILUSDT" in removed and new == {"BTCUSDT", "ETHUSDT", "BBBUSDT"}
+    rows2, _ = build_universe(info, tick, 100)          # sınır yoksa (yüksek hassasiyet) dışlama yok
+    assert "ZILUSDT" in {r["symbol"] for r in rows2}

@@ -5,6 +5,10 @@ N-Memobot uyarlaması: abonelik yönetimi Nautilus'ta; burada yalnız seçim (sa
   exchangeInfo: contractType == PERPETUAL, status == TRADING, quoteAsset == USDT
   ticker/24hr : quoteVolume (24 saat, USDT) azalan, ilk N.  Ayrıştırılamayan hacim sıfır sayılmaz, dışarıda kalır.
 Çekirdek semboller (BTCUSDT/ETHUSDT) her zaman evrendedir.
+Miktar sınırı (25.12.2026, hedef PC): Nautilus'un Windows sürümü standart hassasiyette (Quantity en çok ~18,4 milyar adet).
+  24 saatlik adet hacmi bu sınırın yarısını aşan coinin 1s/4s mumu temsil edilemez (ZILUSDT: 1s hacim 23,5 milyar) ->
+  coin gerekçesiyle dışarıda kalır (QTY_LIMIT), yerine sıradaki girer; veri sessizce atlanmaz. Hacmi ayrıştırılamayan
+  coin sınır uygulanırken doğrulanamaz -> dışarıda (QTY_UNVERIFIED).
 Histerezis: evrendeki bir coin, sırası N + hysteresis'ten kötüleşmedikçe çıkarılmaz (sürekli abone ol/çık olmasın).
 """
 from __future__ import annotations
@@ -24,8 +28,21 @@ def _f(x):
     return v if v == v and v not in (float("inf"), float("-inf")) else None
 
 
-def build_universe(exchange_info: dict, tickers: list, size: int = 100):
-    """Saf fonksiyon. Döner: (satırlar, sorunlar). Satır: symbol, rank, quote_volume_24h_usdt, last_price."""
+QTY_SAFETY = 0.5     # 24 saatlik adet hacmi sınırın yarısını aşarsa tek bir 4s mum da aşabilir
+
+
+def quantity_max() -> float | None:
+    """Kurulu Nautilus'un Quantity üst sınırı (Windows standart hassasiyet ~1,8e10; Linux yüksek ~3,4e13)."""
+    try:
+        from nautilus_trader.model.objects import QUANTITY_MAX
+        return float(QUANTITY_MAX)
+    except Exception:   # noqa: BLE001
+        return None
+
+
+def build_universe(exchange_info: dict, tickers: list, size: int = 100, qty_max: float | None = None):
+    """Saf fonksiyon. Döner: (satırlar, sorunlar). Satır: symbol, rank, quote_volume_24h_usdt, last_price.
+    qty_max verilirse 24 saatlik adet hacmi qty_max*QTY_SAFETY'yi aşan coin dışarıda kalır (sorunlarda listelenir)."""
     problems = []
     if not isinstance(exchange_info, dict) or not isinstance(exchange_info.get("symbols"), list):
         return [], ["EXCHANGE_INFO_SCHEMA"]
@@ -36,7 +53,7 @@ def build_universe(exchange_info: dict, tickers: list, size: int = 100):
         if isinstance(s, dict) and s.get("contractType") == "PERPETUAL" and s.get("status") == "TRADING" \
                 and s.get("quoteAsset") == "USDT":
             eligible[s.get("symbol")] = s
-    rows, bad = [], 0
+    rows, bad, over, unverified = [], 0, [], []
     for t in tickers:
         if not isinstance(t, dict) or t.get("symbol") not in eligible:
             continue
@@ -44,9 +61,21 @@ def build_universe(exchange_info: dict, tickers: list, size: int = 100):
         if qv is None:
             bad += 1
             continue
+        if qty_max:
+            bv = _f(t.get("volume"))
+            if bv is None:
+                unverified.append(t["symbol"])
+                continue
+            if bv >= qty_max * QTY_SAFETY:
+                over.append(t["symbol"])
+                continue
         rows.append({"symbol": t["symbol"], "quote_volume_24h_usdt": qv, "last_price": _f(t.get("lastPrice"))})
     if bad:
         problems.append(f"QUOTE_VOLUME_UNPARSEABLE:{bad}")
+    if over:
+        problems.append("QTY_LIMIT:" + ",".join(sorted(over)))
+    if unverified:
+        problems.append("QTY_UNVERIFIED:" + ",".join(sorted(unverified)))
     if not eligible:
         problems.append("NO_ELIGIBLE_SYMBOLS")
     rows.sort(key=lambda r: (-r["quote_volume_24h_usdt"], r["symbol"]))
