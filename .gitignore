@@ -1,0 +1,40 @@
+# --- Gizli bilgiler: ASLA Git'e girmez -------------------------------------------
+**/secrets/
+*.cred
+*.meta.json
+.env
+.env.*
+*.key
+*.pem
+
+# --- Makineye özel ayar (disk yolları, ortam seçimi) -------------------------------
+config/config.local.yaml
+config.local.yaml
+
+# --- Çalışma verisi / günlükler / katalog ------------------------------------------
+data/
+logs/
+catalog/
+*.parquet
+*.feather
+*.db
+*.sqlite
+
+# --- Python ---------------------------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# --- Editör / işletim sistemi ---------------------------------------------------
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

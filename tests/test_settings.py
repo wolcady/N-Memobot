@@ -1,0 +1,94 @@
+import copy
+from pathlib import Path
+
+import pytest
+import yaml
+
+from nmemobot.settings import DEFAULT_CONFIG, SettingsError, deep_merge, load_settings, parse_settings
+
+BASE = yaml.safe_load(DEFAULT_CONFIG.read_text(encoding="utf-8"))
+
+
+def raw(**over):
+    return deep_merge(copy.deepcopy(BASE), over)
+
+
+def test_repo_config_is_valid():
+    s = parse_settings(BASE)
+    assert s.binance.exec_environment == "DEMO"
+    assert s.binance.data_environment == "MAINNET"          # K1 önerisi
+    assert s.binance.instrument_ids == ("BTCUSDT-PERP.BINANCE", "ETHUSDT-PERP.BINANCE")
+    assert s.orders_enabled is False
+    assert s.feed_monitor.bar_minutes == 15
+
+
+@pytest.mark.parametrize("env", ["LIVE", "MAINNET", "TESTNET", "live", ""])
+def test_exec_environment_locked_to_demo(env):
+    with pytest.raises(SettingsError, match="yalnız DEMO"):
+        parse_settings(raw(binance={"exec_environment": env}))
+
+
+def test_data_environment_values():
+    assert parse_settings(raw(binance={"data_environment": "demo"})).binance.data_environment == "DEMO"
+    with pytest.raises(SettingsError):
+        parse_settings(raw(binance={"data_environment": "TESTNET"}))
+
+
+def test_unknown_key_rejected():
+    with pytest.raises(SettingsError, match="bilinmeyen ayar: binance.symbol"):
+        parse_settings(raw(binance={"symbol": ["BTCUSDT"]}))
+    with pytest.raises(SettingsError, match="bilinmeyen ayar: extra"):
+        parse_settings(raw(extra=1))
+
+
+def test_missing_key_rejected():
+    r = copy.deepcopy(BASE)
+    del r["orders"]
+    with pytest.raises(SettingsError, match="eksik ayar: orders"):
+        parse_settings(r)
+
+
+@pytest.mark.parametrize("bad", [["btc"], ["BTCUSD"], ["BTCUSDT", "BTCUSDT"], []])
+def test_bad_symbols(bad):
+    with pytest.raises(SettingsError):
+        parse_settings(raw(binance={"symbols": bad}))
+
+
+def test_bad_types():
+    with pytest.raises(SettingsError):
+        parse_settings(raw(orders={"enabled": "false"}))
+    with pytest.raises(SettingsError):
+        parse_settings(raw(feed_monitor={"bar_minutes": 7}))
+    with pytest.raises(SettingsError):
+        parse_settings(raw(bot={"trader_id": "NMEMOBOT"}))
+
+
+def test_local_overrides_and_windows_paths(tmp_path: Path):
+    local = tmp_path / "config.local.yaml"
+    local.write_text("paths:\n  archive_dir: 'G:\\BotArchive\\N-Memobot'\nbinance:\n  data_environment: DEMO\n",
+                     encoding="utf-8")
+    s = load_settings(DEFAULT_CONFIG, local, root=tmp_path)
+    assert s.binance.data_environment == "DEMO"
+    assert str(s.paths.archive_dir).startswith("G:")            # sürücü harfli yol köke eklenmez
+    assert s.paths.data_dir == tmp_path / "data"
+    assert len(s.sources) == 2
+
+
+def test_missing_local_is_fine(tmp_path: Path):
+    s = load_settings(DEFAULT_CONFIG, tmp_path / "yok.yaml", root=tmp_path)
+    assert s.sources == (str(DEFAULT_CONFIG),)
+
+
+@pytest.mark.parametrize("field", ["api_key", "api_secret", "secret", "token", "password"])
+def test_secrets_in_config_rejected(tmp_path: Path, field):
+    local = tmp_path / "config.local.yaml"
+    local.write_text(f"binance:\n  {field}: abcdef\n", encoding="utf-8")
+    with pytest.raises(SettingsError, match="gizli bilgi"):
+        load_settings(DEFAULT_CONFIG, local, root=tmp_path)
+
+
+def test_deep_merge_does_not_mutate():
+    a = {"x": {"y": 1, "z": 2}}
+    b = {"x": {"y": 3}}
+    assert deep_merge(a, b) == {"x": {"y": 3, "z": 2}}
+    assert a == {"x": {"y": 1, "z": 2}}

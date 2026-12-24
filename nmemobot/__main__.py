@@ -1,0 +1,128 @@
+"""N-Memobot komut satırı.
+
+  python -m nmemobot kontrol               ayarları doğrula, node yapılandırmasını üret (ağ yok)
+  python -m nmemobot anahtar               Demo API anahtarını gir (gizli giriş, DPAPI ile şifreli saklanır)
+  python -m nmemobot anahtar-durum         saklı anahtarın maskeli bilgisi
+  python -m nmemobot anahtar-sil           saklı Demo anahtarını sil
+  python -m nmemobot calistir [--sure SN]  TradingNode'u başlat (emir yok); --sure verilirse SN saniye sonra temiz kapanır
+"""
+from __future__ import annotations
+
+import argparse
+import getpass
+import sys
+
+
+def _settings(args):
+    from nmemobot.settings import load_settings
+    return load_settings(args.config, args.local)
+
+
+def cmd_kontrol(args) -> int:
+    from nmemobot.node import build_node_config
+    from nmemobot.secret_store import SecretStore
+
+    s = _settings(args)
+    cfg = build_node_config(s)
+    store = SecretStore(str(s.paths.secrets_dir))
+    info = store.info("DEMO") if store.persistent else {"stored": False}
+    print("Ayar kaynakları :", ", ".join(s.sources))
+    print("Trader          :", s.trader_id)
+    print("Veri ortamı     :", s.binance.data_environment, "(anahtarsız)" if s.binance.data_environment == "MAINNET" else "")
+    print("Emir/hesap      :", s.binance.exec_environment, "(kilitli)")
+    print("Semboller       :", ", ".join(s.binance.instrument_ids))
+    print("Emir            :", "AÇIK" if s.orders_enabled else "KAPALI (RiskEngine HALTED, strateji yok)")
+    print("Actor'lar       :", ", ".join(a.actor_path for a in cfg.actors) or "-")
+    print("Günlük klasörü  :", s.paths.log_dir)
+    print("Anahtar deposu  :", store.backend.name if store.persistent else f"YOK ({store.reason})")
+    print("Demo anahtarı   :", info.get("masked_key") if info.get("stored") else "GİRİLMEMİŞ")
+    return 0
+
+
+def cmd_anahtar(args) -> int:
+    from nmemobot.secret_store import SecretStore, SecretStoreError
+
+    s = _settings(args)
+    store = SecretStore(str(s.paths.secrets_dir))
+    if not store.persistent:
+        print(f"[HATA] güvenli saklama yok: {store.reason}")
+        return 2
+    print("Binance DEMO (demo.binance.com) API anahtarı. Yazdıklarınız ekranda görünmez.")
+    key = getpass.getpass("API Key   : ").strip()
+    secret = getpass.getpass("API Secret: ").strip()
+    if len(key) < 16 or len(secret) < 16:
+        print("[HATA] anahtar/secret çok kısa; kaydedilmedi.")
+        return 2
+    try:
+        info = store.save("DEMO", key, secret)
+    except SecretStoreError as e:
+        print(f"[HATA] {e}")
+        return 2
+    print(f"Kaydedildi: {info['masked_key']} ({info['backend']})")
+    return 0
+
+
+def cmd_anahtar_durum(args) -> int:
+    from nmemobot.secret_store import SecretStore
+
+    s = _settings(args)
+    store = SecretStore(str(s.paths.secrets_dir))
+    info = store.info("DEMO")
+    print("Demo anahtarı:", f"{info['masked_key']} ({info['backend']})" if info["stored"] else "GİRİLMEMİŞ")
+    return 0
+
+
+def cmd_anahtar_sil(args) -> int:
+    from nmemobot.secret_store import SecretStore
+
+    s = _settings(args)
+    print("Silindi." if SecretStore(str(s.paths.secrets_dir)).delete("DEMO") else "Saklı anahtar yoktu.")
+    return 0
+
+
+def cmd_calistir(args) -> int:
+    from nmemobot.node import build_node, load_demo_credentials
+
+    s = _settings(args)
+    masked = load_demo_credentials(s)
+    print(f"N-Memobot N0 | veri={s.binance.data_environment} emir={s.binance.exec_environment} "
+          f"anahtar={masked} | emir KAPALI | durdurmak için Ctrl+C")
+    node = build_node(s)
+    loop = node.get_event_loop()
+    if args.sure:
+        loop.call_later(args.sure, node.stop)
+    try:
+        node.run()
+    except KeyboardInterrupt:
+        node.stop()
+    finally:
+        node.dispose()
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="nmemobot")
+    ap.add_argument("--config", default=None, help="config.yaml yolu (varsayılan config/config.yaml)")
+    ap.add_argument("--local", default=None, help="config.local.yaml yolu")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("kontrol").set_defaults(fn=cmd_kontrol)
+    sub.add_parser("anahtar").set_defaults(fn=cmd_anahtar)
+    sub.add_parser("anahtar-durum").set_defaults(fn=cmd_anahtar_durum)
+    sub.add_parser("anahtar-sil").set_defaults(fn=cmd_anahtar_sil)
+    run = sub.add_parser("calistir")
+    run.add_argument("--sure", type=int, default=0, help="saniye; verilirse sonra temiz kapanır")
+    run.set_defaults(fn=cmd_calistir)
+    args = ap.parse_args(argv)
+    try:
+        return args.fn(args)
+    except Exception as e:  # ayar/anahtar hataları kısa ve net
+        from nmemobot.node import NodeBuildError
+        from nmemobot.settings import SettingsError
+        if isinstance(e, (SettingsError, NodeBuildError)):
+            print(f"[HATA] {e}")
+            return 2
+        raise
+
+
+if __name__ == "__main__":
+    sys.exit(main())

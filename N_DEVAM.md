@@ -1,0 +1,69 @@
+# N-Memobot — yeni sohbete devir notu (her faz sonunda güncellenir)
+
+Son güncelleme: 24.12.2026 · Faz: **N0 (Kurulum)** · Dal: `n0-kurulum` · Durum: N0-01/02/03/04 yazıldı, hedef PC
+doğrulaması bekleniyor. Plan: `N-Memobot_Plan.pdf` v1.0 (onaylı). Görev kaydı: `N_TASK_REGISTER.json`.
+
+## Kullanıcı ve çalışma biçimi (MQTP_DEVAM.md + CLAUDE_NOTLAR.md'den aktarıldı, 4513deb)
+- Kullanıcı: wolcady. Yanıtlar **Türkçe**, kısa ve net. Kod yorumları, raporlar, günlük mesajları Türkçe.
+- Token ekonomik çalış: yalnız o işe gereken dosyaları aç; eski repoyu toptan okuma.
+- Çok adımlı işlerde onay beklemeden devam; yalnız gerçekten kullanıcının kararı/eylemi gerektiğinde dur.
+- Her görevde önce karar yazılır: **HAZIR** (Nautilus yapıyor, yalnız ayar) · **TAŞI** (eski repodan kopyala + uyarla) ·
+  **YENİ** · **ERTELE**. Karar + durum + sonuç + commit + testler `N_TASK_REGISTER.json`'a işlenir.
+- Atlanan/devredilen her iş hedef görevine yazılır; ileri tarihli işler zamanlayıcıya kurulur.
+- Her faz sonunda bu dosya güncellenir ve kullanıcıya yeni sohbet promptu verilir.
+- Commit mesajı sonu:
+  ```
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Claude-Session: <oturum kimliği/linki>
+  ```
+- **Testler:** Claude yerelde yalnız değişen dosyaların testlerini koşar; tam set CI'da (N0-05 kurulunca) ve/veya
+  kullanıcının PC'sinde (`.\.venv\Scripts\python.exe -m pytest`). Çalıştırılmayan test "geçti" denmez.
+- **CI sonucunu yalnız özetinden oku** (tam log çekme):
+  `gh api repos/wolcady/N-Memobot/actions/jobs/<id>/logs | grep -E "^FAILED|passed|failed"`.
+- Geliştirme alt ajanları `.claude/agents/`: architect (opus, plan/mimari/zor hata), coder (sonnet, varsayılan
+  kod/test), grunt (haiku, mekanik). Değişmez kurallar hangi alt ajan çalışırsa çalışsın geçerli.
+
+## Dal ve dağıtım
+- `main` = botun çalıştırdığı dal (bekçi yalnız bunu izler, N0-06). İşler görev dallarında (`n0-kurulum`, `n1-veri`, ...).
+- `main`'e birleştirme yalnız **tam test yeşil + kullanıcının "pushla" onayı**. Botu yeniden başlatma kararı kullanıcının.
+- Eski repo `wolcady/Memobot` yalnız okunur kaynak (mqtp @ 4513deb, UI ui-v2 @ fde4a57). Kopyalanan her dosya
+  `docs/KAYNAK_KOPYALAR.md`'ye kaynak commit'iyle yazılır. **`wolcady/Memobot-Hisse`'ye asla dokunulmaz.**
+
+## Değişmez kurallar (plan §2 + CLAUDE_NOTLAR.md)
+- Mainnet kilitli; yalnız Binance Demo. Kodda iki kilit: ayar doğrulaması + `node.exec_environment()` (yalnız DEMO).
+- **Demo'ya test emri yalnız kullanıcı onayıyla.** Risk onayı olmadan emir yok.
+- Kill switch yeni girişi durdurur, kapanışı engellemez, kendiliğinden sıfırlanmaz.
+- Strateji Risk'i aşamaz. İkinci risk/emir/stop/backtest motoru kurulmaz (motor Nautilus).
+- Risk limitleri ve kullanıcının kayıtlı ayarları onaysız değişmez, asla gevşetilmez; stop genişlerse miktar azalır.
+- Yeni özellik ayarla KAPALI gelir, önce gölge; ekonomik fayda kanıtlanmadan canlı karar vermez.
+  Birden fazla doğrulanmamış değişiklik aynı anda canlıya girmez. Araştırma kodu emir gönderemez.
+- Eksik veri sıfır sayılmaz (UNRATED + gerekçe). Fiyat, sonuç, test sonucu uydurulmaz.
+  UI'da örnek veri 'ÖRNEK' etiketli; veri yoksa '—' / 'VERİ YOK' / 'UNKNOWN'.
+- Piyasa verisi eksiksiz: yük azaltmak için mesaj atlama/birleştirme yok.
+- API anahtarı/token loglara, UI'ya, rapora, repoya girmez. Anahtarı kullanıcı yerelde girer (DPAPI).
+- Kaynak bütçesi `docs/ref/MQTP_DONANIM.md`: canlı ≤ 4 GB RAM, ağır iş ayrı süreç + BELOW_NORMAL; hisse botuyla
+  port/zamanlanmış iş çakışması yok (port 8787 UI-01'de kontrol).
+
+## Ortam
+- Hedef PC: Windows 11, i7-14700F, 32 GB, Python 3.12, PowerShell. Kurulum `C:\Bots\N-Memobot`,
+  arşiv `G:\BotArchive\N-Memobot`, yedek `H:\BotBackup\N-Memobot`. Uzaktan erişim Tailscale.
+- Motor: nautilus_trader **1.231.0** (sabit; yükseltme ayrı görev + tam test + 24 saat kabul).
+- Claude'un çalışma alanından Binance'e (fapi/demo-fapi) erişim YOK: canlı bağlantı testleri yalnız hedef PC'de.
+
+## Mimari notlar (N0)
+- `nmemobot/settings.py`: `config/config.yaml` + Git dışı `config/config.local.yaml` (derin birleştirme, bilinmeyen
+  anahtar hata, ayar dosyasında gizli alan reddedilir).
+- `nmemobot/node.py`: TradingNodeConfig üretimi. Veri istemcisi `data_environment` (MAINNET=BinanceEnvironment.LIVE,
+  anahtarsız; K1), exec istemcisi DEMO. Anahtar config'e konmaz; DPAPI'den bu sürecin ortamına
+  (`BINANCE_DEMO_API_KEY/SECRET`). Mainnet anahtar ortam değişkenleri süreçten silinir.
+- N0'da emir yok: strateji kaydı yok + RiskEngine build sonrası `HALTED`. `futures_leverages/margin_types` yok (N2-01).
+- `nmemobot/actors/feed_monitor.py`: 15m EXTERNAL mum + bookTicker + mark price; günlük + `data/status/feed.json`.
+- Bilinen nokta: Nautilus DEMO exec WS API adresi `wss://testnet.binancefuture.com/ws-fapi/v1` (yerleşik eşleme);
+  hedef PC'de bağlantı günlüğünde doğrulanacak.
+
+## Bekleyenler
+- Kullanıcı: hedef PC'de kurulum + Demo anahtarı + çalıştırma → BTCUSDT/ETHUSDT 15m mum + fiyat akışı görülünce N0-01..04 kapanır.
+- N0-05 (CI): kullanıcıya soruldu (özel repo, Actions dakika sınırı, Windows 2×). Karar bekleniyor.
+- N0-06 bekçi/updater, N0-07 günlük yedeği (H:) — sırada.
+- Kullanıcının gerçek ayar JSON'ları (risk_limits, entry_guards, strategy_settings, coordinator_policy) bu sohbete
+  ulaşmadı; N3/N4 varsayılanları bunlardan alınacak (mqtp_ref/20261208'den değil).

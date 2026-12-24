@@ -1,0 +1,162 @@
+"""Settings -> Nautilus TradingNodeConfig / TradingNode (N0-03).
+
+Kilitler (ayar dosyasından bağımsız, kodda):
+  * Emir istemcisi yalnız BinanceEnvironment.DEMO ile kurulur.
+  * orders.enabled=false iken hiçbir Strategy kaydedilmez ve RiskEngine build sonrası HALTED'a alınır.
+  * API anahtarı config nesnesine konmaz (günlüğe/repr'a sızmasın): DPAPI deposundan okunup yalnız bu sürecin
+    ortam değişkenine (BINANCE_DEMO_API_KEY/SECRET) yazılır; Nautilus exec fabrikası oradan okur.
+  * MAINNET veri istemcisi anahtarsızdır (herkese açık akış); mainnet anahtarı hiçbir yerde kullanılmaz.
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+
+from nautilus_trader.adapters.binance import (
+    BINANCE,
+    BinanceAccountType,
+    BinanceDataClientConfig,
+    BinanceExecClientConfig,
+    BinanceLiveDataClientFactory,
+    BinanceLiveExecClientFactory,
+)
+from nautilus_trader.adapters.binance.common.enums import BinanceEnvironment
+from nautilus_trader.adapters.binance.config import BinanceInstrumentProviderConfig
+from nautilus_trader.config import (
+    ImportableActorConfig,
+    LiveDataEngineConfig,
+    LiveExecEngineConfig,
+    LiveRiskEngineConfig,
+    LoggingConfig,
+    TradingNodeConfig,
+)
+from nautilus_trader.live.node import TradingNode
+from nautilus_trader.model.enums import TradingState
+from nautilus_trader.model.identifiers import InstrumentId, TraderId
+
+from nmemobot.settings import LOCKED_EXEC_ENV, Settings
+
+DEMO_KEY_ENV = "BINANCE_DEMO_API_KEY"
+DEMO_SECRET_ENV = "BINANCE_DEMO_API_SECRET"
+MAINNET_KEY_ENVS = ("BINANCE_API_KEY", "BINANCE_API_SECRET", "BINANCE_ED25519_API_KEY", "BINANCE_ED25519_API_SECRET")
+
+_DATA_ENV = {"MAINNET": BinanceEnvironment.LIVE, "DEMO": BinanceEnvironment.DEMO}
+
+
+class NodeBuildError(RuntimeError):
+    pass
+
+
+def exec_environment(settings: Settings) -> BinanceEnvironment:
+    if settings.binance.exec_environment != LOCKED_EXEC_ENV:  # settings zaten reddeder; ikinci kilit
+        raise NodeBuildError("emir ortamı DEMO değil: mainnet kilitli")
+    return BinanceEnvironment.DEMO
+
+
+def build_node_config(settings: Settings) -> TradingNodeConfig:
+    b = settings.binance
+    instrument_ids = frozenset(InstrumentId.from_str(i) for i in b.instrument_ids)
+    provider = BinanceInstrumentProviderConfig(load_ids=instrument_ids)
+
+    data_client = BinanceDataClientConfig(
+        api_key=None,             # MAINNET: anahtarsız; DEMO: herkese açık akış için de anahtar gerekmez
+        api_secret=None,
+        account_type=BinanceAccountType.USDT_FUTURES,
+        environment=_DATA_ENV[b.data_environment],
+        instrument_provider=provider,
+        update_instruments_interval_mins=b.update_instruments_interval_mins,
+    )
+    exec_client = BinanceExecClientConfig(
+        api_key=None,             # ortam değişkeninden (bkz. modül notu)
+        api_secret=None,
+        account_type=BinanceAccountType.USDT_FUTURES,
+        environment=exec_environment(settings),
+        instrument_provider=provider,
+        use_reduce_only=True,
+        # futures_leverages / futures_margin_types: N2-01'de (N0'da hesap ayarına YAZMA yok)
+    )
+
+    actors = []
+    if settings.feed_monitor.enabled:
+        fm = settings.feed_monitor
+        actors.append(ImportableActorConfig(
+            actor_path="nmemobot.actors.feed_monitor:FeedMonitor",
+            config_path="nmemobot.actors.feed_monitor:FeedMonitorConfig",
+            config={
+                "instrument_ids": list(b.instrument_ids),
+                "bar_minutes": fm.bar_minutes,
+                "warmup_bars": fm.warmup_bars,
+                "quote_ticks": fm.quote_ticks,
+                "mark_prices": fm.mark_prices,
+                "price_log_interval_s": fm.price_log_interval_s,
+                "status_interval_s": fm.status_interval_s,
+                "status_path": str(settings.paths.status_dir / "feed.json"),
+                "data_environment": b.data_environment,
+                "exec_environment": b.exec_environment,
+            },
+        ))
+
+    lg = settings.logging
+    logging = LoggingConfig(
+        log_level=lg.level,
+        log_level_file=lg.file_level,
+        log_directory=str(settings.paths.log_dir),
+        log_file_name="nmemobot",
+        log_file_format=None,
+        log_file_max_size=lg.file_max_mb * 1024 * 1024,
+        log_file_max_backup_count=lg.file_backups,
+        log_colors=True,
+    )
+
+    return TradingNodeConfig(
+        trader_id=TraderId(settings.trader_id),
+        logging=logging,
+        data_engine=LiveDataEngineConfig(),
+        risk_engine=LiveRiskEngineConfig(bypass=False),
+        exec_engine=LiveExecEngineConfig(reconciliation=True, reconciliation_lookback_mins=1440),
+        data_clients={BINANCE: data_client},
+        exec_clients={BINANCE: exec_client},
+        actors=actors,
+        strategies=[],            # N0: strateji yok (orders.enabled=false)
+        timeout_connection=settings.timeouts.connection,
+        timeout_reconciliation=settings.timeouts.reconciliation,
+        timeout_disconnection=settings.timeouts.disconnection,
+    )
+
+
+def load_demo_credentials(settings: Settings, store=None) -> str:
+    """DPAPI deposundaki DEMO anahtarını bu sürecin ortamına koyar. Döner: maskeli anahtar (günlük için)."""
+    from nmemobot.secret_store import SecretStore, mask_key
+
+    store = store or SecretStore(str(settings.paths.secrets_dir))
+    creds = store.load("DEMO") if store.persistent else None
+    if creds is None:
+        if os.environ.get(DEMO_KEY_ENV) and os.environ.get(DEMO_SECRET_ENV):
+            return mask_key(os.environ[DEMO_KEY_ENV]) + " (ortam değişkeni)"
+        raise NodeBuildError(
+            "Demo anahtarı yok. Önce: python -m nmemobot anahtar   (anahtar DPAPI ile şifreli saklanır)"
+        )
+    key, secret = creds
+    os.environ[DEMO_KEY_ENV] = key
+    os.environ[DEMO_SECRET_ENV] = secret
+    return mask_key(key)
+
+
+def build_node(settings: Settings) -> TradingNode:
+    if settings.orders_enabled:
+        raise NodeBuildError("orders.enabled=true N0'da desteklenmiyor (emir yolu N2'de, onayla)")
+    for k in MAINNET_KEY_ENVS:                 # mainnet anahtarı bu süreçte bulunmasın
+        os.environ.pop(k, None)
+    for d in (settings.paths.data_dir, settings.paths.log_dir, settings.paths.status_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    node = TradingNode(config=build_node_config(settings), loop=loop)
+    node.add_data_client_factory(BINANCE, BinanceLiveDataClientFactory)
+    node.add_exec_client_factory(BINANCE, BinanceLiveExecClientFactory)
+    node.build()
+    if node.trader.strategy_ids():
+        raise NodeBuildError("N0'da strateji kayıtlı olmamalı")
+    node.kernel.risk_engine.set_trading_state(TradingState.HALTED)   # her emir RiskEngine'de reddedilir
+    return node

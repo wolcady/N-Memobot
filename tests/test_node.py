@@ -1,0 +1,98 @@
+"""TradingNode yapılandırması ve emir kilitleri (ağsız: build bağlanmaz, start edilmez)."""
+import copy
+import json
+
+import pytest
+import yaml
+from nautilus_trader.adapters.binance.common.enums import BinanceEnvironment
+from nautilus_trader.model.enums import TradingState
+
+from nmemobot import node as nodemod
+from nmemobot.settings import DEFAULT_CONFIG, deep_merge, parse_settings
+
+BASE = yaml.safe_load(DEFAULT_CONFIG.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def settings(tmp_path):
+    r = deep_merge(copy.deepcopy(BASE), {"paths": {"data_dir": str(tmp_path / "data"),
+                                                    "log_dir": str(tmp_path / "data" / "logs"),
+                                                    "secrets_dir": str(tmp_path / "data" / "secrets")}})
+    return parse_settings(r, root=tmp_path)
+
+
+def test_config_environments_and_no_keys(settings):
+    cfg = nodemod.build_node_config(settings)
+    data, exe = cfg.data_clients["BINANCE"], cfg.exec_clients["BINANCE"]
+    assert data.environment == BinanceEnvironment.LIVE         # MAINNET veri (K1)
+    assert exe.environment == BinanceEnvironment.DEMO
+    assert data.api_key is None and data.api_secret is None
+    assert exe.api_key is None and exe.api_secret is None      # anahtar config'e/repr'a girmez
+    assert exe.futures_leverages is None and exe.futures_margin_types is None   # N0: hesap ayarına yazma yok
+    assert cfg.strategies == []
+    assert [a.actor_path for a in cfg.actors] == ["nmemobot.actors.feed_monitor:FeedMonitor"]
+
+
+def test_data_env_demo(settings):
+    s = parse_settings(deep_merge(copy.deepcopy(BASE), {"binance": {"data_environment": "DEMO"}}))
+    assert nodemod.build_node_config(s).data_clients["BINANCE"].environment == BinanceEnvironment.DEMO
+
+
+def test_exec_env_second_lock(settings):
+    object.__setattr__(settings.binance, "exec_environment", "LIVE")   # ayar kilidi aşılmış olsa bile
+    with pytest.raises(nodemod.NodeBuildError, match="mainnet"):
+        nodemod.build_node_config(settings)
+
+
+def test_orders_enabled_refused_in_n0(settings):
+    object.__setattr__(settings, "orders_enabled", True)
+    with pytest.raises(nodemod.NodeBuildError, match="N2"):
+        nodemod.build_node(settings)
+
+
+def test_build_node_halted_and_status_file(settings, monkeypatch):
+    monkeypatch.setenv(nodemod.DEMO_KEY_ENV, "TESTKEY_ORNEK_0000000")
+    monkeypatch.setenv(nodemod.DEMO_SECRET_ENV, "TESTSECRET_ORNEK_000000")
+    monkeypatch.setenv("BINANCE_API_KEY", "mainnet-olmamali")
+    n = nodemod.build_node(settings)
+    try:
+        assert n.kernel.risk_engine.trading_state == TradingState.HALTED
+        assert n.trader.strategy_ids() == []
+        import os
+        assert "BINANCE_API_KEY" not in os.environ                  # mainnet anahtarı süreçten temizlendi
+        actor = n.trader.actors()[0]
+        actor.write_status()
+        st = json.loads((settings.paths.status_dir / "feed.json").read_text(encoding="utf-8"))
+        assert st["orders"] == "KAPALI" and st["exec_environment"] == "DEMO"
+        btc = st["symbols"]["BTCUSDT-PERP.BINANCE"]
+        assert btc["bars"] == 0 and btc["last_bar"] is None and btc["last_quote"] is None   # veri yok: uydurma yok
+    finally:
+        n.dispose()
+
+
+def test_load_demo_credentials_missing(settings, monkeypatch):
+    monkeypatch.delenv(nodemod.DEMO_KEY_ENV, raising=False)
+    monkeypatch.delenv(nodemod.DEMO_SECRET_ENV, raising=False)
+
+    class NoStore:
+        persistent = False
+
+    with pytest.raises(nodemod.NodeBuildError, match="anahtar"):
+        nodemod.load_demo_credentials(settings, store=NoStore())
+
+
+def test_load_demo_credentials_from_store(settings, monkeypatch):
+    monkeypatch.delenv(nodemod.DEMO_KEY_ENV, raising=False)
+    monkeypatch.delenv(nodemod.DEMO_SECRET_ENV, raising=False)
+
+    class Store:
+        persistent = True
+
+        def load(self, env):
+            assert env == "DEMO"
+            return ("ABCDEFGHIJKLMNOP", "SECRETSECRETSECRET")
+
+    masked = nodemod.load_demo_credentials(settings, store=Store())
+    import os
+    assert masked == "ABCD…MNOP" and "SECRET" not in masked
+    assert os.environ[nodemod.DEMO_SECRET_ENV] == "SECRETSECRETSECRET"

@@ -1,0 +1,12 @@
+# Eski repodan kopyalanan dosyalar
+
+Kaynak repo: `wolcady/Memobot` (yalnız okunur). Her satır: hedef ← kaynak @ commit · uyarlama.
+
+| Hedef (N-Memobot) | Kaynak | Commit | Uyarlama |
+|---|---|---|---|
+| `nmemobot/secret_store.py` | `binance_link/secret_store.py` | mqtp @ 4513deb0816474dc1f30ed6af21dc878b85a32be | Yalnız `DEMO` ortamı; entropi/AAD öneki `nmemobot:`; ana anahtar değişkeni `NMEMOBOT_SECRET_KEY` |
+| `.claude/agents/architect.md` | `.claude/agents/architect.md` | mqtp @ 4513deb | Spesifikasyon referansı `CLAUDE_NOTLAR.md` → `N_DEVAM.md, N-Memobot_Plan v1.0` |
+| `.claude/agents/coder.md` | `.claude/agents/coder.md` | mqtp @ 4513deb | Aynen |
+| `.claude/agents/grunt.md` | `.claude/agents/grunt.md` | mqtp @ 4513deb | Aynen |
+| `docs/ref/MQTP_DONANIM.md` | `MQTP_DONANIM.md` | mqtp @ 4513deb | Aynen (referans; yollar eski bota göre) |
+| `N_DEVAM.md` (çalışma kuralları bölümü) | `MQTP_DEVAM.md`, `CLAUDE_NOTLAR.md` | mqtp @ 4513deb | Kurallar özetlenerek aktarıldı |

@@ -1,0 +1,9 @@
+# N-Memobot doğrudan bağımlılıkları (N0-02).  Sürümler sabit; yükseltme ayrı görev + tam test + 24 saat kabul.
+# Kilit dosyaları bundan üretilir (hash'li):
+#   uv pip compile requirements.in --python-version 3.12 --python-platform x86_64-pc-windows-msvc --generate-hashes -o requirements-win.lock
+#   uv pip compile requirements.in --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --generate-hashes -o requirements-linux.lock
+nautilus_trader==1.231.0
+PyYAML==6.0.5
+tzdata==2026.6
+psutil==7.2.2
+pytest==9.2.0

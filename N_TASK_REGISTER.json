@@ -1,0 +1,393 @@
+{
+ "plan": "N-Memobot_Plan v1.0 (24.12.2026, onaylı)",
+ "engine": "nautilus_trader 1.231.0",
+ "decisions": {
+  "K1": "sinyal mainnet verisi, emir+stop Demo (öneri; N1-06'da ölçülecek)",
+  "K2": "wolcady/N-Memobot, özel",
+  "K3": "S20 Supertrend (ATR 10 × 3)",
+  "K4": "Başta Redis yok"
+ },
+ "phases": {
+  "N0": [
+   {
+    "id": "N0-01",
+    "task": "Repo, dal düzeni, .gitignore, README, N_TASK_REGISTER.json, N_DEVAM.md",
+    "kind": "YENİ",
+    "status": "YAZILDI",
+    "result": "İskelet, kayıt, devir notu, .claude/agents kopyası, docs/KAYNAK_KOPYALAR.md. Dal n0-kurulum."
+   },
+   {
+    "id": "N0-02",
+    "task": "Python 3.12 venv, nautilus_trader sürüm sabitleme (lock), Windows kurulum betiği",
+    "kind": "YENİ",
+    "status": "YAZILDI",
+    "result": "requirements.in -> requirements-win.lock / requirements-linux.lock (uv, hash'li; nautilus 1.231.0 cp312 win_amd64 hash'i doğrulandı). scripts/kurulum.ps1. Hedef PC'de kurulum bekleniyor."
+   },
+   {
+    "id": "N0-03",
+    "task": "Ayar sistemi: config.yaml + config.local.yaml; TradingNodeConfig üretimi",
+    "kind": "YENİ",
+    "status": "YAZILDI",
+    "result": "settings.py (mainnet kilidi, bilinmeyen anahtar/gizli alan reddi), node.py (veri MAINNET anahtarsız, exec DEMO, strateji yok, RiskEngine HALTED), FeedMonitor Actor. Ağsız build/run/stop/dispose çalışma alanında doğrulandı; canlı akış hedef PC'de bekleniyor."
+   },
+   {
+    "id": "N0-04",
+    "task": "Anahtar saklama: secret_store.py (DPAPI) taşınır",
+    "kind": "TAŞI",
+    "status": "YAZILDI",
+    "result": "secret_store.py taşındı (yalnız DEMO). CLI: python -m nmemobot anahtar. DPAPI hedef PC'de doğrulanacak.",
+    "source": "wolcady/Memobot binance_link/secret_store.py @ 4513deb"
+   },
+   {
+    "id": "N0-05",
+    "task": "CI: GitHub Actions, Linux + Windows, Python 3.12",
+    "kind": "TAŞI",
+    "status": "KARAR BEKLİYOR",
+    "result": "Kullanıcıya soruldu: özel repo Actions dakika sınırı (Windows 2×)."
+   },
+   {
+    "id": "N0-06",
+    "task": "Bekçi/supervisor: main'i izle, güncelle, yeniden başlat; Windows otomatik başlatma",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N0-07",
+    "task": "Günlük düzeni: Nautilus logger -> dosya + döndürme, H:'ye yedek",
+    "kind": "HAZIR",
+    "status": "KISMEN",
+    "result": "Dosya günlüğü + döndürme (50 MB × 10) config'te. H: yedeği bekliyor."
+   }
+  ],
+  "N1": [
+   {
+    "id": "N1-01",
+    "task": "Instrument yükleme (USDT-M perpetual)",
+    "kind": "HAZIR",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N1-02",
+    "task": "Abonelikler: 15m/1h/4h mum, quote, aggTrade, mark+funding",
+    "kind": "HAZIR",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N1-03",
+    "task": "Coin tarayıcı: ilk 100 hacim evreni",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N1-04",
+    "task": "Isınma: request_bars / katalog",
+    "kind": "HAZIR",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N1-05",
+    "task": "Toplu geçmiş veri -> ParquetDataCatalog (G:)",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N1-06",
+    "task": "Ortam ayrımı (K1): veri mainnet, emir DEMO; sembol eşleşmesi testi",
+    "kind": "YENİ",
+    "status": "BEKLİYOR",
+    "note": "K1 önerisi N0'da varsayılan: data_environment=MAINNET. Ölçüm burada."
+   },
+   {
+    "id": "N1-07",
+    "task": "Funding geçmişi + OI REST Actor",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N1-08",
+    "task": "Veri kalite izleyici Actor",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N1-09",
+    "task": "Ölçüm aracı (data001_report karşılığı)",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   }
+  ],
+  "N2": [
+   {
+    "id": "N2-01",
+    "task": "Exec DEMO; ISOLATED + 3x (futures_leverages/margin_types)",
+    "kind": "HAZIR",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N2-02",
+    "task": "Market giriş + reduce-only STOP_MARKET (MARK_PRICE, Algo API)",
+    "kind": "HAZIR",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N2-03",
+    "task": "ROUND_TRIP bağlantı testi (kullanıcı onayıyla)",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N2-04",
+    "task": "Başlangıç mutabakatı senaryoları",
+    "kind": "HAZIR",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N2-05",
+    "task": "Dış pozisyon politikası",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N2-06",
+    "task": "Kill switch + elle kapatma",
+    "kind": "HAZIR",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N2-07",
+    "task": "İşlem defteri",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   }
+  ],
+  "N3": [
+   {
+    "id": "N3-01",
+    "task": "Boyutlandırma %0,25 risk + ayarlanabilir marjin (~200 USDT, 3x)",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR",
+    "note": "Varsayılanlar kullanıcının gerçek data\\risk_limits.json dosyasından (mqtp_ref değil); dosya henüz gelmedi."
+   },
+   {
+    "id": "N3-02",
+    "task": "Slot ve maruziyet",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N3-03",
+    "task": "Günlük kayıp %1,5, %3 azaltılmış mod, %6 düşüş kilidi",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N3-04",
+    "task": "Takip eden stop 0,5R, ATR14×0,75",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N3-05",
+    "task": "Giriş korumaları (varsayılan kullanıcının son ayarı)",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR",
+    "note": "Varsayılan: kullanıcının data\\entry_guards.json'u (henüz gelmedi)."
+   },
+   {
+    "id": "N3-06",
+    "task": "Nautilus RiskEngine sınırları",
+    "kind": "HAZIR",
+    "status": "BEKLİYOR"
+   }
+  ],
+  "N4": [
+   {
+    "id": "N4-01",
+    "task": "Ortak strateji tabanı",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N4-02",
+    "task": "S20 Supertrend (ATR 10 × 3)",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR",
+    "note": "Ayarlar: kullanıcının data\\strategy_settings.json'u (henüz gelmedi)."
+   },
+   {
+    "id": "N4-03",
+    "task": "Eşlik testi aracı",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N4-04",
+    "task": "Koordinatör Actor",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR",
+    "note": "Politika: kullanıcının data\\coordinator_policy.json'u (henüz gelmedi)."
+   },
+   {
+    "id": "N4-05",
+    "task": "S01–S10",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N4-06",
+    "task": "S11–S21",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N4-07",
+    "task": "Strateji filtreleri (varsayılan kapalı)",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   }
+  ],
+  "N5": [
+   {
+    "id": "N5-01",
+    "task": "BacktestNode + katalog + maliyet modeli",
+    "kind": "HAZIR",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N5-02",
+    "task": "Backtest'te giriş korumaları kapalı",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N5-03",
+    "task": "Optuna + kabul kapıları",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N5-04",
+    "task": "Bulut backtest",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR",
+    "note": "Eski repodaki otomatik-backtest workflow'u devre dışı."
+   },
+   {
+    "id": "N5-05",
+    "task": "Sürüm geçmişi + canlıya al onayı",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   }
+  ],
+  "N6": [
+   {
+    "id": "UI-01",
+    "task": "API köprüsü Actor + HTTP 127.0.0.1:8787",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-02",
+    "task": "v2.html taşınması",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-03",
+    "task": "Ana Sayfa/Takvim/İşlemler/İşlem detayı",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-04",
+    "task": "Performans",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-05",
+    "task": "Risk ekranı",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-06",
+    "task": "Kontrol/Sistem odası",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-07",
+    "task": "Stratejiler",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-08",
+    "task": "Backtest + Rapor merkezi",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-09",
+    "task": "Ayarlar",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-10",
+    "task": "Uzaktan erişim (Tailscale)",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   }
+  ],
+  "N7": [
+   {
+    "id": "N7-01",
+    "task": "Telegram uyarıları",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR",
+    "note": "Geçici olarak yok (kullanıcı, 24.12.2026)."
+   },
+   {
+    "id": "N7-02",
+    "task": "Günlük e-posta raporu",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR",
+    "note": "Geçici olarak yok."
+   },
+   {
+    "id": "N7-03",
+    "task": "ChatGPT günlük yorum şablonu",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   }
+  ],
+  "N8": [
+   {
+    "id": "N8-01",
+    "task": "7 gün kesintisiz Demo",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N8-02",
+    "task": "Kesinti testleri",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N8-03",
+    "task": "Kapanış raporu",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N8-04",
+    "task": "Eski repo arşiv",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   }
+  ]
+ }
+}

@@ -1,0 +1,9 @@
+# Hedef PC'ye özel ayarlar.  Bu dosyayı config.local.yaml adıyla kopyalayın (Git'e girmez).
+# Kök: C:\Bots\N-Memobot (repo + data\, NVMe).  Hisse botu F:'de; N-Memobot oraya yazmaz.
+paths:
+  archive_dir: 'G:\BotArchive\N-Memobot'
+  backup_dir: 'H:\BotBackup\N-Memobot'
+
+# Örnek: K1 karşılaştırması için veriyi geçici olarak Demo akışından almak isterseniz:
+# binance:
+#   data_environment: DEMO

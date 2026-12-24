@@ -1,0 +1,47 @@
+# N-Memobot ayarları (N0-03).  Repoda durur; makineye özel değerler config/config.local.yaml'a yazılır
+# (Git'e girmez; örnek: config/config.local.example.yaml).  Yerel dosya bu dosyanın ÜSTÜNE birleştirilir.
+# API anahtarı bu dosyalarda ASLA bulunmaz: anahtar Windows DPAPI deposundadır (python -m nmemobot anahtar).
+
+bot:
+  trader_id: NMEMOBOT-001          # Nautilus TraderId (ad-sayı biçiminde olmalı)
+
+paths:                             # göreli yollar repo köküne göredir
+  data_dir: data                   # çalışma verisi (Git dışı)
+  log_dir: data/logs               # Nautilus dosya günlükleri (döndürmeli)
+  secrets_dir: data/secrets        # DPAPI ile şifreli anahtar kaydı (Git dışı)
+  archive_dir: null                # yerelde: G:\BotArchive\N-Memobot   (N1-05 kataloğu)
+  backup_dir: null                 # yerelde: H:\BotBackup\N-Memobot    (N0-07 günlük yedeği)
+
+binance:
+  account_type: USDT_FUTURES
+  # K1 (önerilen düzen, N1-06'da ölçülecek): sinyal verisi MAINNET'ten (herkese açık akış, ANAHTARSIZ, yalnız okuma),
+  # emir ve hesap DEMO'dan.  DEMO yazılırsa veri de Demo akışından gelir.
+  data_environment: MAINNET        # MAINNET | DEMO
+  exec_environment: DEMO           # KİLİTLİ: DEMO dışındaki her değer açılışta reddedilir (mainnet emir yok)
+  symbols: [BTCUSDT, ETHUSDT]      # USD-M perpetual; Nautilus kimliği BTCUSDT-PERP.BINANCE olur
+  update_instruments_interval_mins: 60
+
+orders:
+  # N0'da emir YOK: strateji kaydı yapılmaz ve RiskEngine açılışta HALTED'a alınır (her emir reddedilir).
+  # Emir yolu N2'de, ayrı görev ve onayla açılır.
+  enabled: false
+
+feed_monitor:                      # N0 duman testi: mum + fiyat akışını görünür yapan Actor (emir gönderemez)
+  enabled: true
+  bar_minutes: 15                  # Binance'in kendi kapanmış mumu (EXTERNAL)
+  warmup_bars: 4                   # açılışta REST ile son N mum (akışı beklemeden görmek için)
+  quote_ticks: true                # bookTicker
+  mark_prices: true                # mark price + anlık funding
+  price_log_interval_s: 30         # fiyat özeti günlüğe bu aralıkla (her tik değil)
+  status_interval_s: 10            # data/status/feed.json yazma aralığı
+
+logging:
+  level: INFO                      # konsol
+  file_level: INFO                 # dosya
+  file_max_mb: 50
+  file_backups: 10
+
+timeouts:                          # saniye
+  connection: 60
+  reconciliation: 30
+  disconnection: 10
