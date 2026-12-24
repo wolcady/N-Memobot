@@ -96,3 +96,14 @@ def test_load_demo_credentials_from_store(settings, monkeypatch):
     import os
     assert masked == "ABCD…MNOP" and "SECRET" not in masked
     assert os.environ[nodemod.DEMO_SECRET_ENV] == "SECRETSECRETSECRET"
+
+
+def test_anahtar_clipboard_flow(monkeypatch, tmp_path, capsys):
+    import nmemobot.__main__ as m
+    clips = iter(["DEMOKEY1234567890ABCD", "DEMOSECRET1234567890XYZ"])
+    monkeypatch.setattr(m, "_read_clipboard", lambda: next(clips))
+    monkeypatch.setattr(m, "_clear_clipboard", lambda: None)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "")
+    assert m._ask_secrets(True) == ("DEMOKEY1234567890ABCD", "DEMOSECRET1234567890XYZ")
+    out = capsys.readouterr().out
+    assert "DEMOSECRET" not in out and "DEMOKEY1234567890ABCD" not in out     # ekrana yalnız maskeli

@@ -1,7 +1,7 @@
 """N-Memobot komut satırı.
 
   python -m nmemobot kontrol               ayarları doğrula, node yapılandırmasını üret (ağ yok)
-  python -m nmemobot anahtar               Demo API anahtarını gir (gizli giriş, DPAPI ile şifreli saklanır)
+  python -m nmemobot anahtar [--pano]      Demo API anahtarını gir (gizli giriş ya da panodan; DPAPI ile şifreli)
   python -m nmemobot anahtar-durum         saklı anahtarın maskeli bilgisi
   python -m nmemobot anahtar-sil           saklı Demo anahtarını sil
   python -m nmemobot yedekle               günlükleri paths.backup_dir'e kopyala (N0-07)
@@ -55,6 +55,39 @@ def cmd_kontrol(args) -> int:
     return 0
 
 
+def _read_clipboard() -> str:
+    """Windows panosunu okur (PowerShell Get-Clipboard). Ekrana/günlüğe hiçbir şey yazılmaz."""
+    import subprocess
+    p = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Clipboard -Raw"], capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", timeout=15)
+    return (p.stdout or "").strip()
+
+
+def _clear_clipboard() -> None:
+    import subprocess
+    subprocess.run(["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value ' '"], capture_output=True,
+                   timeout=15)
+
+
+def _ask_secrets(use_clipboard: bool) -> tuple[str, str]:
+    if not use_clipboard:
+        print("Yazdıklarınız/yapıştırdıklarınız ekranda GÖRÜNMEZ (yıldız da çıkmaz); yazıp Enter'a basın.")
+        print("Yapıştırma çalışmıyorsa:  python -m nmemobot anahtar --pano")
+        return getpass.getpass("API Key   : ").strip(), getpass.getpass("API Secret: ").strip()
+    from nmemobot.secret_store import mask_key
+    input("1) Binance sayfasında API KEY'i kopyalayın (Ctrl+C), sonra burada Enter'a basın... ")
+    key = _read_clipboard()
+    print(f"   okundu: {mask_key(key)} ({len(key)} karakter)")
+    input("2) Şimdi SECRET KEY'i kopyalayın, sonra burada Enter'a basın... ")
+    secret = _read_clipboard()
+    print(f"   okundu: {len(secret)} karakter" + ("  [UYARI] API KEY ile aynı!" if secret == key else ""))
+    _clear_clipboard()
+    print("   pano temizlendi.")
+    if secret == key:
+        return key, ""
+    return key, secret
+
+
 def cmd_anahtar(args) -> int:
     from nmemobot.secret_store import SecretStore, SecretStoreError
 
@@ -63,9 +96,8 @@ def cmd_anahtar(args) -> int:
     if not store.persistent:
         print(f"[HATA] güvenli saklama yok: {store.reason}")
         return 2
-    print("Binance DEMO (demo.binance.com) API anahtarı. Yazdıklarınız ekranda görünmez.")
-    key = getpass.getpass("API Key   : ").strip()
-    secret = getpass.getpass("API Secret: ").strip()
+    print("Binance DEMO (demo.binance.com) API anahtarı.")
+    key, secret = _ask_secrets(args.pano)
     if len(key) < 16 or len(secret) < 16:
         print("[HATA] anahtar/secret çok kısa; kaydedilmedi.")
         return 2
@@ -137,7 +169,9 @@ def main(argv=None) -> int:
     ap.add_argument("--local", default=None, help="config.local.yaml yolu")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("kontrol").set_defaults(fn=cmd_kontrol)
-    sub.add_parser("anahtar").set_defaults(fn=cmd_anahtar)
+    key_p = sub.add_parser("anahtar")
+    key_p.add_argument("--pano", action="store_true", help="anahtarı panodan (kopyala-Enter) oku")
+    key_p.set_defaults(fn=cmd_anahtar)
     sub.add_parser("anahtar-durum").set_defaults(fn=cmd_anahtar_durum)
     sub.add_parser("anahtar-sil").set_defaults(fn=cmd_anahtar_sil)
     sub.add_parser("yedekle").set_defaults(fn=cmd_yedekle)
