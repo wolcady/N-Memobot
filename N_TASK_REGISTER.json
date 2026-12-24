@@ -139,7 +139,7 @@
    },
    {
     "id": "N2-02",
-    "task": "Market giriş + reduce-only STOP_MARKET (MARK_PRICE, Algo API)",
+    "task": "Market giriş + reduce-only STOP_MARKET (MARK_PRICE, Algo API) + TAKE_PROFIT, OUO çift (eski OCO stop/hedef)",
     "kind": "HAZIR",
     "status": "BEKLİYOR"
    },
@@ -179,6 +179,12 @@
     "id": "N2-08",
     "task": "Kısmi dolum, idempotency, kesinti senaryoları (EXEC-005 kalan)",
     "kind": "HAZIR+test",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N2-09",
+    "task": "Manuel Teyit / Add Trade (operatör onayı modu + elle işlem, Risk'ten geçer)",
+    "kind": "TAŞI",
     "status": "BEKLİYOR"
    }
   ],
@@ -277,6 +283,12 @@
     "id": "N4-08",
     "task": "Puan ailesi eksikleri (S06, S11, S17–S21) — ORCH-002 bulgusu",
     "kind": "GELİŞTİR",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "N4-09",
+    "task": "Haber kapısı EVENT_GATED_V1 karar zincirine (takvim WAIT, yön sınırı, HALTED)",
+    "kind": "TAŞI",
     "status": "BEKLİYOR"
    }
   ],

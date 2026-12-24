@@ -126,7 +126,7 @@ def toc():
             ["4", "Değişmez kurallar"],
             ["5", "Donanım ve kaynak bütçesi"],
             ["6", "Repo araştırması (53 repo, N-Memobot kararları)"],
-            ["7", "Mimari: Nautilus üzerinde Memobot"],
+            ["7", "Mimari: Nautilus üzerinde Memobot (7.3: eski iş akışı haritası → yeni)"],
             ["8", "Veri tasarımı: hız, 1m/çok zaman dilimi, defter + likidasyon özellikleri"],
             ["9", "Canlıya (LIVE) hazırlık: baştan tasarım"],
             ["10", "Faz haritası ve bağımlılıklar"],
@@ -353,6 +353,46 @@ def s7():
     return s
 
 
+def s7b():
+    s = [P("7.3 Eski iş akışı haritası → N-Memobot (Kontrol ekranındaki 29 düğüm)", "h2"),
+         P("Eski botta her düğüm ayrı bir ajan/servisti ve orkestratör durum makinesi zaman aşımlarıyla zinciri sürüyordu. "
+           "N-Memobot'ta aynı işler Nautilus'un olay yolunda: kapanan mum gelir gelmez strateji → koordinatör → haber kapısı → "
+           "N-Risk → RiskEngine → yürütme aynı süreçte, sırayla, beklemesiz çalışır. Kontrol ekranı (UI-06) bu tablodaki düğümleri "
+           "gösterecek; arkasında gerçek bileşen olmayan düğüm gösterilmez.")]
+    rows = [["Eski düğüm", "N-Memobot karşılığı", "Faz / durum"],
+            ["Binance Veri Akışı", "BinanceFuturesDataClient (Rust) + MarketData Actor", "N1 yazıldı"],
+            ["Top-100 Coin Tarayıcı", "MarketData evreni (5 dk, histerezis, arşiv)", "N1-03 yazıldı"],
+            ["Haber Kaynakları", "Haber Actor (resmî kaynaklar + CoinDesk/Cointelegraph)", "N4-09 (kapı) · NEWS"],
+            ["Haber Ajanı (EVENT_GATED_V1)", "Haber kapısı karar zincirinde", "N4-09"],
+            ["Mail / Telegram", "Bildirim + günlük rapor", "N7"],
+            ["Backtest / Quant Lab", "BacktestNode + Optuna; Quant Lab ekranı", "N5 · UI-14 (RES/REP)"],
+            ["Veri Doğrulama", "Kalite: boşluk/geri doldurma, mutabakat, bayatlık", "N1-08 yazıldı"],
+            ["Ortak Veri Havuzu", "Nautilus Cache + ParquetDataCatalog", "N1 yazıldı"],
+            ["Feature Store", "Defter/likidasyon özellikleri (başlangıç) + özellik sözleşmesi", "N1 · ALPHA-001"],
+            ["İstatistik Kütüphanesi", "statlib SM01–SM35 (gölge) + model kaydı", "RES · UI-13"],
+            ["Piyasa Rejimi Tespiti", "Sinyal puanında rejim uyumu (taşınır) · HMM/rejim Actor", "N4-04 · REG"],
+            ["Haber Bağlamı / Politika", "WAIT / HALTED kapıları", "N4-09"],
+            ["Strateji Motoru", "S01–S21 Nautilus Strategy'leri", "N4"],
+            ["Sinyal Puanlama", "Sinyal puanı (0–100) + koordinatör strateji puanı", "N4-04 · ORCH"],
+            ["Watchlist / Aday Coinler", "Stratejinin evrenden seçtiği coinler", "N4-01"],
+            ["Karar Motoru (Orkestratör)", "Olay akışı + Koordinatör Actor (Quant Orkestratör sonra)", "N4-04 · ORCH"],
+            ["Strateji Versiyonları", "Sürüm geçmişi (tuner)", "N5-05 · RES-007"],
+            ["Kontrollü Aktivasyon", "'Canlıya al' onay akışı; LIVE kilit açma", "N5-05 · LIVE"],
+            ["Risk Motoru", "N-Risk + Nautilus RiskEngine", "N3"],
+            ["Risk Veto / Bekleme", "Günlük kayıp, azaltılmış mod, düşüş kilidi", "N3-03"],
+            ["Zorunlu Risk Kapıları", "Giriş korumaları + tasfiye tamponu + limitler", "N3-05/07"],
+            ["Yürütme Ajanı", "BinanceFuturesExecutionClient (DEMO; LIVE kilitli)", "N2"],
+            ["Açık Pozisyon Takibi", "OUO stop/hedef + takip eden stop", "N2-02 · N3-04"],
+            ["Çıkış & Mutabakat", "Nautilus başlangıç + sürekli mutabakat", "N2-04"],
+            ["İşlem Defteri (Ortak)", "N-Defter (dolum, komisyon, funding)", "N2-07"],
+            ["Manuel Teyit / Add Trade", "Operatör onayı modu + elle işlem", "N2-09"],
+            ["Local / Cloud Router", "Yerel ≲30 dk / GitHub Actions ayrımı", "N5-04 · INFRA-001"],
+            ["Bilimsel Doğrulama", "7 güven kapısı (gates.py) + VAL", "N5-03 · VAL"],
+            ["Raporlama Ajanı", "Günlük e-posta raporu", "N7-02"]]
+    s.append(T(rows, [0.28, 0.5, 0.22]))
+    return s
+
+
 def s8():
     s = H1("8. Veri tasarımı")
     s += [P("8.1 Açılış hızı (kullanıcı sorusu, 25.12.2026)", "h2")]
@@ -475,13 +515,16 @@ def s11():
             "DATA-006 (katman → katalog), DATA-008 (reconnect/backoff → Nautilus; N8-02'de kesinti testiyle doğrulanır), DATA-011 (EventBus → MessageBus).", "small")]
     s += [P("N2 — Yürütme ve mutabakat (Binance Demo)", "h2"),
           phase_table([["N2-01", "Exec DEMO; ISOLATED + 3x sembol başı (futures_leverages/margin_types); K1 filtre farkında emir hassasiyeti Demo'ya göre", "HAZIR+YENİ", "LIVE-003"],
-                       ["N2-02", "Market giriş + reduce-only STOP_MARKET (MARK_PRICE, Algo API); Demo'da doğrulama", "HAZIR", "EXEC-005"],
+                       ["N2-02", "Market giriş + reduce-only STOP_MARKET (MARK_PRICE, Algo API) + hedef (reduce-only TAKE_PROFIT) birbirini iptal eden çift "
+                        "(eski bottaki OCO stop/hedef; Nautilus OUO bağlı emirler); Demo'da doğrulama", "HAZIR", "EXEC-005"],
                        ["N2-03", "ROUND_TRIP bağlantı testi (kullanıcı onayıyla, en küçük miktar, 3/3)", "TAŞI", "LIVE-003"],
                        ["N2-04", "Başlangıç mutabakatı senaryoları (açık pozisyon + stop ile 5 yeniden başlatma, yinelenen emir yok); bekçi 'güvenli an' kontrolü", "HAZIR+YENİ", "EXEC-005"],
                        ["N2-05", "Dış pozisyon politikası: göster, dokunma, yeni girişi engelle (INITUSDT bulgusu)", "YENİ", "—"],
                        ["N2-06", "Kill switch (HALTED) + elle kapatma uç noktası + otomatik tetikler", "HAZIR", "LIVE-005"],
                        ["N2-07", "N-Defter: dolum, komisyon, funding → işlem döngüsü (UI, rapor, LIVE ayrımı)", "YENİ", "EXEC-001/002"],
-                       ["N2-08", "Kısmi dolum, idempotency, kesinti senaryoları (EXEC-005 kalan)", "HAZIR+test", "EXEC-005"]]),
+                       ["N2-08", "Kısmi dolum, idempotency, kesinti senaryoları (EXEC-005 kalan)", "HAZIR+test", "EXEC-005"],
+                       ["N2-09", "Manuel Teyit / Add Trade (eski USER_PRIORITY adımı): ayarla açılan 'operatör onayı' modu (sinyal emre "
+                        "dönüşmeden UI/Telegram onayı) + elle işlem ekleme; her ikisi de Risk'ten geçer", "TAŞI", "—"]]),
           P("Kabul: ROUND_TRIP 3/3, stop Binance'te doğrulanmış; 5 yeniden başlatmada pozisyon+stop doğru, yinelenen emir yok; kill switch "
             "yeni girişi anında durdurur, stop yerinde kalır.", "small")]
     s += [P("N3 — Risk (kullanıcının gerçek ayar JSON'larıyla)", "h2"),
@@ -502,7 +545,9 @@ def s11():
                        ["N4-05", "Çekirdek S01–S10 (gruplar hâlinde)", "TAŞI", "AUD-003"],
                        ["N4-06", "Araştırma S11–S21; S11 için 1m akış (yük ölçümüyle); S17/S19 çok bacaklı STAT ile", "TAŞI", "STAT-001"],
                        ["N4-07", "Strateji filtreleri (optfilters 16 filtre, varsayılan OFF)", "TAŞI", "—"],
-                       ["N4-08", "Puan ailesi eksikleri (S06, S11, S17–S21) — ORCH-002 bulgusu", "GELİŞTİR", "ORCH-002"]]),
+                       ["N4-08", "Puan ailesi eksikleri (S06, S11, S17–S21) — ORCH-002 bulgusu", "GELİŞTİR", "ORCH-002"],
+                       ["N4-09", "Haber kapısı EVENT_GATED_V1 karar zincirine (takvim WAIT, fiyat teyitli yön sınırı, HALTED) — mevcut kural, "
+                        "yeni özellik değil; resmî kaynaklar Haber Actor'ünde. FinBERT ve haber faktörleri gölgede kalır (NEWS fazı)", "TAŞI", "NEWS-005 (temel)"]]),
           P("Kabul: her stratejide sinyallerin ≥ %99'u eskiyle aynı, farklar tek tek açıklanmış; S20 Demo'da tam bir işlem döngüsü (giriş → takip eden stop → çıkış).", "small")]
     s += [P("N5 — Backtest ve optimizasyon", "h2"),
           phase_table([["N5-01", "BacktestNode + katalog + maliyet modeli (taker %0,05, funding, kayma ≤ 10 bps) + instrument'lar kataloğa", "HAZIR", "VAL-007"],
@@ -765,7 +810,7 @@ def build(out: Path, reg_dir: Path):
         by_phase.setdefault(t["phase"], []).append(t)
     for e in exps:
         ex_phase.setdefault(e["phase"], []).append(e)
-    story = cover() + toc() + s1() + s2() + s3() + s4() + s5() + s6(repos) + s7() + s8() + s9() + s10() + s11() + s12()
+    story = cover() + toc() + s1() + s2() + s3() + s4() + s5() + s6(repos) + s7() + s7b() + s8() + s9() + s10() + s11() + s12()
     story += s13(by_phase, ex_phase) + s14(by_phase) + s15() + s16() + appendix_a(tasks) + appendix_b(exps)
     out.parent.mkdir(parents=True, exist_ok=True)
     doc = SimpleDocTemplate(str(out), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm,
