@@ -312,11 +312,19 @@ LOCKFILE_NAME = "bekci.pid"
 
 
 def _pid_alive(pid: int) -> bool:
+    """PID yaşıyor VE gerçekten bir N-Memobot bekçisi mi?  Windows PID'leri yeniden kullanır: eski kilit dosyasındaki
+    numara artık başka bir programa ait olabilir (24.12.2026 hedef PC: yanlış 'zaten çalışıyor')."""
     try:
         import psutil  # venv'de var; yoksa temkinli davran (çalışıyor say)
     except ImportError:
         return True
-    return psutil.pid_exists(pid)
+    try:
+        cmd = " ".join(psutil.Process(pid).cmdline())
+    except (psutil.NoSuchProcess, psutil.ZombieProcess):
+        return False
+    except psutil.AccessDenied:
+        return True
+    return "nmemobot.supervisor" in cmd
 
 
 def acquire_lock() -> bool:

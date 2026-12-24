@@ -193,3 +193,19 @@ def test_never_ready_is_restarted(monkeypatch):
            hang_s=600, clock=clock_from([0, 100, 700]))
     assert FakeBot.instances[0].stopped_with == "BEKCI:ACILMADI"
     assert sv.load_state()["last_event"]["kind"] == "HUNG" and waits == [5]
+
+
+def test_pid_alive_requires_supervisor_cmdline(monkeypatch):
+    """PID yeniden kullanımı: yaşayan ama bekçi olmayan süreç kilidi tutmaz."""
+    import psutil
+
+    class P:
+        def __init__(self, pid):
+            self.pid = pid
+
+        def cmdline(self):
+            return {1: ["python.exe", "-m", "nmemobot.supervisor"], 2: ["chrome.exe"]}[self.pid]
+
+    monkeypatch.setattr(psutil, "Process", P)
+    assert sv._pid_alive(1) is True
+    assert sv._pid_alive(2) is False
