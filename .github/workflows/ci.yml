@@ -1,0 +1,39 @@
+# N0-05: her push ve PR'da tam test seti, Linux + Windows (Python 3.12). İkisi de zorunlu kapı.
+# Bağımlılıklar hash'li kilit dosyalarından (bot makinesiyle birebir aynı sürümler).
+name: Testler (CI)
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            lock: requirements-linux.lock
+          - os: windows-latest
+            lock: requirements-win.lock
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ${{ matrix.lock }}
+      - run: python -m pip install -q --require-hashes --no-deps -r ${{ matrix.lock }}
+      - name: Tam test seti
+        run: python -X faulthandler -m pytest -o faulthandler_timeout=300 -rf
+      - name: Ayar kontrolü (ağsız)
+        run: python -m nmemobot kontrol

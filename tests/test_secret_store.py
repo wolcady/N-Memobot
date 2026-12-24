@@ -63,3 +63,13 @@ def test_pick_backend_never_plaintext():
 def test_mask_key():
     assert mask_key("short") == "…"
     assert mask_key("ABCDEFGHIJKL") == "ABCD…IJKL"
+
+
+@pytest.mark.skipif(__import__("sys").platform != "win32", reason="DPAPI yalnız Windows")
+def test_real_dpapi_roundtrip(tmp_path):
+    s = SecretStore(str(tmp_path / "secrets"))
+    assert s.persistent and s.backend.name == "DPAPI"
+    s.save("DEMO", "DPAPITESTKEY_ORNEK_01", "DPAPITESTSECRET_ORNEK_01")
+    assert s.load("DEMO") == ("DPAPITESTKEY_ORNEK_01", "DPAPITESTSECRET_ORNEK_01")
+    blob = (tmp_path / "secrets" / "demo.cred").read_bytes()
+    assert b"DPAPITESTSECRET_ORNEK_01" not in blob
