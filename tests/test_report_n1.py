@@ -5,8 +5,9 @@ from nmemobot.report_n1 import build_report, format_report, hist_pct, pct
 B = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
 
 
-def mk_min(at, loop_counts, rss=800, syms=100, pending=0):
+def mk_min(at, loop_counts, rss=800, syms=100, pending=0, recon=(0, 0)):
     return {"t": "min", "at": at, "symbols": syms, "rss_mb": rss, "cpu_pct": 5.0, "pending_gaps": pending,
+            "counts": {"recon_total": recon[0], "recon_match": recon[1]},
             "loop_lag": {"n": sum(loop_counts), "max_ms": 3.0, "buckets_ms": B, "counts": loop_counts},
             "tick_lag": {"n": 10, "max_ms": 1.0, "buckets_ms": B, "counts": [10] + [0] * 12}}
 
@@ -20,8 +21,8 @@ def test_pct_and_hist():
 def test_report_pass_and_insufficient_window():
     recs = [mk_min("2026-12-25T00:00:00Z", [60] + [0] * 12)]
     recs += [{"t": "bar", "s": "BTCUSDT", "tf": 15, "close": "2026-12-25T00:14:59Z", "close_to_dec_ms": 400.0,
-              "pkt_to_dec_ms": 0.3, "offset_known": True} for _ in range(20)]
-    recs += [mk_min("2026-12-26T00:00:00Z", [60] + [0] * 12)]
+              "pkt_to_dec_ms": 0.3, "close_to_pkt_ms": 399.0, "offset_known": True} for _ in range(20)]
+    recs += [mk_min("2026-12-26T00:00:00Z", [60] + [0] * 12, recon=(10000, 9995))]
     rep = build_report(recs, hours=24)
     assert rep["overall"] == "GEÇTİ" and all(v == "GEÇTİ" for v in rep["acceptance"].values())
     rep2 = build_report(recs[:5], hours=24)
@@ -57,3 +58,17 @@ def test_k1_summary_in_report():
     assert rep["k1"]["p95_of_p95_bps"] == 4.0 and rep["k1"]["worst_symbols"] == {"INITUSDT": 9.0}
     assert rep["k1"]["filters"] == {"checked": 100, "mismatches": 1, "missing_on_demo": ["NEWUSDT"]}
     assert rep["bars"]["n"] == 0                                    # K1 kayıtları N1 metriklerine karışmaz
+
+
+def test_recon_below_target_fails_and_binance_delay_reported():
+    recs = [mk_min("2026-12-25T00:00:00Z", [60] + [0] * 12),
+            {"t": "bar", "s": "X", "tf": 15, "close": "2026-12-25T00:14:59Z", "close_to_dec_ms": 900.0,
+             "pkt_to_dec_ms": 0.2, "close_to_pkt_ms": 899.0, "offset_known": True},
+            {"t": "event", "kind": "recon_mismatch", "at": "2026-12-25T00:15:03Z", "s": "X", "diff_pct": -0.5},
+            {"t": "event", "kind": "agg_gap", "at": "2026-12-25T00:15:03Z", "s": "X", "missing": 3},
+            mk_min("2026-12-26T00:00:00Z", [60] + [0] * 12, recon=(10000, 9972))]
+    rep = build_report(recs, hours=24)
+    assert rep["metrics"]["recon_match_pct"] == 99.72
+    assert rep["acceptance"]["mum-aggTrade mutabakatı >= %99,9"] == "KALDI"
+    assert rep["bars"]["binance_close_msg_delay"]["p95_ms"] == 899.0
+    assert rep["agg_gaps"]["missing_trades"] == 3 and rep["recon"]["mismatch_events"] == 1

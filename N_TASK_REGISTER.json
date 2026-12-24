@@ -111,7 +111,7 @@
     "task": "Funding geçmişi + OI REST Actor",
     "kind": "TAŞI",
     "status": "YAZILDI",
-    "result": "Funding geçmişi (30 dk, yalnız yeni) + OI (5 dk) -> data/market/. Stratejilere sunumu N4'te."
+    "result": "Funding geçmişi (30 dk, yalnız yeni) + OI (5 dk) -> data/market/. Stratejilere sunumu N4'te. | DATA-009: baz (mark-index bps) durum dosyasında."
    },
    {
     "id": "N1-08",
@@ -119,14 +119,14 @@
     "kind": "YENİ",
     "status": "YAZILDI",
     "note": "Hedef PC'de yerel saat Binance'ten ~112 ms geride (mum alma gecikmesi -52 ms çıktı). Gecikme ölçümü saat farkını düzeltmeli; w32time senkronu kontrolü (DATA-012) buraya.",
-    "result": "Boşluk tespiti + otomatik geri doldurma (gap/gap_filled), tekrar/sıra dışı, bayatlık (mark 5 sn, quote 30 sn; neden SYMBOL/CONNECTION/LOCAL), saat farkı (NTP orta nokta, 5 dk'da bir) ile düzeltilmiş gecikme."
+    "result": "Boşluk tespiti + otomatik geri doldurma (gap/gap_filled), tekrar/sıra dışı, bayatlık (mark 5 sn, quote 30 sn; neden SYMBOL/CONNECTION/LOCAL), saat farkı (NTP orta nokta, 5 dk'da bir) ile düzeltilmiş gecikme. | MQTP DATA-007 karşılaştırmasıyla eklendi: aggTrade kimlik boşluğu (kaçan işlem) + mum hacmi == aggTrade toplamı mutabakatı (ham sabit nokta, birebir; abonelikten önce başlayan kova sayılmaz)."
    },
    {
     "id": "N1-09",
     "task": "Ölçüm aracı (data001_report karşılığı)",
     "kind": "TAŞI",
     "status": "YAZILDI",
-    "result": "Metrik: data/metrics/n1_*.jsonl (mum başına kapanış->karar + paket->karar, dakikada döngü/tik histogramı, RSS/CPU). python -m nmemobot n1-rapor --saat 24 -> kabul tablosu + JSON."
+    "result": "Metrik: data/metrics/n1_*.jsonl (mum başına kapanış->karar + paket->karar, dakikada döngü/tik histogramı, RSS/CPU). python -m nmemobot n1-rapor --saat 24 -> kabul tablosu + JSON. | DATA-001: Binance kapanış mesajı gecikmesi ayrı raporlanır (kabulü bozmaz). Kabule mutabakat >= %99,9 eklendi (plan §1)."
    }
   ],
   "N2": [

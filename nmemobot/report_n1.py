@@ -10,6 +10,7 @@ Kabul (plan N1, DATA-001 aynen):
   olay döngüsü gecikmesi P95 < 500 ms
   canlı süreç RAM <= 4 GB
   kapsam: >= 100 coin
+  mum hacmi == aggTrade toplamı (birebir) oranı >= %99,9 (plan §1: eski bot %99,72)
 Veri yetersizse sonuç 'VERİ YOK' / 'YETERSİZ' olur, geçti sayılmaz.
 """
 from __future__ import annotations
@@ -19,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 THRESH = {"close_to_dec_p95_ms": 3000, "pkt_to_dec_p95_ms": 1000, "loop_lag_p95_ms": 500, "rss_max_mb": 4096,
-          "symbols_min": 100}
+          "symbols_min": 100, "recon_match_pct": 99.9}
 
 
 def _ts(s: str | None):
@@ -92,6 +93,7 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
     events = [r for r in recs if r.get("t") == "event"]
     close_ok = [r["close_to_dec_ms"] for r in bars if r.get("offset_known")]
     pkt = [r["pkt_to_dec_ms"] for r in bars]
+    close_pkt = [r["close_to_pkt_ms"] for r in bars if r.get("offset_known") and "close_to_pkt_ms" in r]
     by_tf = {}
     for tf in sorted({r["tf"] for r in bars}):
         sub = [r for r in bars if r["tf"] == tf]
@@ -129,7 +131,17 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
     last = _ts(next((r.get("at") or r.get("close") for r in reversed(recs) if (r.get("at") or r.get("close"))), None))
     span_h = round((last - first).total_seconds() / 3600, 2) if first and last else 0.0
 
+    last_counts = (mins[-1].get("counts") or {}) if mins else {}
+    first_counts = (mins[0].get("counts") or {}) if len(mins) > 1 else {}
+
+    def delta(k):
+        return (last_counts.get(k, 0) - first_counts.get(k, 0)) if last_counts else None
+
+    recon_total, recon_match = delta("recon_total"), delta("recon_match")
+    mism = [e for e in events if e["kind"] == "recon_mismatch"]
+    agg = [e for e in events if e["kind"] == "agg_gap"]
     m = {
+        "recon_match_pct": round(recon_match / recon_total * 100, 3) if recon_total else None,
         "close_to_dec_p95_ms": pct(close_ok, 95), "pkt_to_dec_p95_ms": pct(pkt, 95),
         "loop_lag_p95_ms": loop["p95_ms"], "rss_max_mb": max(rss) if rss else None,
         "symbols_max": max(syms) if syms else None, "gaps_unresolved": pending_last,
@@ -147,6 +159,7 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
         "olay döngüsü P95 < 500 ms": verdict(m["loop_lag_p95_ms"], lambda v: v < THRESH["loop_lag_p95_ms"]),
         "canlı RAM <= 4 GB": verdict(m["rss_max_mb"], lambda v: v <= THRESH["rss_max_mb"]),
         "kapsam >= 100 coin": verdict(m["symbols_max"], lambda v: v >= THRESH["symbols_min"]),
+        "mum-aggTrade mutabakatı >= %99,9": verdict(m["recon_match_pct"], lambda v: v >= THRESH["recon_match_pct"]),
     }
     coverage_ok = span_h >= (hours or 24) * 0.95
     return {
@@ -161,6 +174,9 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
         "bars": {"n": len(bars), "n_offset_unknown": len(bars) - len(close_ok),
                  "close_to_dec": {"p50_ms": pct(close_ok, 50), "p95_ms": pct(close_ok, 95), "max_ms": max(close_ok) if close_ok else None},
                  "pkt_to_dec": {"p50_ms": pct(pkt, 50), "p95_ms": pct(pkt, 95), "max_ms": max(pkt) if pkt else None},
+                 "binance_close_msg_delay": {"p50_ms": pct(close_pkt, 50), "p95_ms": pct(close_pkt, 95),
+                                             "max_ms": max(close_pkt) if close_pkt else None,
+                                             "note": "Binance kaynaklı; kabulü bozmaz (DATA-001)"},
                  "by_timeframe": by_tf},
         "loop_lag": loop, "tick_lag": tick,
         "resources": {"rss_max_mb": max(rss) if rss else None, "rss_avg_mb": round(sum(rss) / len(rss), 1) if rss else None,
@@ -168,6 +184,10 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
         "gaps": {"events": len(gaps), "missing_bars": sum(e.get("missing", 0) for e in gaps), "filled": len(filled),
                  "unresolved_last": pending_last},
         "dups": sum(1 for e in events if e["kind"] == "dup"),
+        "recon": {"total": recon_total, "match": recon_match, "mismatch_events": len(mism),
+                  "worst": sorted(mism, key=lambda e: -abs(e.get("diff_pct") or 0))[:10]},
+        "agg_gaps": {"events": len(agg), "missing_trades": sum(e.get("missing", 0) for e in agg),
+                     "symbols": sorted({e["s"] for e in agg})[:20]},
         "stale": {"events": len(stale), "by_cause": stale_by_cause, "total_duration_s": round(stale_dur, 1)},
         "clock_offset_ms": {"min": min(offsets) if offsets else None, "max": max(offsets) if offsets else None,
                             "n": len(offsets)},
@@ -186,7 +206,10 @@ def format_report(rep: dict) -> str:
     lines += ["",
               f"  mum: {b['n']} (saat farkı bilinmeyen {b['n_offset_unknown']}); kapanış->karar P50/P95/maks "
               f"{b['close_to_dec']['p50_ms']}/{b['close_to_dec']['p95_ms']}/{b['close_to_dec']['max_ms']} ms; "
-              f"paket->karar P95 {b['pkt_to_dec']['p95_ms']} ms",
+              f"paket->karar P95 {b['pkt_to_dec']['p95_ms']} ms; Binance kapanış mesajı gecikmesi P95 "
+              f"{b['binance_close_msg_delay']['p95_ms']} ms (bilgi, kabulü bozmaz)",
+              f"  mum-aggTrade mutabakatı %{m['recon_match_pct']} ({rep['recon']['match']}/{rep['recon']['total']}); "
+              f"aggTrade kimlik boşluğu {rep['agg_gaps']['events']} olay, {rep['agg_gaps']['missing_trades']} işlem",
               f"  olay döngüsü P95 {rep['loop_lag']['p95_ms']} ms (maks {rep['loop_lag']['max_ms']}); "
               f"tik işleme P95 {rep['tick_lag']['p95_ms']} ms ({rep['tick_lag']['n']} tik)",
               f"  RAM maks/ort {rep['resources']['rss_max_mb']}/{rep['resources']['rss_avg_mb']} MB; "

@@ -49,6 +49,7 @@ class MarketDataConfig(ActorConfig, frozen=True):
     stale_mark_s: float = 5.0
     stale_quote_s: float = 30.0
     stale_grace_s: float = 60.0
+    recon_delay_s: float = 3.0                 # mum kapanışından sonra geç gelen aggTrade için bekleme
     clock_offset_refresh_s: int = 300
     status_interval_s: int = 10
     data_dir: str = "data"
@@ -92,7 +93,8 @@ class LagHist:
 
 class SymState:
     __slots__ = ("iid", "subscribed_at_ns", "quotes", "trades", "marks", "last_quote_ns", "last_mark_ns",
-                 "last_quote", "last_mark", "funding_rate", "next_funding_ns", "stale", "bars", "bar_src")
+                 "last_quote", "last_mark", "funding_rate", "next_funding_ns", "stale", "bars", "bar_src",
+                 "basis_bps", "last_trade_id", "first_trade_ns", "agg_gaps", "missing_trades", "vol")
 
     def __init__(self, iid: InstrumentId) -> None:
         self.iid = iid
@@ -106,6 +108,12 @@ class SymState:
         self.stale: dict[str, int] = {}          # tür -> başlangıç ns
         self.bars: dict[int, int] = {}           # tf -> son kapanış ns
         self.bar_src: dict[int, str] = {}        # tf -> 'H' (ısınma/geri doldurma) | 'L' (canlı)
+        self.basis_bps: float | None = None      # (mark - index) / index
+        self.last_trade_id: int | None = None    # aggTrade kimliği (ardışık olmalı)
+        self.first_trade_ns = 0                  # ilk aggTrade'in borsa zamanı (mutabakat kapsamı)
+        self.agg_gaps = 0
+        self.missing_trades = 0
+        self.vol: dict[int, int] = {}            # mutabakat kovası açılışı (ns) -> aggTrade miktarı toplamı (ham sabit nokta)
 
 
 class MarketData(Actor):
@@ -127,7 +135,9 @@ class MarketData(Actor):
         self._loop_lag = LagHist()
         self._tick_lag = LagHist()
         self._bar_lags: list[tuple[float, float]] = []
-        self._counts = {"quotes": 0, "trades": 0, "marks": 0, "bars": 0, "gaps": 0, "dups": 0, "stale_events": 0}
+        self._counts = {"quotes": 0, "trades": 0, "marks": 0, "bars": 0, "gaps": 0, "dups": 0, "stale_events": 0,
+                        "agg_gaps": 0, "missing_trades": 0, "recon_total": 0, "recon_match": 0, "recon_partial": 0}
+        self._recon_q: deque = deque()          # (vade ns, sembol, kova açılışı ns, mum hacmi ham, kapanış ns)
         self._ticks = 0
         self._last_loop_lag_ms = 0.0
         self._proc = None
@@ -285,6 +295,33 @@ class MarketData(Actor):
         except Exception as e:
             self.log.warning(f"{s}: abonelik kapatılamadı: {e}")
 
+    @property
+    def _recon_step(self) -> int:
+        return min(self.config.timeframes_min) * 60 * NS
+
+    def _process_recon(self, now: int) -> None:
+        """DATA-007: kapanmış mumun hacmi == o aralıktaki aggTrade miktarları toplamı (ham sabit nokta, birebir).
+        Abonelikten önce başlayan kova sayılmaz (PARTIAL).  Fark varsa olay yazılır."""
+        while self._recon_q and self._recon_q[0][0] <= now:
+            _due, s, b, bar_raw, close_ns = self._recon_q.popleft()
+            st = self.syms.get(s)
+            if st is None:
+                continue
+            got = st.vol.pop(b, 0)
+            for k in [k for k in st.vol if k < b]:          # geç kalmış eski kovalar
+                st.vol.pop(k, None)
+            # kapsam: abonelik kova başından en az 5 sn önce gönderilmiş olmalı (akışın gerçekten başlaması için pay)
+            if not st.first_trade_ns or not st.subscribed_at_ns or st.subscribed_at_ns + 5 * NS > b:
+                self._counts["recon_partial"] += 1
+                continue
+            self._counts["recon_total"] += 1
+            if got == bar_raw:
+                self._counts["recon_match"] += 1
+                continue
+            self._event("recon_mismatch", s=s, close=_iso(close_ns), kline_raw=bar_raw, trades_raw=got,
+                        diff_pct=round((got - bar_raw) / bar_raw * 100, 4) if bar_raw else None,
+                        agg_gaps_total=st.agg_gaps)
+
     def streams_per_symbol(self) -> int:
         c = self.config
         return len(c.timeframes_min) + int(c.quote_ticks) + int(c.trade_ticks) + int(c.mark_prices)
@@ -316,6 +353,7 @@ class MarketData(Actor):
                 continue
             bt = bar_type_for(str(st.iid), tf)
             self.request_bars(bt, start=self.clock.utc_now() - timedelta(minutes=tf * (n + 1)), limit=n)
+        self._process_recon(now)
         if self._ticks % 5 == 0:
             self._check_stale(now)
         if self._ticks % cfg.status_interval_s == 0:
@@ -340,8 +378,29 @@ class MarketData(Actor):
         st = self.syms.get(tick.instrument_id.symbol.value.removesuffix("-PERP"))
         self._tick_lag.add((self.clock.timestamp_ns() - tick.ts_init) / MS)
         self._counts["trades"] += 1
-        if st is not None:
-            st.trades += 1
+        if st is None:
+            return
+        st.trades += 1
+        try:
+            tid = int(tick.trade_id.value)
+        except ValueError:
+            tid = None
+        if tid is not None:
+            if st.last_trade_id is not None and tid > st.last_trade_id + 1:     # DATA-007: kaçan aggTrade
+                miss = tid - st.last_trade_id - 1
+                st.agg_gaps += 1
+                st.missing_trades += miss
+                self._counts["agg_gaps"] += 1
+                self._counts["missing_trades"] += miss
+                self._event("agg_gap", s=st.iid.symbol.value, missing=miss, after_id=st.last_trade_id,
+                            loop_lag_ms=round(self._last_loop_lag_ms, 1))
+            if st.last_trade_id is None or tid > st.last_trade_id:
+                st.last_trade_id = tid
+        if not st.first_trade_ns:
+            st.first_trade_ns = tick.ts_event
+        step = self._recon_step
+        b = tick.ts_event // step * step
+        st.vol[b] = st.vol.get(b, 0) + tick.size.raw
 
     def on_data(self, data) -> None:
         if isinstance(data, BinanceFuturesMarkPriceUpdate):
@@ -353,6 +412,11 @@ class MarketData(Actor):
                 st.last_mark = str(data.mark)
                 st.funding_rate = str(data.funding_rate)
                 st.next_funding_ns = data.next_funding_ns
+                try:
+                    idx = float(data.index)
+                    st.basis_bps = round((float(data.mark) - idx) / idx * 10_000, 2) if idx > 0 else None
+                except (TypeError, ValueError):
+                    st.basis_bps = None
 
     def on_bar(self, bar: Bar) -> None:
         now = self.clock.timestamp_ns()            # 'karar' anı vekili: strateji on_bar'ı aynı döngüde çalışacak
@@ -366,10 +430,14 @@ class MarketData(Actor):
         pkt_ms = (now - bar.ts_init) / MS
         close_ms = (now - bar.ts_event) / MS + (self.offset_ms or 0.0)
         self._bar_lags.append((close_ms, pkt_ms))
+        close_pkt_ms = (bar.ts_init - bar.ts_event) / MS + (self.offset_ms or 0.0)   # Binance kapanış mesajı gecikmesi
         self._metric({"t": "bar", "s": s, "tf": tf, "close": _iso(bar.ts_event),
                       "close_to_dec_ms": round(close_ms, 1), "pkt_to_dec_ms": round(pkt_ms, 2),
-                      "offset_known": self.offset_ms is not None})
+                      "close_to_pkt_ms": round(close_pkt_ms, 1), "offset_known": self.offset_ms is not None})
         self._check_continuity(st, tf, bar, live=True)
+        if self.config.trade_ticks and tf * 60 * NS == self._recon_step:
+            self._recon_q.append((now + int(self.config.recon_delay_s * NS), s, bar.ts_event // self._recon_step * self._recon_step,
+                                  bar.volume.raw, bar.ts_event))
 
     def on_historical_data(self, data) -> None:
         if not isinstance(data, Bar):
@@ -497,7 +565,8 @@ class MarketData(Actor):
             symbols[s] = {
                 "quotes": st.quotes, "trades": st.trades, "marks": st.marks,
                 "bid_ask": list(st.last_quote) if st.last_quote else None, "mark": st.last_mark,
-                "funding_rate": st.funding_rate, "next_funding": _iso(st.next_funding_ns),
+                "funding_rate": st.funding_rate, "next_funding": _iso(st.next_funding_ns), "basis_bps": st.basis_bps,
+                "agg_gaps": st.agg_gaps, "missing_trades": st.missing_trades,
                 "quote_age_s": age(st.last_quote_ns), "mark_age_s": age(st.last_mark_ns),
                 "last_bar_close": {str(tf): _iso(ts) for tf, ts in st.bars.items()} or None,
                 "stale": sorted(st.stale) or None,
@@ -520,6 +589,8 @@ class MarketData(Actor):
                          "sub_queue": len(self._sub_q), "warmup_queue": len(self._warm_q)},
             "clock_offset_ms": self.offset_ms, "loop_lag_last_ms": round(self._last_loop_lag_ms, 1),
             "resources": self.res, "counts": dict(self._counts),
+            "recon_match_pct": (round(self._counts["recon_match"] / self._counts["recon_total"] * 100, 3)
+                                if self._counts["recon_total"] else None),
             "pending_gaps": {f"{k[0]}:{k[1]}m": len(v) for k, v in self._pending_gaps.items()} or None,
             "symbols": symbols,
         }

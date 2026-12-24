@@ -252,3 +252,49 @@ def test_subscription_pacing_respects_message_budget(actor):
         ts_event = actor.clock.timestamp_ns()
     actor._on_tick(Ev())
     assert calls == ["SOLUSDT"] and len(actor._sub_q) == 2
+
+
+
+def _trade(iid, tid, ts_ns, qty="1.000"):
+    from nautilus_trader.model.data import TradeTick
+    from nautilus_trader.model.enums import AggressorSide
+    from nautilus_trader.model.identifiers import TradeId
+    return TradeTick(iid, Price.from_str("100.0"), Quantity.from_str(qty), AggressorSide.BUYER,
+                     TradeId(str(tid)), ts_ns, ts_ns + 1_000_000)
+
+
+def test_agg_gap_and_kline_trade_reconciliation(actor):
+    from nautilus_trader.model.identifiers import InstrumentId
+    iid = InstrumentId.from_str("BTCUSDT-PERP.BINANCE")
+    st = SymState(iid)
+    step = 15 * 60 * NS
+    b = 1_798_000_200 * NS // step * step                   # 15m kova başı
+    st.subscribed_at_ns = b - 10 * NS
+    actor.syms["BTCUSDT"] = st
+    actor.on_trade_tick(_trade(iid, 100, b + NS))
+    actor.on_trade_tick(_trade(iid, 101, b + 2 * NS, "2.000"))
+    actor.on_trade_tick(_trade(iid, 105, b + 3 * NS))         # 102-104 kaçtı
+    assert st.agg_gaps == 1 and st.missing_trades == 3
+    vol_raw = Quantity.from_str("4.000").raw                  # kline hacmi = 1 + 2 + 1
+    actor._recon_q.append((0, "BTCUSDT", b, vol_raw, b + step - 1_000_000))
+    actor._process_recon(1)
+    assert actor._counts["recon_total"] == 1 and actor._counts["recon_match"] == 1
+    actor.on_trade_tick(_trade(iid, 106, b + step + NS))      # sonraki kova: kline 5 ama trade 1 -> uyuşmazlık
+    actor._recon_q.append((0, "BTCUSDT", b + step, Quantity.from_str("5.000").raw, b + 2 * step - 1_000_000))
+    actor._process_recon(1)
+    assert actor._counts["recon_total"] == 2 and actor._counts["recon_match"] == 1
+    assert any('"recon_mismatch"' in x for x in actor._metrics_buf)
+
+
+def test_recon_partial_bucket_not_counted(actor):
+    from nautilus_trader.model.identifiers import InstrumentId
+    iid = InstrumentId.from_str("ETHUSDT-PERP.BINANCE")
+    st = SymState(iid)
+    step = 15 * 60 * NS
+    b = 1_798_000_200 * NS // step * step
+    st.subscribed_at_ns = b + 60 * NS                         # kova ortasında abone olundu
+    actor.syms["ETHUSDT"] = st
+    actor.on_trade_tick(_trade(iid, 1, b + 70 * NS))
+    actor._recon_q.append((0, "ETHUSDT", b, Quantity.from_str("9.000").raw, b + step - 1_000_000))
+    actor._process_recon(1)
+    assert actor._counts["recon_total"] == 0 and actor._counts["recon_partial"] == 1
