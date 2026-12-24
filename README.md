@@ -21,6 +21,10 @@ powershell -ExecutionPolicy Bypass -File scripts\calistir.ps1
 | `python -m nmemobot kontrol` | Ayarları doğrula, node yapılandırmasını göster (ağ yok) |
 | `python -m nmemobot anahtar` / `anahtar-durum` / `anahtar-sil` | Demo anahtarı (DPAPI) |
 | `python -m nmemobot calistir [--sure SN]` | TradingNode (N0: emir yok) |
+| `python -m nmemobot yedekle` | Günlükleri `paths.backup_dir`'e kopyala |
+| `scripts\N_MEMOBOT_BEKCI.bat` | Bekçi: başlatır, çökünce yeniden başlatır, `main` güncellemesini uygular |
+| `scripts\N_MEMOBOT_DURDUR.bat` | Botu ve bekçiyi temiz durdurur (pozisyon/stop'a dokunmaz) |
+| `scripts\N_MEMOBOT_OTOBASLAT_KUR.bat` / `_KALDIR.bat` | Windows girişinde otomatik başlatma |
 
 ## Ayarlar
 `config/config.yaml` (repoda) + `config/config.local.yaml` (makineye özel, Git dışı; örnek: `config.local.example.yaml`).

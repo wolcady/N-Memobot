@@ -42,21 +42,24 @@
     "id": "N0-05",
     "task": "CI: GitHub Actions, Linux + Windows, Python 3.12",
     "kind": "TAŞI",
-    "status": "KARAR BEKLİYOR",
-    "result": "Kullanıcıya soruldu: özel repo Actions dakika sınırı (Windows 2×)."
+    "status": "YAZILDI",
+    "result": "Repo public (kullanıcı, 24.12.2026): .github/workflows/ci.yml her push/PR'da Linux + Windows, Python 3.12, hash'li kilitler. İlk koşu yeşil: Linux 37+1 atlandı, Windows 38 (gerçek DPAPI testi dahil)."
    },
    {
     "id": "N0-06",
     "task": "Bekçi/supervisor: main'i izle, güncelle, yeniden başlat; Windows otomatik başlatma",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "nmemobot/supervisor.py + bekci.py (stdlib): dalı 180 sn'de yoklar, yeni commit -> durdur.flag ile temiz kapanış, ff-merge, kilit değiştiyse pip (hash), sağlık (feed.json) 300 sn, sağlıksızsa geri alma + kötü commit; çökme backoff; açılmayan/asılı bot 600 sn'de yeniden başlatılır; çift bekçi kilidi. scripts/N_MEMOBOT_BEKCI/DURDUR/OTOBASLAT_KUR/KALDIR.bat. Çalışma alanında gerçek bot süreciyle başlat->kullanıcı durdur yolu doğrulandı. Kabul (boş commit -> yeniden başlatma) hedef PC'de, main açılınca.",
+    "source": "wolcady/Memobot tools/supervisor.py, tools/bekci.py, MEMOBOT_*.bat @ 4513deb",
+    "note": "N2'den itibaren güncelleme öncesi 'güvenli an' kontrolü (uçuşta emir yok) eklenmeli -> N2-04/N2-06."
    },
    {
     "id": "N0-07",
     "task": "Günlük düzeni: Nautilus logger -> dosya + döndürme, H:'ye yedek",
     "kind": "HAZIR",
-    "status": "KISMEN",
-    "result": "Dosya günlüğü + döndürme (50 MB × 10) config'te. H: yedeği bekliyor."
+    "status": "YAZILDI",
+    "result": "Nautilus dosya günlüğü + döndürme (50 MB × 10); 'python -m nmemobot yedekle' -> paths.backup_dir/logs (H:), bekçi günde bir BELOW_NORMAL süreçte çağırır. Anahtar deposu yedeklenmez."
    }
   ],
   "N1": [
@@ -139,7 +142,8 @@
     "id": "N2-04",
     "task": "Başlangıç mutabakatı senaryoları",
     "kind": "HAZIR",
-    "status": "BEKLİYOR"
+    "status": "BEKLİYOR",
+    "note": "Bekçi güncellemesi öncesi güvenli an kontrolü (uçuşta emir yok) burada eklenecek (N0-06'dan devredildi)."
    },
    {
     "id": "N2-05",

@@ -10,3 +10,6 @@ Kaynak repo: `wolcady/Memobot` (yalnız okunur). Her satır: hedef ← kaynak @ 
 | `.claude/agents/grunt.md` | `.claude/agents/grunt.md` | mqtp @ 4513deb | Aynen |
 | `docs/ref/MQTP_DONANIM.md` | `MQTP_DONANIM.md` | mqtp @ 4513deb | Aynen (referans; yollar eski bota göre) |
 | `N_DEVAM.md` (çalışma kuralları bölümü) | `MQTP_DEVAM.md`, `CLAUDE_NOTLAR.md` | mqtp @ 4513deb | Kurallar özetlenerek aktarıldı |
+| `nmemobot/supervisor.py` | `tools/supervisor.py` | mqtp @ 4513deb | Güncellemeyi bekçi yoklar (bot istemez); sağlık feed.json; durdur.flag ile temiz kapanış; hash'li pip; çift bekçi kilidi |
+| `nmemobot/bekci.py` | `tools/bekci.py` | mqtp @ 4513deb | Modül yolu |
+| `scripts/N_MEMOBOT_*.bat` | `MEMOBOT_BEKCI/DURDUR/OTOBASLAT_KUR/KALDIR.bat` | mqtp @ 4513deb | Yollar ve adlar; DURDUR bayrak bırakır |

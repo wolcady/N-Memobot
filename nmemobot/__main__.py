@@ -4,13 +4,29 @@
   python -m nmemobot anahtar               Demo API anahtarını gir (gizli giriş, DPAPI ile şifreli saklanır)
   python -m nmemobot anahtar-durum         saklı anahtarın maskeli bilgisi
   python -m nmemobot anahtar-sil           saklı Demo anahtarını sil
+  python -m nmemobot yedekle               günlükleri paths.backup_dir'e kopyala (N0-07)
   python -m nmemobot calistir [--sure SN]  TradingNode'u başlat (emir yok); --sure verilirse SN saniye sonra temiz kapanır
 """
 from __future__ import annotations
 
 import argparse
 import getpass
+import os
 import sys
+from pathlib import Path
+
+STOP_FLAG_NAME = "durdur.flag"   # data/control/durdur.flag: bekçi / durdur betiği temiz kapanış ister
+
+
+def _watch_stop_flag(loop, node, flag: Path, every_s: float = 2.0) -> None:
+    """Durdurma bayrağı görülünce node'u temiz durdurur (Windows'ta alt sürece Ctrl+C göndermek güvenilir değil)."""
+    def tick():
+        if flag.exists():
+            print(f"durdurma isteği: {flag.read_text(encoding='utf-8', errors='replace').strip()[:80]}")
+            node.stop()
+            return
+        loop.call_later(every_s, tick)
+    loop.call_later(every_s, tick)
 
 
 def _settings(args):
@@ -80,6 +96,17 @@ def cmd_anahtar_sil(args) -> int:
     return 0
 
 
+def cmd_yedekle(args) -> int:
+    from nmemobot.backup import backup_logs
+
+    r = backup_logs(_settings(args))
+    print("Günlük yedeği:", r["status"], "|", r.get("reason") or
+          f"{r['dest']} kopyalanan={r['copied']} aynı={r['skipped']} hata={len(r['failed'])}")
+    for f in r.get("failed", []):
+        print("  atlandı:", f)
+    return 0 if r["status"] in ("TAMAM", "KAPALI") else 1
+
+
 def cmd_calistir(args) -> int:
     from nmemobot.node import build_node, load_demo_credentials
 
@@ -87,8 +114,12 @@ def cmd_calistir(args) -> int:
     masked = load_demo_credentials(s)
     print(f"N-Memobot N0 | veri={s.binance.data_environment} emir={s.binance.exec_environment} "
           f"anahtar={masked} | emir KAPALI | durdurmak için Ctrl+C")
+    flag = s.paths.data_dir / "control" / STOP_FLAG_NAME
+    if flag.exists():                      # önceki çalıştırmadan kalmış bayrak yeni açılışı durdurmasın
+        os.remove(flag)
     node = build_node(s)
     loop = node.get_event_loop()
+    _watch_stop_flag(loop, node, flag)
     if args.sure:
         loop.call_later(args.sure, node.stop)
     try:
@@ -109,6 +140,7 @@ def main(argv=None) -> int:
     sub.add_parser("anahtar").set_defaults(fn=cmd_anahtar)
     sub.add_parser("anahtar-durum").set_defaults(fn=cmd_anahtar_durum)
     sub.add_parser("anahtar-sil").set_defaults(fn=cmd_anahtar_sil)
+    sub.add_parser("yedekle").set_defaults(fn=cmd_yedekle)
     run = sub.add_parser("calistir")
     run.add_argument("--sure", type=int, default=0, help="saniye; verilirse sonra temiz kapanır")
     run.set_defaults(fn=cmd_calistir)

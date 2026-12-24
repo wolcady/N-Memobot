@@ -1,7 +1,7 @@
 # N-Memobot — yeni sohbete devir notu (her faz sonunda güncellenir)
 
-Son güncelleme: 24.12.2026 · Faz: **N0 (Kurulum)** · Dal: `n0-kurulum` · Durum: N0-01/02/03/04 yazıldı, hedef PC
-doğrulaması bekleniyor. Plan: `N-Memobot_Plan.pdf` v1.0 (onaylı). Görev kaydı: `N_TASK_REGISTER.json`.
+Son güncelleme: 24.12.2026 · Faz: **N0 (Kurulum)** · Dal: `n0-kurulum` · Durum: N0-01…07 yazıldı, CI yeşil (Linux + Windows);
+hedef PC doğrulaması bekleniyor. Plan: `N-Memobot_Plan.pdf` v1.0 (onaylı). Görev kaydı: `N_TASK_REGISTER.json`.
 
 ## Kullanıcı ve çalışma biçimi (MQTP_DEVAM.md + CLAUDE_NOTLAR.md'den aktarıldı, 4513deb)
 - Kullanıcı: wolcady. Yanıtlar **Türkçe**, kısa ve net. Kod yorumları, raporlar, günlük mesajları Türkçe.
@@ -16,7 +16,7 @@ doğrulaması bekleniyor. Plan: `N-Memobot_Plan.pdf` v1.0 (onaylı). Görev kayd
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   Claude-Session: <oturum kimliği/linki>
   ```
-- **Testler:** Claude yerelde yalnız değişen dosyaların testlerini koşar; tam set CI'da (N0-05 kurulunca) ve/veya
+- **Testler:** Claude yerelde yalnız değişen dosyaların testlerini koşar; tam set CI'da (Linux + Windows, her push) ve/veya
   kullanıcının PC'sinde (`.\.venv\Scripts\python.exe -m pytest`). Çalıştırılmayan test "geçti" denmez.
 - **CI sonucunu yalnız özetinden oku** (tam log çekme):
   `gh api repos/wolcady/N-Memobot/actions/jobs/<id>/logs | grep -E "^FAILED|passed|failed"`.
@@ -58,12 +58,18 @@ doğrulaması bekleniyor. Plan: `N-Memobot_Plan.pdf` v1.0 (onaylı). Görev kayd
   (`BINANCE_DEMO_API_KEY/SECRET`). Mainnet anahtar ortam değişkenleri süreçten silinir.
 - N0'da emir yok: strateji kaydı yok + RiskEngine build sonrası `HALTED`. `futures_leverages/margin_types` yok (N2-01).
 - `nmemobot/actors/feed_monitor.py`: 15m EXTERNAL mum + bookTicker + mark price; günlük + `data/status/feed.json`.
+- Bekçi (`nmemobot/supervisor.py`): çalışma kopyasının dalını 180 sn'de yoklar; `main` yalnız "pushla" ile değiştiği için
+  yeniden başlatma kararı kullanıcıda. Temiz kapanış `data/control/durdur.flag` (içerik KULLANICI = bekçi de kapanır).
+  Sağlık = `data/status/feed.json` açılıştan sonra yazıldı mı. Nautilus bağlantı kuramazsa Actor'ları başlatmaz
+  (node RUNNING ama boşta) -> bekçi 600 sn sonra yeniden başlatır.
+- Repo **public** (kullanıcı kararı 24.12.2026): GitHub Actions dakika sınırı yok; anahtar/veri zaten Git dışı.
 - Bilinen nokta: Nautilus DEMO exec WS API adresi `wss://testnet.binancefuture.com/ws-fapi/v1` (yerleşik eşleme);
   hedef PC'de bağlantı günlüğünde doğrulanacak.
 
 ## Bekleyenler
 - Kullanıcı: hedef PC'de kurulum + Demo anahtarı + çalıştırma → BTCUSDT/ETHUSDT 15m mum + fiyat akışı görülünce N0-01..04 kapanır.
-- N0-05 (CI): kullanıcıya soruldu (özel repo, Actions dakika sınırı, Windows 2×). Karar bekleniyor.
-- N0-06 bekçi/updater, N0-07 günlük yedeği (H:) — sırada.
+- N0 faz kapısı: (1) hedef PC'de node açılıp temiz kapanıyor + 15m mum/fiyat akışı, (2) CI iki OS yeşil (TAMAM),
+  (3) anahtar düz metin değil (DPAPI; CI Windows'ta doğrulandı), (4) bekçi main'e gelen boş commit'i çekip yeniden
+  başlatıyor -> `main` ilk kez kullanıcının "pushla"sıyla açılınca test edilir.
 - Kullanıcının gerçek ayar JSON'ları (risk_limits, entry_guards, strategy_settings, coordinator_policy) bu sohbete
   ulaşmadı; N3/N4 varsayılanları bunlardan alınacak (mqtp_ref/20261208'den değil).

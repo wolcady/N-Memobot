@@ -1,0 +1,195 @@
+"""Bekçi akışı: sahte bot + sahte git ile (ağ/süreç yok)."""
+import os
+
+import pytest
+
+from nmemobot import supervisor as sv
+
+
+@pytest.fixture(autouse=True)
+def isolate(tmp_path, monkeypatch):
+    data = tmp_path / "data"
+    monkeypatch.setattr(sv, "DATA", str(data))
+    monkeypatch.setattr(sv, "CONTROL", str(data / "control"))
+    monkeypatch.setattr(sv, "STOP_FLAG", str(data / "control" / "durdur.flag"))
+    monkeypatch.setattr(sv, "STATE", str(data / "bekci_state.json"))
+    monkeypatch.setattr(sv, "LOG", str(data / "bekci.log"))
+    monkeypatch.setattr(sv, "FEED", str(data / "status" / "feed.json"))
+    monkeypatch.setattr(sv, "ensure_requirements", lambda py, force=False: (True, "güncel"))
+    monkeypatch.setattr(sv, "remote_ahead", lambda st: None)
+    return data
+
+
+class FakeBot:
+    """script: her wait() çağrısında sıradaki değer (None = hâlâ çalışıyor, sayı = çıkış kodu)."""
+    instances = []
+
+    def __init__(self, py, cmd, script=(), ready_after=0, stop_rc=0):
+        self.script, self.calls, self.ready_after, self.stop_rc = list(script), 0, ready_after, stop_rc
+        self.stopped_with, self.started, self.tail = None, 0.0, ["satır\n"]
+        FakeBot.instances.append(self)
+
+    def start(self):
+        self.started = __import__("time").time()
+
+    def wait(self, timeout=None):
+        self.calls += 1
+        return self.script.pop(0) if self.script else None
+
+    def poll(self):
+        return None
+
+    def ready(self):
+        return self.ready_after and self.calls >= self.ready_after
+
+    def stop(self, reason):
+        self.stopped_with = reason
+        return self.stop_rc
+
+
+def factory(**kw):
+    FakeBot.instances = []
+    return lambda py, cmd: FakeBot(py, cmd, **kw)
+
+
+def clock_from(values):
+    it = iter(values)
+    last = [0.0]
+
+    def c():
+        try:
+            last[0] = next(it)
+        except StopIteration:
+            last[0] += 1000
+        return last[0]
+    return c
+
+
+def test_clean_exit_stops_supervisor():
+    assert sv.run(py="x", bot_factory=factory(script=[0]), sleep=lambda s: None, tick=0) == 0
+
+
+def test_user_stop_flag_stops_supervisor():
+    def mk(py, cmd):
+        b = FakeBot(py, cmd, script=[None, 0])
+        orig = b.wait
+
+        def wait(timeout=None):
+            if b.calls == 1:
+                sv.write_flag(sv.USER_STOP)       # N_MEMOBOT_DURDUR bayrağı
+            return orig(timeout)
+        b.wait = wait
+        return b
+    assert sv.run(py="x", bot_factory=mk, sleep=lambda s: None, tick=0) == 0
+    assert not os.path.exists(sv.STOP_FLAG)
+
+
+def test_crash_restarts_with_backoff():
+    waits = []
+    rc = sv.run(py="x", bot_factory=factory(script=[1]), sleep=waits.append, max_cycles=3, tick=0)
+    assert rc == 0 and waits == [5, 15, 30]
+    st = sv.load_state()
+    assert st["last_event"]["kind"] == "CRASHED" and st["last_event"]["code"] == 1
+
+
+def test_update_detected_stops_bot_and_updates(monkeypatch):
+    monkeypatch.setattr(sv, "remote_ahead", lambda st: "b" * 40)
+    calls = []
+    monkeypatch.setattr(sv, "do_update", lambda st, py, target: calls.append(target) or False)
+    sv.run(py="x", bot_factory=factory(script=[None]), sleep=lambda s: None, max_cycles=1, tick=0, poll_s=0)
+    assert calls == ["b" * 40]
+    assert FakeBot.instances[0].stopped_with == "BEKCI:GUNCELLEME"
+
+
+def test_pending_verify_success_records_updated():
+    st = {"pending_verify": {"prev": "a" * 40, "new": "b" * 40, "subject": "x"}}
+    sv.save_state(st)
+    sv.run(py="x", bot_factory=factory(script=[None, None, 0], ready_after=1), sleep=lambda s: None,
+           max_cycles=1, tick=0)
+    st = sv.load_state()
+    assert "pending_verify" not in st
+    assert any(e["kind"] == "UPDATED" for e in st["events"])
+
+
+def test_pending_verify_unhealthy_rolls_back(monkeypatch):
+    sv.save_state({"pending_verify": {"prev": "a" * 40, "new": "b" * 40, "subject": "x"}})
+    gits = []
+    monkeypatch.setattr(sv, "git", lambda *a, **k: (gits.append(a), (0, ""))[1])
+    sv.run(py="x", bot_factory=factory(script=[None, None, None]), sleep=lambda s: None, max_cycles=1, tick=0,
+           health_s=300, clock=clock_from([0, 100, 400]))
+    st = sv.load_state()
+    assert st["bad_commit"] == "b" * 40
+    assert ("reset", "--hard", "a" * 40) in gits
+    assert st["last_event"]["kind"] == "ROLLED_BACK"
+
+
+def test_pending_verify_crash_rolls_back(monkeypatch):
+    sv.save_state({"pending_verify": {"prev": "a" * 40, "new": "b" * 40, "subject": "x"}})
+    monkeypatch.setattr(sv, "git", lambda *a, **k: (0, ""))
+    sv.run(py="x", bot_factory=factory(script=[3]), sleep=lambda s: None, max_cycles=1, tick=0)
+    assert sv.load_state()["last_event"]["kind"] == "ROLLED_BACK"
+
+
+def test_do_update_blocked_when_dirty(monkeypatch):
+    def git(*a, **k):
+        if a[0] == "status":
+            return 0, " M nmemobot/node.py"
+        return 0, "a" * 40
+    monkeypatch.setattr(sv, "git", git)
+    st = {}
+    assert sv.do_update(st, "x", "b" * 40) is False
+    assert st["last_event"]["kind"] == "UPDATE_BLOCKED"
+
+
+def test_do_update_ok_sets_pending_and_self_restart(monkeypatch):
+    def git(*a, **k):
+        if a[0] == "status":
+            return 0, ""
+        if a[0] == "diff":
+            return 0, "nmemobot/supervisor.py"
+        if a[0] == "log":
+            return 0, "konu"
+        return 0, "a" * 40
+    monkeypatch.setattr(sv, "git", git)
+    st = {}
+    assert sv.do_update(st, "x", "b" * 40) is True
+    assert st["pending_verify"]["new"] == "b" * 40 and st["restart_supervisor"] is True
+
+
+def test_remote_ahead_skips_bad_commit_and_non_ff(monkeypatch):
+    monkeypatch.undo()
+    heads = {"HEAD": "a" * 40, "origin/main": "b" * 40}
+
+    def git(*a, **k):
+        if a[0] == "rev-parse" and a[1] == "--abbrev-ref":
+            return 0, "main"
+        if a[0] == "rev-parse":
+            return 0, heads[a[1]]
+        if a[0] == "merge-base":
+            return 0, ""
+        return 0, ""
+    monkeypatch.setattr(sv, "git", git)
+    assert sv.remote_ahead({}) == "b" * 40
+    assert sv.remote_ahead({"bad_commit": "b" * 40}) is None
+    monkeypatch.setattr(sv, "git", lambda *a, **k: (1, "") if a[0] == "merge-base" else git(*a, **k))
+    assert sv.remote_ahead({}) is None
+
+
+def test_lock_prevents_second_supervisor(monkeypatch):
+    assert sv.acquire_lock() is True
+    with open(os.path.join(sv.CONTROL, sv.LOCKFILE_NAME), "w") as fh:
+        fh.write("424242")
+    monkeypatch.setattr(sv, "_pid_alive", lambda pid: True)
+    assert sv.acquire_lock() is False
+    monkeypatch.setattr(sv, "_pid_alive", lambda pid: False)       # eski kilit: süreç ölmüş
+    assert sv.acquire_lock() is True
+    sv.release_lock()
+
+
+def test_never_ready_is_restarted(monkeypatch):
+    """Bağlantı kurulamazsa Nautilus Actor'ları başlatmaz (feed.json yok): HANG_S sonra yeniden başlatılır."""
+    waits = []
+    sv.run(py="x", bot_factory=factory(script=[None, None, None]), sleep=waits.append, max_cycles=1, tick=0,
+           hang_s=600, clock=clock_from([0, 100, 700]))
+    assert FakeBot.instances[0].stopped_with == "BEKCI:ACILMADI"
+    assert sv.load_state()["last_event"]["kind"] == "HUNG" and waits == [5]
