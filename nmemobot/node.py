@@ -79,6 +79,10 @@ def build_node_config(settings: Settings) -> TradingNodeConfig:
     )
 
     md = settings.market_data
+    batch_ok = False
+    if md.ws_batch_subscriptions:
+        from nmemobot import ws_batch
+        batch_ok = ws_batch.apply()["applied"]
     actors = [ImportableActorConfig(
         actor_path="nmemobot.actors.market_data:MarketData",
         config_path="nmemobot.actors.market_data:MarketDataConfig",
@@ -92,6 +96,7 @@ def build_node_config(settings: Settings) -> TradingNodeConfig:
             "warmup_bars": list(md.warmup_bars),
             "warmup_requests_per_s": md.warmup_requests_per_s,
             "subscribe_msgs_per_s": md.subscribe_msgs_per_s,
+            "ws_batch": batch_ok,
             "quote_ticks": md.quote_ticks,
             "trade_ticks": md.trade_ticks,
             "mark_prices": md.mark_prices,

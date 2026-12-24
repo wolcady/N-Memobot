@@ -76,7 +76,7 @@
     "task": "Abonelikler: 15m/1h/4h mum, quote, aggTrade, mark+funding",
     "kind": "HAZIR",
     "status": "YAZILDI",
-    "result": "MarketData: 15m/1h/4h EXTERNAL mum, bookTicker, aggTrade, mark+funding+index (BinanceFuturesMarkPriceUpdate). Abonelik sn'de 4 (Nautilus WS SUBSCRIBE'ı sınırsız gönderiyor; Binance 10 msj/sn/bağlantı). | Kullanıcı kararı 25.12.2026: DATA-010 defter + likidasyon N1'e eklendi: kısmi derinlik 20 seviye @500 ms (mum kapanışında 10/25 bps bant dengesizliği -> data/market/features/book_*.jsonl), !forceOrder@arr likidasyon akışı (ayrı WS; Binance 1 sn anlık görüntü = alt sınır) -> data/market/liquidations_*.jsonl."
+    "result": "MarketData: 15m/1h/4h EXTERNAL mum, bookTicker, aggTrade, mark+funding+index (BinanceFuturesMarkPriceUpdate). Abonelik sn'de 4 (Nautilus WS SUBSCRIBE'ı sınırsız gönderiyor; Binance 10 msj/sn/bağlantı). | Kullanıcı kararı 25.12.2026: DATA-010 defter + likidasyon N1'e eklendi: kısmi derinlik 20 seviye @500 ms (mum kapanışında 10/25 bps bant dengesizliği -> data/market/features/book_*.jsonl), !forceOrder@arr likidasyon akışı (ayrı WS; Binance 1 sn anlık görüntü = alt sınır) -> data/market/liquidations_*.jsonl. | 25.12.2026 (kullanıcı: açılış hızlansın): nmemobot/ws_batch.py — Nautilus 1.231.0 Binance WS istemcisinin bağlı istemciye abonelik yolu toplu (<=100 akış/mesaj, bağlantı başına <=4 msj/sn; DATA-003 kuralı), sürüm korumalı; 100 coin ~700 akış ~2-3 sn. Isınma 499 mum (ağırlık 2) x sn'de 8 istek -> ~40 sn."
    },
    {
     "id": "N1-03",

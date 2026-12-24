@@ -44,6 +44,7 @@ class MarketDataConfig(ActorConfig, frozen=True):
     warmup_bars: tuple[int, ...] = (1000, 1000, 500)
     warmup_requests_per_s: int = 4
     subscribe_msgs_per_s: int = 6
+    ws_batch: bool = False                     # True: ws_batch yaması uygulandı -> abonelikler toplu, hızlı tempo
     quote_ticks: bool = True
     trade_ticks: bool = True
     mark_prices: bool = True
@@ -350,9 +351,12 @@ class MarketData(Actor):
         self._ticks += 1
         cfg = self.config
         self._drain_results()
-        budget = cfg.subscribe_msgs_per_s          # her abonelik/iptal = bir WS mesajı; coin başı streams_per_symbol
+        # toplu abonelik yamasıyla Nautilus akışları <=100'lük mesajlara toplar: sn'de 50 coin (~350 akış) güvenli;
+        # yama yoksa her akış ayrı mesaj -> bütçe subscribe_msgs_per_s
+        budget = 50 * self.streams_per_symbol() if cfg.ws_batch else cfg.subscribe_msgs_per_s
         cost = self.streams_per_symbol()
-        while self._sub_q and (budget >= cost or budget == cfg.subscribe_msgs_per_s):
+        full = budget
+        while self._sub_q and (budget >= cost or budget == full):
             op, s = self._sub_q.popleft()
             if op == "sub":
                 self._subscribe_symbol(s)

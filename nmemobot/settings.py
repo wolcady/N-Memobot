@@ -74,6 +74,7 @@ class MarketDataSettings:
     stale_mark_s: float
     stale_quote_s: float
     status_interval_s: int
+    ws_batch_subscriptions: bool = True
     order_book: bool = True
     book_depth: int = 20
     book_speed_ms: int = 500
@@ -289,6 +290,7 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
         mark_prices=_bool(_take(m, "mark_prices", w), f"{w}.mark_prices"),
         stale_mark_s=_secs_pos("stale_mark_s"), stale_quote_s=_secs_pos("stale_quote_s"),
         status_interval_s=_pos_int(_take(m, "status_interval_s", w), f"{w}.status_interval_s"),
+        ws_batch_subscriptions=_bool(_take(m, "ws_batch_subscriptions", w), f"{w}.ws_batch_subscriptions"),
         order_book=_bool(_take(m, "order_book", w), f"{w}.order_book"),
         book_depth=_take(m, "book_depth", w),
         book_speed_ms=_take(m, "book_speed_ms", w),

@@ -32,9 +32,10 @@ market_data:                       # N1: evren + abonelik + ısınma + veri kali
   universe_hysteresis: 10          # evrendeki coin sırası N+10'dan kötüleşmedikçe çıkarılmaz
   universe_refresh_s: 300
   timeframes_min: [15, 60, 240]    # Binance'in kendi kapanmış mumları (EXTERNAL)
-  warmup_bars: [1000, 1000, 500]   # açılışta REST ile geçmiş mum (zaman dilimi başına)
-  warmup_requests_per_s: 4         # REST ağırlığı: 1000 mum = 5 ağırlık -> dakikada ~1200 (sınır 2400)
-  subscribe_msgs_per_s: 6          # Binance: bağlantı başına sn'de 10 mesaj; coin başı 6 akış -> sn'de 1 coin (100 coin ~100 sn)
+  warmup_bars: [499, 499, 499]     # açılışta REST ile geçmiş mum; 499 = istek ağırlığı 2 (500+ = 5)
+  warmup_requests_per_s: 8         # 8 x 2 ağırlık x 60 = dakikada 960 (sınır 2400); 300 istek ~40 sn
+  ws_batch_subscriptions: true     # DATA-003: akışlar <=100'lük toplu SUBSCRIBE, sn'de <=4 mesaj -> 100 coin ~2-3 sn
+  subscribe_msgs_per_s: 6          # yalnız toplu yama uygulanamazsa: tek tek mesaj temposu (sn'de 1 coin)
   quote_ticks: true                # bookTicker
   trade_ticks: true                # aggTrade
   mark_prices: true                # mark price + funding + index (1 sn)

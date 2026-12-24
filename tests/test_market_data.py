@@ -240,21 +240,39 @@ def test_compare_filters():
     assert compare_filters(_info("0.1"), {"symbols": []}, {"BTCUSDT"})["missing_on_demo"] == ["BTCUSDT"]
 
 
-def test_subscription_pacing_respects_message_budget(actor):
-    """Coin başı 7 akış (3 mum + quote + trade + mark + defter), bütçe 6 msj/sn -> zamanlayıcı başına 1 coin
-    (market bağlantısına 5, public bağlantısına 2 mesaj; ikisi de 10 sınırının altında)."""
-    assert actor.streams_per_symbol() == 7
+def _pacing(a, n=3):
     calls = []
-    actor._subscribe_symbol = lambda s: calls.append(s) or True
-    for s in ("SOLUSDT", "XRPUSDT", "INITUSDT"):
-        actor._sub_q.append(("sub", s))
+    a._subscribe_symbol = lambda s: calls.append(s) or True
+    for s in ("SOLUSDT", "XRPUSDT", "INITUSDT")[:n]:
+        a._sub_q.append(("sub", s))
 
     class Ev:
-        ts_event = actor.clock.timestamp_ns()
-    actor._on_tick(Ev())
-    assert calls == ["SOLUSDT"] and len(actor._sub_q) == 2
+        ts_event = a.clock.timestamp_ns()
+    a._on_tick(Ev())
+    return calls
 
 
+def test_subscription_batched_mode_all_in_one_tick(actor):
+    """Toplu yama açık (varsayılan): sn'de 50 coin -> 3 coin tek turda."""
+    assert actor.config.ws_batch is True and actor.streams_per_symbol() == 7
+    assert _pacing(actor) == ["SOLUSDT", "XRPUSDT", "INITUSDT"]
+
+
+def test_subscription_pacing_without_batch(tmp_path, monkeypatch):
+    """Yama kapalı: coin başı 7 akış, bütçe 6 msj/sn -> tur başına 1 coin (market 5 + public 2 mesaj)."""
+    monkeypatch.setenv(nodemod.DEMO_KEY_ENV, "TESTKEY_ORNEK_0000000")
+    monkeypatch.setenv(nodemod.DEMO_SECRET_ENV, "TESTSECRET_ORNEK_000000")
+    r = deep_merge(copy.deepcopy(BASE), {"paths": {"data_dir": str(tmp_path / "data"),
+                                                    "log_dir": str(tmp_path / "data" / "logs"),
+                                                    "secrets_dir": str(tmp_path / "data" / "secrets")},
+                                          "market_data": {"ws_batch_subscriptions": False}})
+    n = nodemod.build_node(parse_settings(r, root=tmp_path))
+    try:
+        a = [x for x in n.trader.actors() if type(x).__name__ == "MarketData"][0]
+        assert a.config.ws_batch is False
+        assert _pacing(a) == ["SOLUSDT"] and len(a._sub_q) == 2
+    finally:
+        n.dispose()
 
 def _trade(iid, tid, ts_ns, qty="1.000"):
     from nautilus_trader.model.data import TradeTick
