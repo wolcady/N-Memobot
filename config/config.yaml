@@ -34,7 +34,7 @@ market_data:                       # N1: evren + abonelik + ısınma + veri kali
   timeframes_min: [15, 60, 240]    # Binance'in kendi kapanmış mumları (EXTERNAL)
   warmup_bars: [1000, 1000, 500]   # açılışta REST ile geçmiş mum (zaman dilimi başına)
   warmup_requests_per_s: 4         # REST ağırlığı: 1000 mum = 5 ağırlık -> dakikada ~1200 (sınır 2400)
-  subscribe_per_s: 4               # Binance bağlantı başına sn'de 10 mesaj sınırı; Nautilus kendisi sınırlamıyor
+  subscribe_msgs_per_s: 6          # Binance: bağlantı başına sn'de 10 mesaj; coin başı 6 akış -> sn'de 1 coin (100 coin ~100 sn)
   quote_ticks: true                # bookTicker
   trade_ticks: true                # aggTrade
   mark_prices: true                # mark price + funding + index (1 sn)

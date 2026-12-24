@@ -62,7 +62,7 @@ def test_bad_types():
     with pytest.raises(SettingsError):
         parse_settings(raw(market_data={"warmup_bars": [10]}))           # uzunluk uyuşmuyor
     with pytest.raises(SettingsError):
-        parse_settings(raw(market_data={"subscribe_per_s": 20}))         # Binance mesaj sınırı
+        parse_settings(raw(market_data={"subscribe_msgs_per_s": 20}))         # Binance mesaj sınırı
     with pytest.raises(SettingsError):
         parse_settings(raw(bot={"trader_id": "NMEMOBOT"}))
 

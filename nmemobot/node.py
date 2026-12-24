@@ -91,7 +91,7 @@ def build_node_config(settings: Settings) -> TradingNodeConfig:
             "timeframes_min": list(md.timeframes_min),
             "warmup_bars": list(md.warmup_bars),
             "warmup_requests_per_s": md.warmup_requests_per_s,
-            "subscribe_per_s": md.subscribe_per_s,
+            "subscribe_msgs_per_s": md.subscribe_msgs_per_s,
             "quote_ticks": md.quote_ticks,
             "trade_ticks": md.trade_ticks,
             "mark_prices": md.mark_prices,

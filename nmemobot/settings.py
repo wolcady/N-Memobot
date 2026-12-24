@@ -67,7 +67,7 @@ class MarketDataSettings:
     timeframes_min: tuple[int, ...]
     warmup_bars: tuple[int, ...]
     warmup_requests_per_s: int
-    subscribe_per_s: int
+    subscribe_msgs_per_s: int
     quote_ticks: bool
     trade_ticks: bool
     mark_prices: bool
@@ -278,15 +278,15 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
         universe_refresh_s=_pos_int(_take(m, "universe_refresh_s", w), f"{w}.universe_refresh_s", minimum=60),
         timeframes_min=tuple(tfs), warmup_bars=tuple(warm),
         warmup_requests_per_s=_pos_int(_take(m, "warmup_requests_per_s", w), f"{w}.warmup_requests_per_s"),
-        subscribe_per_s=_pos_int(_take(m, "subscribe_per_s", w), f"{w}.subscribe_per_s"),
+        subscribe_msgs_per_s=_pos_int(_take(m, "subscribe_msgs_per_s", w), f"{w}.subscribe_msgs_per_s"),
         quote_ticks=_bool(_take(m, "quote_ticks", w), f"{w}.quote_ticks"),
         trade_ticks=_bool(_take(m, "trade_ticks", w), f"{w}.trade_ticks"),
         mark_prices=_bool(_take(m, "mark_prices", w), f"{w}.mark_prices"),
         stale_mark_s=_secs_pos("stale_mark_s"), stale_quote_s=_secs_pos("stale_quote_s"),
         status_interval_s=_pos_int(_take(m, "status_interval_s", w), f"{w}.status_interval_s"),
     )
-    if md.subscribe_per_s > 8:
-        raise SettingsError("market_data.subscribe_per_s en çok 8 (Binance: bağlantı başına sn'de 10 gelen mesaj)")
+    if md.subscribe_msgs_per_s > 8:
+        raise SettingsError("market_data.subscribe_msgs_per_s en çok 8 (Binance: bağlantı başına sn'de 10 gelen mesaj)")
     if md.universe_size > 200:
         raise SettingsError("market_data.universe_size en çok 200 (kaynak bütçesi; ölçmeden artırılmaz)")
     _no_leftovers(m, w)

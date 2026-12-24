@@ -238,3 +238,17 @@ def test_compare_filters():
     diff = compare_filters(_info("0.10"), _info("0.01"), {"BTCUSDT"})
     assert diff["mismatches"]["BTCUSDT"]["tickSize"] == {"mainnet": "0.10", "demo": "0.01"}
     assert compare_filters(_info("0.1"), {"symbols": []}, {"BTCUSDT"})["missing_on_demo"] == ["BTCUSDT"]
+
+
+def test_subscription_pacing_respects_message_budget(actor):
+    """Coin başı 6 akış (3 mum + quote + trade + mark), bütçe 6 msj/sn -> zamanlayıcı başına 1 coin."""
+    assert actor.streams_per_symbol() == 6
+    calls = []
+    actor._subscribe_symbol = lambda s: calls.append(s) or True
+    for s in ("SOLUSDT", "XRPUSDT", "INITUSDT"):
+        actor._sub_q.append(("sub", s))
+
+    class Ev:
+        ts_event = actor.clock.timestamp_ns()
+    actor._on_tick(Ev())
+    assert calls == ["SOLUSDT"] and len(actor._sub_q) == 2

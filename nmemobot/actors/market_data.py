@@ -3,7 +3,7 @@
 Yalnız OKUR (Actor emir gönderemez).  Tek 1 sn'lik zamanlayıcı her şeyi sürer:
   * olay döngüsü gecikmesi (zamanlayıcının planlanan ile gerçek ateşleme farkı),
   * abonelik kuyruğu (Binance: bağlantı başına sn'de 10 gelen mesaj; Nautilus abonelikleri sınırsız gönderir ->
-    burada sn'de en çok `subscribe_per_s` komut),
+    burada sn'de en çok `subscribe_msgs_per_s` komut),
   * ısınma isteği kuyruğu (REST ağırlığı için sn'de en çok `warmup_requests_per_s`),
   * arka plan iş parçacığının sonuçları (evren, saat farkı) - Actor iş parçacığına kuyruktan alınır,
   * bayatlık kontrolü, durum dosyası, kaynak ölçümü, metrik dosyası.
@@ -42,7 +42,7 @@ class MarketDataConfig(ActorConfig, frozen=True):
     timeframes_min: tuple[int, ...] = (15, 60, 240)
     warmup_bars: tuple[int, ...] = (1000, 1000, 500)
     warmup_requests_per_s: int = 4
-    subscribe_per_s: int = 4
+    subscribe_msgs_per_s: int = 6
     quote_ticks: bool = True
     trade_ticks: bool = True
     mark_prices: bool = True
@@ -285,6 +285,10 @@ class MarketData(Actor):
         except Exception as e:
             self.log.warning(f"{s}: abonelik kapatılamadı: {e}")
 
+    def streams_per_symbol(self) -> int:
+        c = self.config
+        return len(c.timeframes_min) + int(c.quote_ticks) + int(c.trade_ticks) + int(c.mark_prices)
+
     # ================================================================== zamanlayıcı
     def _on_tick(self, event) -> None:
         now = self.clock.timestamp_ns()
@@ -294,14 +298,15 @@ class MarketData(Actor):
         self._ticks += 1
         cfg = self.config
         self._drain_results()
-        for _ in range(cfg.subscribe_per_s):
-            if not self._sub_q:
-                break
+        budget = cfg.subscribe_msgs_per_s          # her abonelik/iptal = bir WS mesajı; coin başı streams_per_symbol
+        cost = self.streams_per_symbol()
+        while self._sub_q and (budget >= cost or budget == cfg.subscribe_msgs_per_s):
             op, s = self._sub_q.popleft()
             if op == "sub":
                 self._subscribe_symbol(s)
             else:
                 self._unsubscribe_symbol(s)
+            budget -= cost
         for _ in range(cfg.warmup_requests_per_s):
             if not self._warm_q:
                 break
