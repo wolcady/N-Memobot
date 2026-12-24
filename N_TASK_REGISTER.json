@@ -427,6 +427,30 @@
     "task": "LIVE ekranları: canary tavanı, LIVE/DEMO ayrımı, yerel iki adımlı onay",
     "kind": "YENİ",
     "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-17",
+    "task": "Ana Sayfa alt sayfaları: Equity & Edge, Seasonality, Fees, Timing",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-18",
+    "task": "Üst çubuk: Set 1R, Senkronize, $/R, Ara, bağlantı + bilgisayar kullanımı noktaları",
+    "kind": "TAŞI",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-19",
+    "task": "ui_inventory.json + her öğenin Playwright testi; LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
+    "kind": "YENİ",
+    "status": "BEKLİYOR"
+   },
+   {
+    "id": "UI-KURAL",
+    "task": "Kullanıcı şartı 25.12.2026: son aşamada çalışmayan öğe yok. Her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); MS-N1'de temel ekranlarda BEKLİYOR yok; LIVE öncesi envanterde BEKLİYOR/ÖRNEK sıfır.",
+    "kind": "KURAL",
+    "status": "GEÇERLİ"
    }
   ],
   "N7": [

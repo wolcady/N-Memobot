@@ -593,9 +593,26 @@ def s12():
              ["UI-13", "İstatistik Kütüphanesi (35 model durum paneli)", "bekliyor", "RES-001/002/008", "RES"],
              ["UI-14", "Quant Lab (champion–challenger, model registry)", "bekliyor (statik mi gerçek mi: kullanıcı kararı)", "RES + REP-001/002", "RES/REP"],
              ["UI-15", "Ayarlar: Backup / Appearance / Sistem tercihleri", "onay bekliyor", "—", "kullanıcı kapsamı"],
-             ["UI-16", "LIVE ekranları: canary tavanı, LIVE/DEMO ayrımı, iki adımlı yerel onay", "—", "§9", "LIVE"]],
+             ["UI-16", "LIVE ekranları: canary tavanı, LIVE/DEMO ayrımı, iki adımlı yerel onay", "—", "§9", "LIVE"],
+             ["UI-17", "Ana Sayfa alt sayfaları: Equity &amp; Edge, Seasonality, Fees, Timing", "prototipte ÖRNEK", "N-Defter (komisyon/funding dahil)", "N2-07"],
+             ["UI-18", "Üst çubuk: Set 1R, Senkronize, $/R, Ara (⌘K), bot bağlantı ve bilgisayar kullanımı (CPU/RAM/GPU/disk) noktaları", "kısmen ÖRNEK", "API köprüsü, psutil, nvidia-smi", "UI-01"],
+             ["UI-19", "Öğe envanteri + her öğenin otomatik testi (aşağıdaki 'çalışmayan öğe yok' kuralı)", "—", "ui_inventory.json + Playwright", "her UI görevi"]],
             [0.07, 0.31, 0.17, 0.27, 0.18])]
-    s += [P("Kurallar (UIV2_PLAN): örnek veri 'ÖRNEK'; veri yoksa '—'/'VERİ YOK'/'UNKNOWN'; yazma uçları onay adımlı; durdurma anahtarı UI "
+    s += [P("12.1 Son aşama kuralı: çalışmayan öğe yok (kullanıcı şartı, 25.12.2026)", "h2"),
+          BOX("Prototipteki (Memobot UI-V2 Prototip artifact'ı = ui/v2.html) <b>her ekran, sekme, buton, filtre, grafik ve gösterge</b> "
+              "ui_inventory.json'da tek satırdır ve üç durumdan birindedir: <b>GERÇEK</b> (gerçek uca bağlı ve testli) · <b>BEKLİYOR</b> "
+              "(arkasındaki faz yazılı; ekranda dürüstçe 'bu özellik X fazında' yazar, sahte değer göstermez) · <b>KALDIRILDI</b> (gerekçesi "
+              "yazılı; kullanıcı onayıyla). MS-N1'de temel ekranlarda (Ana Sayfa ve alt sayfaları, Takvim, İşlemler, Performans, Risk, "
+              "Kontrol, Stratejiler, Backtest/Rapor, Ayarlar, üst çubuk) BEKLİYOR kalamaz; <b>LIVE öncesi son kontrolde envanterde tek bir "
+              "BEKLİYOR ya da ÖRNEK kalmaz</b> ve 'ÖRNEK VERİ' şeridi kaldırılır. Her UI görevinin kabulü: Playwright envanterdeki her "
+              "öğeye tıklar/doldurur; her buton gerçek bir istek ya da görünür bir değişiklik üretmeli (ölü buton = test kırmızı), sıfır "
+              "sayfa hatası, çevrimdışı senaryoda her öğe 'VERİ YOK/UNKNOWN' gösterir."),
+          P("Prototipteki ekranlar ve bağlanacakları faz: Ana Sayfa + Equity &amp; Edge, Seasonality, Fees, Timing (N2-07) · Takvim, İşlemler "
+            "(N2-07) · Haberler (N4-09; makro takvim tablosu NEWS) · Performans 7 alt sayfa (N2-07; AI Insights istatistik şablonları) · "
+            "Quant Lab: Genel Bakış, Faktörler, Optimizasyon, Doğrulama, Öğrenme, Model Registry (N5 + RES/VAL/ALPHA/ML/REP) · Stratejiler "
+            "Temel/Teknik (N4) · İstatistik Kütüphanesi (RES) · Backtest Dashboard, Manuel, Otomatik, Rapor Merkezi (N5, N7; Otomatik = "
+            "N5-03/04 + AUTO) · Risk (N3) · Kontrol (N2/N3, UI-06) · Bildirimler (N7 + REP-005) · Ayarlar (N3, UI-09/15) · üst çubuk (UI-18).", "small"),
+          P("Kurallar (UIV2_PLAN): örnek veri 'ÖRNEK'; veri yoksa '—'/'VERİ YOK'/'UNKNOWN'; yazma uçları onay adımlı; durdurma anahtarı UI "
             "tarafından asla doldurulmaz; her değişiklik node --check + Playwright (1360 px + 390 px, çevrimiçi + çevrimdışı); ui-v2 dalına "
             "test edilen her panel doğrudan, main'e yalnız 'pushla'. Kabul: uçlar node'u yavaşlatmıyor (P95 etkisi ölçülür), sıfır sayfa "
             "hatası, sıfır yatay taşma, anahtar hiçbir GET ucundan okunamıyor, telefonla pozisyon kapatma + kill switch çalışıyor.", "small")]
