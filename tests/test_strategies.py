@@ -92,39 +92,6 @@ def test_s20_end_to_end_through_risk_on_nautilus(tmp_path):
     assert (tmp_path / "strategy" / "signals.jsonl").exists()
 
 
-def test_s01_s10_parity_100pct_with_old_bot():
-    from nmemobot.strategies.suite_strategies import CLASSES
-    from nmemobot.strategies.tf import XBar as XB
-    from parity_sim import simulate
-    fx = json.loads((Path(__file__).parent / "fixtures" / "s01_s10_golden.json").read_text())
-    bad = {}
-    for sid, exp in fx["expected"].items():
-        got = json.loads(json.dumps(simulate(CLASSES[sid], XB, fx["bars"])))
-        same = sum(1 for a, b in zip(got, exp) if a == b)
-        if same != len(exp):
-            bad[sid] = round(same / len(exp) * 100, 3)
-    assert not bad, f"eşlik bozuk: {bad}"
-
-
-def test_s12_s21_parity_100pct_with_old_bot():
-    from nmemobot.strategies import s17_19, s21_elliott_wave, smc, structural
-    from nmemobot.strategies.tf import XBar as XB
-    from parity_sim import simulate
-    C = {"S12_FIBONACCI_TREND_PULLBACK": structural.S12FibPullback, "S13_ORDER_BLOCK_BOS_RETEST": structural.S13OrderBlock,
-         "S14_SUPPLY_DEMAND_RETEST": structural.S14SupplyDemand, "S15_PIVOT_SR_BREAKOUT_RETEST": structural.S15PivotSR,
-         "S16_SMC_SWEEP_MSS_RETEST": smc.S16SmartMoney, "S18_INTRADAY_MOMENTUM": s17_19.S18IntradayMomentum,
-         "S21_ELLIOTT_WAVE": s21_elliott_wave.S21ElliottWave}
-    bars = json.loads((Path(__file__).parent / "fixtures" / "s01_s10_golden.json").read_text())["bars"]
-    fx = json.loads((Path(__file__).parent / "fixtures" / "s12_s21_golden.json").read_text())
-    bad = {}
-    for sid, exp in fx["expected"].items():
-        got = json.loads(json.dumps(simulate(C[sid], XB, bars, tick=0.000001)))
-        same = sum(1 for a, b in zip(got, exp) if a == b)
-        if same != len(exp):
-            bad[sid] = round(same / len(exp) * 100, 3)
-    assert not bad, f"eşlik bozuk: {bad}"
-
-
 def test_s11_model_core_decides_and_stop_rule():
     """S11 çekirdeği (eski leadlag aynen): sentetik öncü-gecikmeli evrende model kurulur, 10 dk sınırında karar."""
     import math
@@ -179,3 +146,33 @@ def test_coordinator_decide_pure_rules():
     assert run([s("S01_ALPHATREND", "SHORT")], pos)["reason_codes"] == ["OPPOSING_SIGNAL_HELD_EXISTING"]
     assert run([s("S20_SUPERTREND", "SHORT", rev=True)], pos)["intent"] == "REVERSE"
     assert run([s("S01_ALPHATREND", "LONG")], pos)["reason_codes"] == ["SAME_DIRECTION_NO_ADD"]
+
+
+def test_suite_parity_100pct_with_old_bot_runner():
+    """Taşınan 18 strateji, eski botun _Inst.feed mantığıyla (strateji aralığı + üst zaman dilimi) aynı 15m
+    mumlarda birebir aynı kararları verir (nmemobot Runner üzerinden)."""
+    from nmemobot.strategies.host import PORTED, load_class
+    from nmemobot.strategies.runner import Runner
+    from nmemobot.strategies.tf import XBar as XB
+    from parity_sim import simulate
+    fx = json.loads((Path(__file__).parent / "fixtures" / "suite_golden.json").read_text())
+    bad = {}
+    for sid, exp in fx["expected"].items():
+        cls = load_class(PORTED[sid])
+        got = json.loads(json.dumps(simulate(lambda: Runner(cls, sid, "BTCUSDT", {"timeframe": exp["tf"]}), XB,
+                                             fx["bars"], tick=0.000001)))
+        same = sum(1 for a, b in zip(got, exp["res"]) if a == b)
+        if same != len(exp["res"]) or len(got) != len(exp["res"]):
+            bad[sid] = f"{same}/{len(exp['res'])}"
+    assert not bad, f"eşlik bozuk: {bad}"
+    assert set(fx["expected"]) == set(PORTED)
+
+
+def test_runner_filters_only_when_enabled():
+    from nmemobot.strategies.runner import Runner
+    from nmemobot.strategies.suite_strategies import S01AlphaTrend
+    off = {"rsi_band": {"enabled": False, "long_min": 50, "period": 14, "short_max": 50}}
+    on = {"rsi_band": {"enabled": True, "long_min": 50, "period": 14, "short_max": 50}}
+    assert Runner(S01AlphaTrend, "S01_ALPHATREND", "X", {"timeframe": "15m", "opt_filters": off}).filt is None
+    r = Runner(S01AlphaTrend, "S01_ALPHATREND", "X", {"timeframe": "15m", "opt_filters": on})
+    assert r.filt is not None

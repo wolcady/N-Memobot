@@ -106,7 +106,7 @@ class StrategyHost(Actor):
         except (OSError, ValueError) as e:
             self.log.error(f"[STRATEJİ] ayar okunamadı, mevcut stratejiler aynen sürüyor: {e}")
             return
-        want = {}
+        want, cfgs = {}, {}
         for sid, cfg in (d.get("strategies") or {}).items():
             if not cfg.get("active"):
                 continue
@@ -122,21 +122,22 @@ class StrategyHost(Actor):
                 continue
             for sym in cfg.get("symbols") or []:
                 want[(sid, sym)] = (cfg.get("params") or {}, tf)
+                cfgs[(sid, sym)] = cfg
         for key in [k for k in self.runners if k not in want]:
             self.runners.pop(key)
             self.log.info(f"[STRATEJİ] durdu: {key[0]} {key[1]}")
         for key, (params, tf) in want.items():
-            if key in self.runners and getattr(self.runners[key], "_params_src", None) == (params, tf):
+            fsig = json.dumps(cfgs[key].get("opt_filters") or {}, sort_keys=True)
+            if key in self.runners and getattr(self.runners[key], "_params_src", None) == (params, tf, fsig):
                 continue
             sid, sym = key
             iid = InstrumentId.from_str(f"{sym}-PERP.BINANCE")
             if self.cache.instrument(iid) is None:
                 self.log.warning(f"[STRATEJİ] {sid} {sym}: instrument yok (listelenmemiş?) — atlandı")
                 continue
-            from nmemobot.strategies.tf import Agg
-            r = load_class(PORTED[sid])(sym, params, tf)
-            r._params_src = (params, tf)
-            r._agg = Agg(tf)
+            from nmemobot.strategies.runner import Runner
+            r = Runner(load_class(PORTED[sid]), sid, sym, {**cfgs[key], "timeframe": tf, "params": params})
+            r._params_src = (params, tf, json.dumps(cfgs[key].get("opt_filters") or {}, sort_keys=True))
             self.runners[key] = r
             self.last_open.pop(key, None)
             bt = BarType.from_str(f"{sym}-PERP.BINANCE-15-MINUTE-LAST-EXTERNAL")
@@ -168,16 +169,15 @@ class StrategyHost(Actor):
             if last is not None and xb.open_ms != last + IV:
                 self.log.warning(f"[STRATEJİ] {sid} {sym}: mum boşluğu ({last} -> {xb.open_ms}), strateji sıfırlandı")
                 r.reset()
-                r._agg.reset()
             self.last_open[key] = xb.open_ms
-            tb = r._agg.add(XBar(xb.open_ms, IV, xb.o, xb.h, xb.l, xb.c, xb.v, xb.q, xb.tbb))   # üst zaman dilimi
-            if tb is None:
+            tick = float(self.cache.instrument(bar.bar_type.instrument_id).price_increment)
+            out = r.feed(XBar(xb.open_ms, IV, xb.o, xb.h, xb.l, xb.c, xb.v, xb.q, xb.tbb),
+                         {"pos": self._pos_ctx(sym, sid), "t": xb.close_ms, "market": None, "warm": not live,
+                          "tick": tick})
+            if out is None:
                 continue
-            r.tick = float(self.cache.instrument(bar.bar_type.instrument_id).price_increment)
-            out = r.on_bar(tb, {"pos": self._pos_ctx(sym, sid), "t": tb.close_ms, "market": None, "warm": not live,
-                                "tick": r.tick})
             if live:
-                batch.append((sid, out, tb))
+                batch.append((sid, out, out._tb))
         if live and batch:
             self._act_batch(sym, batch)
 

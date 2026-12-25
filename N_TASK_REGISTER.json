@@ -275,7 +275,7 @@
     "task": "Eşlik testi aracı",
     "kind": "YENİ",
     "status": "TAMAM",
-    "note": "eski koddan üretilen altın çıktı fikstürü (tests/fixtures/*_golden.json) + birebir karşılaştırma testi"
+    "note": "eski koddan üretilen altın çıktı fikstürü (tests/fixtures/*_golden.json) + birebir karşılaştırma testi; 25.12: eşlik artık eski _Inst.feed mantığıyla (strateji aralığı + htf) — tests/fixtures/suite_golden.json, 18 strateji birebir"
    },
    {
     "id": "N4-04",
@@ -302,7 +302,8 @@
     "id": "N4-07",
     "task": "Strateji filtreleri (varsayılan kapalı)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "TAMAM",
+    "note": "optfilters.py aynen TAŞI; Runner (eski _Inst.feed) filtreleri yalnız açıkken uygular (kullanıcının 21 stratejisinde hepsi kapalı)"
    },
    {
     "id": "N4-08",
