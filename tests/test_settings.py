@@ -106,3 +106,17 @@ def test_cli_parses_all_commands():
                "cmd_demo_test"):
         assert hasattr(m, fn), fn
     assert "set_defaults(fn=cmd_islem_ekle)" in src
+
+
+def test_takip_command_general_and_strategy(tmp_path, monkeypatch, capsys):
+    import nmemobot.__main__ as m
+    from types import SimpleNamespace
+    from nmemobot.risk.trailing import TrailingSettings
+    s = SimpleNamespace(paths=SimpleNamespace(data_dir=tmp_path))
+    monkeypatch.setattr(m, "_settings", lambda a: s)
+    assert m.cmd_takip(SimpleNamespace(ayar=["activation_r=0.75", "atr_mult=1.0"], strateji="")) == 0
+    assert m.cmd_takip(SimpleNamespace(ayar=["mode=OFF"], strateji="S20_SUPERTREND")) == 0
+    ts = TrailingSettings(path=str(tmp_path / "settings" / "trailing_stop.json"))
+    assert ts.general["activation_r"] == 0.75 and ts.general["atr_mult"] == 1.0
+    assert ts.effective("S20_SUPERTREND", "15m")["enabled"] is False
+    assert ts.effective("S01_ALPHATREND", "15m")["enabled"] is True

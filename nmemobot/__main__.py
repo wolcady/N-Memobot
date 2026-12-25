@@ -317,6 +317,36 @@ def cmd_limit(args) -> int:
     return 0
 
 
+def cmd_takip(args) -> int:
+    """Ortak takip eden stop ayarları (eski trailing-2; UI-V2 aynı dosyayı yazar).
+    Genel: takip enabled=true activation_r=0.75 atr_mult=1.0 atr_period=14
+    Strateji: takip --strateji S20_SUPERTREND mode=OFF | mode=CUSTOM activation_r=1.0 atr_mult=1.25 | mode=DEFAULT
+    Değişiklik yeni açılan pozisyonlara uygulanır (açık pozisyon başladığı parametreyle sürer)."""
+    import json as _json
+    from nmemobot.risk.trailing import TrailingSettings
+    s = _settings(args)
+    path = s.paths.data_dir / "settings" / "trailing_stop.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ts = TrailingSettings(path=str(path))
+    if args.ayar:
+        ch = {}
+        for kv in args.ayar:
+            k, _, v = kv.partition("=")
+            lv = v.lower()
+            ch[k] = True if lv == "true" else False if lv == "false" else (v.upper() if k == "mode" else
+                                                                            float(v) if "." in v else int(v) if v.isdigit() else v)
+        ok, errs, _ = ts.update(general=None if args.strateji else ch,
+                                strategies={args.strateji: ch} if args.strateji else None)
+        if not ok:
+            print("[HATA] " + "; ".join(errs))
+            return 2
+    snap = ts.snapshot()
+    print(f"Takip eden stop (sürüm {snap['version']}): {_json.dumps(snap['general'], ensure_ascii=False)}")
+    for sid, o in sorted(snap["strategies"].items()):
+        print(f"  {sid}: {_json.dumps(o, ensure_ascii=False)}")
+    return 0
+
+
 def cmd_mod(args) -> int:
     from nmemobot.execution.core import load_modes, save_modes
     s = _settings(args)
@@ -504,6 +534,10 @@ def main(argv=None) -> int:
     lp.add_argument("ayar", nargs="*", help="ör. risk_per_trade_pct=1 leverage=5")
     lp.add_argument("--not", dest="not_", default="")
     lp.set_defaults(fn=cmd_limit)
+    tp = sub.add_parser("takip")
+    tp.add_argument("ayar", nargs="*", help="ör. activation_r=0.75 atr_mult=1.0 ya da --strateji S20_SUPERTREND mode=OFF")
+    tp.add_argument("--strateji", default="")
+    tp.set_defaults(fn=cmd_takip)
     mp = sub.add_parser("mod")
     mp.add_argument("ayar", nargs="*", help="ör. operator_confirm=false external_policy=REPORT")
     mp.set_defaults(fn=cmd_mod)
