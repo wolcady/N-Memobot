@@ -116,7 +116,8 @@ def cfg_from_settings(s) -> dict:
             "strategies_allowed": list(s.execution.strategies_allowed), "core_symbols": list(s.binance.symbols),
             "data_environment": s.binance.data_environment, "exec_environment": s.binance.exec_environment,
             "shards": md.shards, "streams_per_symbol": streams, "secrets_dir": str(s.paths.secrets_dir),
-            "archive_dir": str(s.paths.archive_dir) if s.paths.archive_dir else None, "log_dir": str(s.paths.log_dir),
+            "archive_dir": str(s.paths.archive_dir) if s.paths.archive_dir else None,
+            "backup_dir": str(s.paths.backup_dir) if s.paths.backup_dir else None, "log_dir": str(s.paths.log_dir),
             "repo_root": str(Path(__file__).resolve().parents[2]), "python": sys.executable}
 
 

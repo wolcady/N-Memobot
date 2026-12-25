@@ -8,7 +8,8 @@
   "K4": "Başta Redis yok",
   "RAW_TICKS": "Kullanıcı 25.12.2026: ham tik diske yazılmaz (backtest mumla sorunsuzsa). Mum backtest'i Binance arşivi (klines; taker hacmi dahil -> CVD) ile tam; defter dengesizliği ve likidasyon arşivde birebir olmadığı için yalnız mum başı özetleri kaydediliyor (günde birkaç MB).",
   "NEWS_GATE": "25.12.2026: haber ajanı yokken Risk NEWS_WAIT uygulamaz (news_ok=True); haber kapısı N4-09 EVENT_GATED_V1 ile bağlanır",
-  "N1_LATENCY_GATE": "25.12.2026 kullanıcı: 'mum kapanışı -> karar < 3 sn' kabul ölçütünden çıkarıldı (Binance kapanış mesajı P95 ~3,2 sn, bizim payımız 2,4 ms). Kabul: paket -> karar P95 < 1 sn; Binance gecikmesi raporda bilgi."
+  "N1_LATENCY_GATE": "25.12.2026 kullanıcı: 'mum kapanışı -> karar < 3 sn' kabul ölçütünden çıkarıldı (Binance kapanış mesajı P95 ~3,2 sn, bizim payımız 2,4 ms). Kabul: paket -> karar P95 < 1 sn; Binance gecikmesi raporda bilgi.",
+  "N6_UI": "25.12.2026 kullanıcı: Risk genişletilmiş politika alanları RISK fazına; Quant Lab gerçeğe bağlanacak; UI-15 kapsamı onaylandı (renk/tema değiştirme); UI-11 Veri ekranı planda yazıldığı gibi"
  },
  "phases": {
   "N0": [
@@ -398,7 +399,7 @@
     "task": "Risk ekranı",
     "kind": "TAŞI",
     "status": "YAZILDI",
-    "result": "Risk ekranı gerçek: limitler, giriş korumaları, takip stopu, modlar, zorunlu kapılar, kayıt geçmişi; kilit açma yalnız 127.0.0.1. Prototipteki genişletilmiş politika alanları BEKLİYOR RISK (KALDIRILDI için kullanıcı onayı)",
+    "result": "Risk ekranı gerçek (limitler, giriş korumaları, takip stopu, modlar, kapılar, geçmiş); kilit açma yalnız 127.0.0.1. Genişletilmiş politika alanları BEKLİYOR RISK fazı (kullanıcı kararı 25.12.2026)",
     "branch": "n6-ui"
    },
    {
@@ -445,8 +446,8 @@
     "id": "UI-11",
     "task": "Veri ekranı: evren, abonelik, kalite, K1, defter/likidasyon özellikleri",
     "kind": "YENİ",
-    "status": "BEKLİYOR",
-    "result": "Veri ekranı ayrı ekran olarak yok; evren/abonelik/kalite/K1 Kontrol düğümlerinde gerçek (/api/scan, /api/data/pipeline, /api/health). Ayrı ekran kararı kullanıcıda",
+    "status": "YAZILDI",
+    "result": "Veri ekranı (nav 'Veri'): evren, abonelik, parça süreçleri, coin başı kalite, K1, defter özellikleri, likidasyon — /api/data/market",
     "branch": "n6-ui"
    },
    {
@@ -470,15 +471,15 @@
     "task": "Quant Lab (RES + REP-001/002; statik/gerçek kullanıcı kararı)",
     "kind": "TAŞI",
     "status": "BEKLİYOR",
-    "result": "RES + REP-001/002 + kullanıcı kararı (statik/gerçek)",
+    "result": "Kullanıcı kararı 25.12.2026: gerçeğe bağlanacak; veri RES + REP-001/002 ile gelir",
     "branch": "n6-ui"
    },
    {
     "id": "UI-15",
     "task": "Ayarlar: Backup / Appearance / Sistem tercihleri (kapsam onayı)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR",
-    "result": "kullanıcı kapsam onayı (Backup/Appearance/Sistem)",
+    "status": "YAZILDI",
+    "result": "Kullanıcı onayı 25.12.2026: Appearance (tema + vurgu rengi, tarayıcıda saklanır), Sistem (otomatik yenileme, sıfırla), Backup (gerçek durum + şimdi yedekle, /api/backup/*)",
     "branch": "n6-ui"
    },
    {
@@ -688,13 +689,8 @@
  ],
  "n6_notes": {
   "branch": "n6-ui (n2-yurutme'den; main'e kullanıcı onayıyla)",
-  "inventory_counts": "GERÇEK 346 / BEKLİYOR 37 / KALDIRILDI 0 (25.12.2026)",
-  "user_decisions_open": [
-   "Risk ekranındaki genişletilmiş politika alanları (haftalık/aylık limit, VaR/ES, Kelly...): RISK fazına mı, KALDIRILDI mı",
-   "UI-14 Quant Lab statik mi gerçek mi",
-   "UI-15 kapsamı",
-   "UI-11 ayrı Veri ekranı"
-  ],
+  "inventory_counts": "GERÇEK 380 / BEKLİYOR 34 / KALDIRILDI 0 (25.12.2026)",
+  "user_decisions_open": [],
   "found_issue": "nmemobot/strategies/optfilters.py 'from statlib.core import' (nmemobot.statlib olmalı) — opt filtre kullanılırsa ImportError; ayrı düzeltme"
  }
 }

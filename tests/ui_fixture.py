@@ -66,6 +66,15 @@ def build(d: Path, now_ms: int | None = None, positions=True) -> Path:
                   "target": None}]
     recs.append({"at": _iso(now - 1000), "t": "kill_switch", "on": False})
     (led / f"trades_{datetime.now(timezone.utc):%Y%m}.jsonl").write_text("\n".join(json.dumps(r) for r in recs) + "\n")
+    (d / "market" / "features").mkdir(parents=True, exist_ok=True)
+    day = datetime.now(timezone.utc).strftime("%Y%m%d")
+    (d / "market" / "features" / f"book_{day}_s0.jsonl").write_text(json.dumps({
+        "s": "BTCUSDT", "tf": 15, "close": _iso(now - 60000), "at": _iso(now - 59000), "mid": 50000.0, "spread_bps": 0.02,
+        "levels": [20, 20], "book_age_ms": 120, "b10": {"bid": 5.1, "ask": 4.2, "imb": 0.0968, "covered": True}}) + "\n")
+    (d / "market" / f"liquidations_{day}.jsonl").write_text("\n".join(json.dumps(
+        {"symbol": "ETHUSDT", "side": sd, "qty": "1", "avg_price": "3000", "notional_usdt": 3000.0, "status": "FILLED",
+         "trade_time_ms": now - 1000, "kind": "snapshot_1s"}) for sd in ("BUY", "SELL", "SELL")) + "\n")
+    (d / "bekci_state.json").write_text(json.dumps({"last_backup_s": now / 1000 - 3600}))
     bt = d / "reports" / "backtest"
     bt.mkdir(parents=True, exist_ok=True)
     (bt / "backtest_20261220T100000Z.json").write_text(json.dumps({

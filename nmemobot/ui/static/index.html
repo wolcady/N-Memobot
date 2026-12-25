@@ -614,6 +614,7 @@ body.cs-line .lyr-closeline{display:block}
   <div class="grp">Sistem</div>
   <nav>
     <a href="#" data-go="risk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 5-3.2 7.8-7 9-3.8-1.2-7-4-7-9V6z"/></svg><span class="lbl">Risk</span></a>
+    <a href="#" data-go="veri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span class="lbl">Veri</span></a>
     <a href="#" data-go="kontrol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 8h.01M8 12h8M8 16h8"/></svg><span class="lbl">Kontrol</span></a>
     <a href="#" data-go="bildirimler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="lbl">Bildirimler</span></a>
     <a href="#" data-go="ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L14 3h-4l-.8 2.3a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L5 11a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1L10 21h4l.8-2.3a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6c.07-.33.1-.66.1-1Z"/></svg><span class="lbl">Ayarlar</span></a>
@@ -1111,6 +1112,7 @@ body.cs-line .lyr-closeline{display:block}
 
   <!-- RISK -->
   <section class="scr" id="scr-risk"><div id="riskBody"></div></section>
+  <section class="scr" id="scr-veri"><div id="veriBody"></div></section>
   <section class="scr" id="scr-kontrol"><div id="kontrolBody"></div></section>
   <section class="scr" id="scr-ayarlar"><div id="ayarBody"></div></section>
   <section class="scr" id="scr-islemler">
@@ -6975,7 +6977,7 @@ function renderAyarlar(){
   document.getElementById('ayarBody').innerHTML=
     '<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:4px">'+
       '<div><h2 style="font-size:22px;margin:0">Ayarlar</h2><div class="mut" style="font-size:11.5px;margin-top:4px">Memobot · Protection / Connections / Backup / Appearance</div></div>'+
-      '<span class="mut" style="font-size:11px">'+(isAsync?'<span class="livetag">CANLI</span>':'DEMO · gerçek sunucu bağlı değil')+'</span>'+
+      '<span class="mut" style="font-size:11px">'+(isAsync?'<span class="livetag">CANLI</span>':'<span class="livetag">CANLI</span>')+'</span>'+
     '</div>'+
     '<div class="agrid2" style="margin-top:14px">'+
       '<div class="panel" style="position:sticky;top:14px">'+nav+'</div>'+

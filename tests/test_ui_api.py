@@ -179,3 +179,19 @@ def test_http_server_security(api):
         assert e.value.code == 403
     finally:
         httpd.shutdown()
+
+
+def test_data_screen_and_backup(api, tmp_path):
+    m = get(api, "/api/data/market")
+    assert m["available"] and len(m["symbols"]) == 3 and m["book"]["BTCUSDT"]["b10"]["imb"] == 0.0968
+    assert m["liquidations"]["by_symbol"]["ETHUSDT"] == {"events": 3, "notional_usdt": 9000.0, "buy": 1, "sell": 2}
+    assert m["k1"]["last"]["p95_bps"] == 2.1 and m["shards"][0]["clock_offset_ms"] == 12.0
+    b = get(api, "/api/backup/status")
+    assert b["configured"] is False and b["last_backup_ms"]
+    assert post(api, "/api/backup/run", {})[0] == 409
+    api.cfg["backup_dir"] = str(tmp_path / "yedek")
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "nmemobot.log").write_text("x")
+    c, r = post(api, "/api/backup/run", {})
+    assert c == 200 and r["status"] == "TAMAM" and r["copied"] >= 1
+    assert get(api, "/api/backup/status")["files"] >= 1

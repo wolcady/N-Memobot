@@ -841,6 +841,81 @@ class Api:
         out["gpu_pct"] = self._gpu
         return out
 
+    # ---- UI-11 Veri ekranı
+    def data_market(self, q):
+        """Evren, abonelik, coin başı kalite, K1, defter özellikleri (son mum), likidasyon (bugün)."""
+        feeds = [f for f in self.feeds() if not f["_stale"]]
+        rows = []
+        for f in feeds:
+            for sname, v in (f.get("symbols") or {}).items():
+                ba = v.get("bid_ask") or [None, None]
+                rows.append({"symbol": sname, "shard": f.get("_file"), "stale": v.get("stale"),
+                             "quality": "STALE" if v.get("stale") else ("OK" if v.get("last_bar_close") else "WARMUP"),
+                             "mark": v.get("mark"), "bid": ba[0] if len(ba) > 0 else None, "ask": ba[1] if len(ba) > 1 else None,
+                             "funding_rate": v.get("funding_rate"), "basis_bps": v.get("basis_bps"),
+                             "quote_age_s": v.get("quote_age_s"), "mark_age_s": v.get("mark_age_s"),
+                             "book_age_s": v.get("book_age_s"), "agg_gaps": v.get("agg_gaps"),
+                             "missing_trades": v.get("missing_trades"), "last_bar_close": v.get("last_bar_close")})
+        rows.sort(key=lambda r: r["symbol"])
+        book = {}
+        fd = self.d / "market" / "features"
+        for fp in sorted(fd.glob("book_*.jsonl"))[-8:] if fd.exists() else []:
+            for r in self._tail(fp, 600):
+                if r.get("s"):
+                    book[r["s"]] = r
+        liq, liq_tot = {}, {"events": 0, "notional_usdt": 0.0}
+        lp = self.d / "market" / f"liquidations_{datetime.now(timezone.utc):%Y%m%d}.jsonl"
+        for r in self._tail(lp, 20000):
+            b = liq.setdefault(r.get("symbol"), {"events": 0, "notional_usdt": 0.0, "buy": 0, "sell": 0})
+            b["events"] += 1
+            b["notional_usdt"] = round(b["notional_usdt"] + float(r.get("notional_usdt") or 0), 2)
+            b["buy" if r.get("side") == "BUY" else "sell"] += 1
+            liq_tot["events"] += 1
+            liq_tot["notional_usdt"] = round(liq_tot["notional_usdt"] + float(r.get("notional_usdt") or 0), 2)
+        k1 = self._json(self.d / "status" / "k1.json")
+        return {"available": bool(feeds), "note": None if feeds else "bot çalışmıyor (güncel durum dosyası yok)",
+                "scan": self.scan({}), "pipeline": self.pipeline({}),
+                "shards": [{"file": f.get("_file"), "age_s": round(f["_age_s"] or 0, 1), "universe": f.get("universe"),
+                            "clock_offset_ms": f.get("clock_offset_ms"), "loop_lag_ms": f.get("loop_lag_last_ms"),
+                            "resources": f.get("resources"), "recon_match_pct": f.get("recon_match_pct"),
+                            "pending_gaps": f.get("pending_gaps"), "uptime_s": f.get("uptime_s")} for f in feeds],
+                "symbols": rows, "k1": k1, "book": book,
+                "liquidations": {"by_symbol": liq, "total": liq_tot, "file": lp.name if lp.exists() else None,
+                                 "note": "Binance sembol başı 1 sn'de son likidasyonu yayınlar (alt sınır)"}}
+
+    # ---- UI-15 yedek
+    def backup_status(self, q):
+        bd = self.cfg.get("backup_dir")
+        st = self._json(self.d / "bekci_state.json") or {}
+        out = {"configured": bool(bd), "dest": str(Path(bd) / "logs") if bd else None,
+               "last_backup_ms": int(st["last_backup_s"] * 1000) if st.get("last_backup_s") else None,
+               "schedule": "bekçi: açılışta ve 24 saatte bir (N0-07)", "files": None, "size_mb": None, "free_gb": None,
+               "last_file_ms": None, "scope": "data/logs + bekçi kayıtları (anahtar deposu yedeklenmez)"}
+        if bd:
+            dest = Path(bd) / "logs"
+            try:
+                import shutil
+                out["free_gb"] = round(shutil.disk_usage(Path(bd).anchor or bd).free / 2**30, 1)
+            except OSError:
+                out["error"] = "yedek sürücüsü bağlı değil"
+            if dest.exists():
+                fs = [f for f in dest.rglob("*") if f.is_file()]
+                out["files"] = len(fs)
+                out["size_mb"] = round(sum(f.stat().st_size for f in fs) / 2**20, 1)
+                out["last_file_ms"] = int(max((f.stat().st_mtime for f in fs), default=0) * 1000) or None
+        return out
+
+    def backup_run(self, b, local):
+        from types import SimpleNamespace
+        from nmemobot.backup import backup_logs
+        if not self.cfg.get("backup_dir"):
+            raise ApiError(409, "paths.backup_dir ayarlı değil (config.local.yaml)")
+        paths = SimpleNamespace(backup_dir=Path(self.cfg["backup_dir"]), data_dir=self.d,
+                                log_dir=Path(self.cfg.get("log_dir") or self.d / "logs"))
+        r = backup_logs(SimpleNamespace(paths=paths))
+        self._audit({"action": "backup", "result": {k: v for k, v in r.items() if k != "failed"}, "local": local})
+        return r
+
     # ================================================================== YAZMA
     def binance_save(self, b, local):
         """UI-09: Demo anahtarı (yalnız bu bilgisayardan; DPAPI).  Anahtar yanıtta ya da kayıtta yer almaz."""
@@ -1169,6 +1244,7 @@ GET_ROUTES = {
     "/api/backtest/config": Api.bt_config, "/api/backtest/status": Api.bt_status, "/api/backtest/list": Api.bt_list,
     "/api/backtest/result": Api.bt_result, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
     "/api/modes": Api.modes, "/api/system": Api.system,
+    "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }
 POST_ROUTES = {
     "/api/control/kill-switch": Api.kill_switch, "/api/positions/close": Api.close_position,
@@ -1176,5 +1252,5 @@ POST_ROUTES = {
     "/api/risk/limits": Api.limits_save, "/api/control/shutdown": Api.shutdown,
     "/api/strategies/bulk": Api.strategies_bulk, "/api/risk/entry-guards": Api.guards_save,
     "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,
-    "/api/binance/save": Api.binance_save,
+    "/api/binance/save": Api.binance_save, "/api/backup/run": Api.backup_run,
 }

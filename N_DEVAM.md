@@ -46,7 +46,8 @@ Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, deci
 - Ön yüz: nmemobot/ui/static/index.html (= v2.html, en az değişiklik) + nm_bridge.js (gerçek/BEKLİYOR katmanı).
 - Envanter: nmemobot/ui/ui_inventory.json (tools/ui_inventory.py üretir). Test: tests/test_ui_api.py, tests/test_ui_e2e.py
   (CI Linux'ta Playwright kurulur; Windows'ta atlanır).
-- Açık kullanıcı kararları: N_TASK_REGISTER.json -> n6_notes.user_decisions_open.
+- Kullanıcı kararları (25.12.2026): Risk genişletilmiş alanları RISK fazına; Quant Lab gerçeğe bağlanacak (RES/REP);
+  UI-15 onaylı (tema/vurgu rengi/yenileme/yedek gerçek); UI-11 Veri ekranı yazıldı.
 
 ## Kullanıcı ve çalışma biçimi (MQTP_DEVAM.md + CLAUDE_NOTLAR.md'den aktarıldı, 4513deb)
 - Kullanıcı: wolcady. Yanıtlar **Türkçe**, kısa ve net. Kod yorumları, raporlar, günlük mesajları Türkçe.

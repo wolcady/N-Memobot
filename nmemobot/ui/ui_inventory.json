@@ -1,10 +1,10 @@
 {
  "meta": {
-  "generated_utc": "2026-12-25T10:35:39+00:00",
+  "generated_utc": "2026-12-25T11:28:36+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 346,
-   "BEKLİYOR": 37
+   "GERÇEK": 380,
+   "BEKLİYOR": 34
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -19,10 +19,82 @@
    "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
   },
   {
+   "id": "ayarlar/button/appearance › #R#RDaylightAçık gri / mavi",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › #R#RDaylightAçık gri / mavi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
+   "id": "ayarlar/button/appearance › #R#RGraphite ✓Mevcut koyu terminal",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › #R#RGraphite ✓Mevcut koyu terminal",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
+   "id": "ayarlar/button/appearance › #R#RMidnightDerin lacivert",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › #R#RMidnightDerin lacivert",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
+   "id": "ayarlar/button/appearance › #R#ROceanKoyu petrol / turkuaz",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › #R#ROceanKoyu petrol / turkuaz",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
+   "id": "ayarlar/button/appearance › #R#RSlateOrta tonlu çelik",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › #R#RSlateOrta tonlu çelik",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
+   "id": "ayarlar/button/appearance › Değiştir",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › Değiştir",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
+   "id": "ayarlar/button/appearance › Temanın varsayılan rengine dön",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › Temanın varsayılan rengine dön",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
    "id": "ayarlar/button/appearance › ■ Kill Switch",
    "screen": "ayarlar",
    "kind": "button",
    "label": "appearance › ■ Kill Switch",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
+   "id": "ayarlar/button/backup › Şimdi yedekle (gerçek)",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "backup › Şimdi yedekle (gerçek)",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
@@ -100,6 +172,15 @@
    "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
   },
   {
+   "id": "ayarlar/button/sistem › Sıfırla",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "sistem › Sıfırla",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
    "id": "ayarlar/button/sistem › ■ Kill Switch",
    "screen": "ayarlar",
    "kind": "button",
@@ -127,6 +208,42 @@
    "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
   },
   {
+   "id": "ayarlar/card/backup › Son değişen yedek dosyası",
+   "screen": "ayarlar",
+   "kind": "card",
+   "label": "backup › Son değişen yedek dosyası",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
+   "id": "ayarlar/card/backup › Son yedek (bekçi)",
+   "screen": "ayarlar",
+   "kind": "card",
+   "label": "backup › Son yedek (bekçi)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
+   "id": "ayarlar/card/backup › Yedek sürücüsünde boş alan",
+   "screen": "ayarlar",
+   "kind": "card",
+   "label": "backup › Yedek sürücüsünde boş alan",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
+   "id": "ayarlar/card/backup › Yedekteki dosya",
+   "screen": "ayarlar",
+   "kind": "card",
+   "label": "backup › Yedekteki dosya",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
    "id": "ayarlar/card/killswitch › Gerçek durum",
    "screen": "ayarlar",
    "kind": "card",
@@ -140,6 +257,15 @@
    "screen": "ayarlar",
    "kind": "card",
    "label": "killswitch › Yürütme modu",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
+   "id": "ayarlar/input/appearance › nmAccent",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "appearance › nmAccent",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
@@ -325,6 +451,15 @@
    "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
   },
   {
+   "id": "ayarlar/input/sistem › nmRefresh",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "sistem › nmRefresh",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
    "id": "ayarlar/panel/Ayarlar",
    "screen": "ayarlar",
    "kind": "panel",
@@ -370,19 +505,28 @@
    "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
   },
   {
-   "id": "ayarlar/panel/appearance › Appearance",
+   "id": "ayarlar/panel/appearance › Appearance · Renk teması",
    "screen": "ayarlar",
    "kind": "panel",
-   "label": "appearance › Appearance",
-   "status": "BEKLİYOR",
-   "phase": "UI-15 (kullanıcı kapsamı)",
-   "source": null
+   "label": "appearance › Appearance · Renk teması",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
   },
   {
    "id": "ayarlar/panel/appearance › Ayarlar",
    "screen": "ayarlar",
    "kind": "panel",
    "label": "appearance › Ayarlar",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
+   "id": "ayarlar/panel/appearance › Vurgu rengi",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "appearance › Vurgu rengi",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
@@ -397,13 +541,13 @@
    "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
   },
   {
-   "id": "ayarlar/panel/backup › Backup · Yedekleme",
+   "id": "ayarlar/panel/backup › Backup · Yedekleme durumu",
    "screen": "ayarlar",
    "kind": "panel",
-   "label": "backup › Backup · Yedekleme",
-   "status": "BEKLİYOR",
-   "phase": "UI-15 (kullanıcı kapsamı)",
-   "source": null
+   "label": "backup › Backup · Yedekleme durumu",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
   },
   {
    "id": "ayarlar/panel/connections › Ayarlar",
@@ -550,13 +694,22 @@
    "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
   },
   {
+   "id": "ayarlar/panel/sistem › Hızlı erişim",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "sistem › Hızlı erişim",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+  },
+  {
    "id": "ayarlar/panel/sistem › Sistem tercihleri",
    "screen": "ayarlar",
    "kind": "panel",
    "label": "sistem › Sistem tercihleri",
-   "status": "BEKLİYOR",
-   "phase": "UI-15 (kullanıcı kapsamı)",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
   },
   {
    "id": "ayarlar/panel/İşlem başı",
@@ -3455,6 +3608,132 @@
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/app, /api/health, /api/system, /api/risk/limits"
+  },
+  {
+   "id": "veri/button/Bayat",
+   "screen": "veri",
+   "kind": "button",
+   "label": "Bayat",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/button/Isınma",
+   "screen": "veri",
+   "kind": "button",
+   "label": "Isınma",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/button/OK",
+   "screen": "veri",
+   "kind": "button",
+   "label": "OK",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/button/Tümü",
+   "screen": "veri",
+   "kind": "button",
+   "label": "Tümü",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/button/Yenile",
+   "screen": "veri",
+   "kind": "button",
+   "label": "Yenile",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/card/Akış (abonelik)",
+   "screen": "veri",
+   "kind": "card",
+   "label": "Akış (abonelik)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/card/Evren",
+   "screen": "veri",
+   "kind": "card",
+   "label": "Evren",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/card/K#mark farkı P#",
+   "screen": "veri",
+   "kind": "card",
+   "label": "K#mark farkı P#",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/card/Veri kalitesi",
+   "screen": "veri",
+   "kind": "card",
+   "label": "Veri kalitesi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/input/veriQ",
+   "screen": "veri",
+   "kind": "input",
+   "label": "veriQ",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/panel/COİN BAŞI VERİ",
+   "screen": "veri",
+   "kind": "panel",
+   "label": "COİN BAŞI VERİ",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/panel/K#· MAİNNET ↔ DEMO",
+   "screen": "veri",
+   "kind": "panel",
+   "label": "K#· MAİNNET ↔ DEMO",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/panel/ORTAM VE SÜREÇLER",
+   "screen": "veri",
+   "kind": "panel",
+   "label": "ORTAM VE SÜREÇLER",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/screen",
+   "screen": "veri",
+   "kind": "screen",
+   "label": "veri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
   }
  ]
 }

@@ -7,7 +7,7 @@
 const O={};                                   // orijinaller
 ['fetchJSON','renderAgents','renderEqEdge','renderSeason','renderFees','renderDashTiming','renderPerfTimingReal',
  'renderNews','renderBildirimler','renderAyarlar','renderRisk','kontrolRealEval','hcCls','hcLbl','renderBtManuelReal',
- 'stratRealGroupItems','ayarConnectionsReal','renderPanoReal','saveOneR','doSync','kontrolRealNodeCard'].forEach(k=>{ O[k]=window[k]; });
+ 'stratRealGroupItems','ayarConnectionsReal','ayarAppearance','renderPanoReal','saveOneR','doSync','kontrolRealNodeCard'].forEach(k=>{ O[k]=window[k]; });
 
 /* ---------------- faz bekleyen uçlar: 501 + pending_phase ---------------- */
 window.NM_PENDING={};
@@ -40,7 +40,7 @@ const QL=[['renderQlOverview','scr-ql-overview','Quant Lab · Genel Bakış'],['
   ['renderQlOpt','scr-ql-opt','Quant Lab · Optimizasyon'],['renderQlValidate','scr-ql-validate','Quant Lab · Doğrulama'],
   ['renderQlLearn','scr-ql-learn','Quant Lab · Öğrenme'],['renderQlRegistry','scr-ql-registry','Quant Lab · Model Registry']];
 QL.forEach(([fn,id,t])=>{ window[fn]=function(){ pendingScreen(id,t,'RES + REP-001/002 (UI-14)',
-  'Champion–challenger, model registry ve doğrulama sonuçları RES/VAL/ML/REP fazlarında üretilecek. Ekranın statik mi kısmen gerçek mi olacağı kullanıcı kararı (UIV2_PLAN D).'); }; });
+  'Champion–challenger, model registry ve doğrulama sonuçları RES/VAL/ML/REP fazlarında üretilecek; ekran o veriye bağlanacak (kullanıcı kararı 25.12.2026: gerçek). Şimdilik örnek gösterilmez.'); }; });
 window.renderBtAuto=function(){ pendingScreen('scr-backtest-auto','Otomatik Backtest','N5-03/04 + AUTO',
   'Optuna optimizasyonu, güven kapıları ve otomatik yeniden koşu kuyruğu henüz yok. Elle backtest: Backtest › Manuel (gerçek).'); };
 window.renderRaporReal=function(){ pendingScreen('scr-rapor','Rapor Merkezi','N7-01',
@@ -129,10 +129,131 @@ window.renderBildirimler=function(){
   if(typeof renderBildHealthReal==='function') renderBildHealthReal();
 };
 
-/* Ayarlar: Backup / Appearance / Sistem tercihleri kapsam onayı bekliyor (UI-15) */
-window.ayarBackup=()=>pendingPanel('Backup · Yedekleme','UI-15 (kullanıcı kapsamı)','Günlük yedek N0-07 ile çalışıyor (nmemobot yedekle); arayüzde gösterim kapsamı kullanıcı onayı bekliyor.');
-window.ayarAppearance=()=>pendingPanel('Appearance','UI-15 (kullanıcı kapsamı)','Tema değiştirme üst çubuktaki ◐ düğmesiyle gerçek; ayrıntılı görünüm ayarları kapsam onayı bekliyor.');
-window.ayarSistem=()=>pendingPanel('Sistem tercihleri','UI-15 (kullanıcı kapsamı)','Kapsam kullanıcı onayı bekliyor.');
+/* Ayarlar: Backup / Appearance / Sistem tercihleri — UI-15 kapsamı onaylandı (25.12.2026), gerçek */
+const LS={get(k,d){ try{ const v=localStorage.getItem('nm_'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
+          set(k,v){ try{ localStorage.setItem('nm_'+k,JSON.stringify(v)); }catch(e){} }};
+function applyLook(){
+  const pal=LS.get('palette',null), acc=LS.get('accent',null);
+  if(pal&&typeof AYAR_THEMES!=='undefined'){ const t=AYAR_THEMES.find(x=>x.id===pal);
+    if(t){ document.documentElement.setAttribute('data-palette',pal); document.documentElement.setAttribute('data-theme',t.mode);
+      if(window.AYAR) window.AYAR.palette=pal; } }
+  if(acc) document.documentElement.style.setProperty('--acc',acc); else document.documentElement.style.removeProperty('--acc');
+}
+const _ads=window.ayarDefaultState; window.ayarDefaultState=function(){ const st=_ads(); st.palette=LS.get('palette',st.palette)||st.palette; return st; };
+window.ayarSetTheme=function(id){ LS.set('palette',id); applyLook(); renderAyarlar(); };
+window.nmSetAccent=function(c){ LS.set('accent',c||null); applyLook(); renderAyarlar(); };
+window.ayarAppearance=function(){
+  const base=O.ayarAppearance?O.ayarAppearance():'';
+  const themes=base.split('<div class="panel"><h3 style="margin-bottom:6px">Arayüz ve hareket</h3>')[0]   // etkisi olmayan animasyon anahtarı çıkarıldı
+    .replace('seçim bu oturum boyunca saklanır','seçim bu tarayıcıda saklanır');
+  const acc=LS.get('accent',null);
+  return themes+'<div class="panel"><h3 style="margin-bottom:6px">Vurgu rengi</h3>'+
+    '<div class="bild-field"><div><div class="ttl">Vurgu (seçili düğme, çizgiler, bağlantılar)</div><div class="mut">Kazanç/kayıp renkleri değişmez</div></div>'+
+    '<input type="color" id="nmAccent" value="'+(acc||getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()||'#6f9bff')+'" onchange="nmSetAccent(this.value)" style="width:56px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)"></div>'+
+    '<button class="btn ghost" onclick="nmSetAccent(null)">Temanın varsayılan rengine dön</button>'+
+    '<div class="bild-field"><div><div class="ttl">Açık / koyu</div><div class="mut">Üst çubuktaki ◐ ile de değişir</div></div><button class="btn ghost" onclick="document.documentElement.setAttribute(\'data-theme\',document.documentElement.getAttribute(\'data-theme\')===\'dark\'?\'light\':\'dark\');renderAyarlar()">Değiştir</button></div></div>';
+};
+const REFRESH=[['Kapalı',0],['15 sn',15],['30 sn',30],['60 sn',60]];
+let REFRESH_T=null;
+function applyRefresh(){
+  if(REFRESH_T){ clearInterval(REFRESH_T); REFRESH_T=null; }
+  const sec=LS.get('refresh_s',0); if(!sec) return;
+  REFRESH_T=setInterval(()=>{
+    const a=document.querySelector('#side nav a.on'); const go=a&&a.dataset.go;
+    if(!go||['ayarlar','risk','backtest-manuel'].includes(go)) return;          // düzenleme ekranları kendiliğinden yenilenmez
+    if(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    if(document.querySelector('.modal.show')) return;
+    clearCaches(); topbar(); a.click();
+  },sec*1000);
+}
+window.nmSetRefresh=function(v){ LS.set('refresh_s',+v); applyRefresh(); renderAyarlar(); };
+window.ayarSistem=function(){
+  const cur=LS.get('refresh_s',0);
+  return '<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:10px">Sistem tercihleri</h3>'+
+    '<div class="bild-field"><div><div class="ttl">Otomatik yenileme</div><div class="mut">Açık ekranın verisini bu aralıkla tazeler (Ayarlar, Risk ve Manuel Backtest düzenleme sırasında yenilenmez)</div></div>'+
+    '<select id="nmRefresh" onchange="nmSetRefresh(this.value)" style="border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--panel2);color:var(--ink);font:inherit">'+
+    REFRESH.map(o=>'<option value="'+o[1]+'"'+(o[1]===cur?' selected':'')+'>'+o[0]+'</option>').join('')+'</select></div>'+
+    '<div class="bild-field"><div><div class="ttl">Dil ve saat bölgesi</div><div class="mut">Türkçe · tarih/saatler Europe/Istanbul; Binance verisi UTC</div></div><span class="pill ok">TR</span></div>'+
+    '<div class="bild-field"><div><div class="ttl">Tercihleri sıfırla</div><div class="mut">Tema, vurgu rengi ve yenileme bu tarayıcıda varsayılana döner</div></div><button class="btn ghost" onclick="nmResetPrefs()">Sıfırla</button></div></div>'+
+    '<div class="panel"><h3 style="margin-bottom:10px">Hızlı erişim</h3>'+
+    [['risk','Risk'],['veri','Veri'],['kontrol','Kontrol'],['bildirimler','Bildirimler']].map(n=>'<div class="togglerow" style="cursor:pointer" onclick="goNav(\''+n[0]+'\')"><span>'+n[1]+'</span><span class="mut">›</span></div>').join('')+'</div>';
+};
+window.nmResetPrefs=function(){ if(!confirm('Görünüm ve yenileme tercihleri sıfırlansın mı?')) return;
+  ['palette','accent','refresh_s'].forEach(k=>LS.set(k,null)); document.documentElement.setAttribute('data-palette','graphite');
+  document.documentElement.setAttribute('data-theme','dark'); applyLook(); applyRefresh(); renderAyarlar(); };
+window.ayarBackup=function(){
+  setTimeout(nmBackupLoad,0);
+  return '<div id="nmBackupBody"><p class="mut">Yükleniyor…</p></div>';
+};
+window.nmBackupLoad=async function(){
+  const el=document.getElementById('nmBackupBody'); if(!el) return;
+  const b=await fetchJSON('/api/backup/status');
+  if(!b){ el.innerHTML='<div class="callout" style="color:var(--bad)">VERİ YOK — /api/backup/status ulaşılamadı</div>'; return; }
+  el.innerHTML='<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:10px">Backup · Yedekleme durumu <span class="livetag">CANLI</span></h3>'+
+    '<div class="grid4" style="margin-bottom:0">'+
+      '<div class="card"><div class="lbl">Son yedek (bekçi)</div><div class="val" style="font-size:16px">'+when(b.last_backup_ms)+'</div></div>'+
+      '<div class="card"><div class="lbl">Yedekteki dosya</div><div class="val" style="font-size:16px">'+(b.files==null?'—':b.files)+'</div><div class="ctx">'+(b.size_mb==null?'—':b.size_mb+' MB')+'</div></div>'+
+      '<div class="card"><div class="lbl">Yedek sürücüsünde boş alan</div><div class="val" style="font-size:16px">'+(b.free_gb==null?'—':b.free_gb+' GB')+'</div></div>'+
+      '<div class="card"><div class="lbl">Son değişen yedek dosyası</div><div class="val" style="font-size:16px">'+when(b.last_file_ms)+'</div></div>'+
+    '</div>'+
+    '<div class="togglerow"><span>Hedef</span><span class="mut">'+esc(b.dest||'ayarlı değil (config.local.yaml paths.backup_dir)')+'</span></div>'+
+    '<div class="togglerow"><span>Plan</span><span class="mut">'+esc(b.schedule)+'</span></div>'+
+    '<div class="togglerow"><span>Kapsam</span><span class="mut">'+esc(b.scope)+'</span></div>'+
+    (b.error?'<div class="callout" style="color:var(--bad)">'+esc(b.error)+'</div>':'')+
+    '<button class="btn" style="margin-top:10px" onclick="nmBackupRun()"'+(b.configured?'':' disabled title="paths.backup_dir ayarlı değil"')+'>Şimdi yedekle (gerçek)</button><div id="nmBackupMsg" style="margin-top:8px"></div></div>';
+};
+window.nmBackupRun=async function(){
+  if(!confirm('Günlük dosyaları şimdi yedek sürücüsüne kopyalansın mı? (yalnız kopyalar, silmez)')) return;
+  const r=await postJSON('/api/backup/run',{});
+  await nmBackupLoad();
+  const m=document.getElementById('nmBackupMsg');
+  if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">'+esc(r.data.status)+': '+r.data.copied+' kopyalandı, '+r.data.skipped+' aynıydı'+((r.data.failed||[]).length?', '+r.data.failed.length+' kopyalanamadı':'')+'</div>'
+                        :'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>';
+};
+
+/* ---------------- UI-11 Veri ekranı ---------------- */
+let VERI_Q='', VERI_F='ALL';
+window.renderVeri=async function(){
+  const el=document.getElementById('veriBody'); if(!el) return;
+  if(!el.innerHTML) el.innerHTML='<p class="mut">Yükleniyor…</p>';
+  const m=await fetchJSON('/api/data/market');
+  window.NM_VERI=m; veriDraw();
+};
+window.veriSet=function(k,v){ if(k==='q') VERI_Q=v; else VERI_F=v; veriDraw(); };
+function veriDraw(){
+  const el=document.getElementById('veriBody'); if(!el) return; const m=window.NM_VERI;
+  let h='<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:12px"><div><p class="hello" style="font-size:20px">Veri <span class="livetag">'+(m&&m.available?'CANLI':'VERİ YOK')+'</span></p>'+
+    '<p class="sub">Evren · abonelik · veri kalitesi · K1 (mainnet↔Demo) · defter ve likidasyon özellikleri (N1)</p></div><button class="chip2" onclick="renderVeri()">Yenile</button></div>';
+  if(!m||!m.available){ el.innerHTML=h+'<div class="callout" style="color:var(--bad)">'+esc((m&&m.note)||'/api/data/market ulaşılamadı')+' — VERİ YOK</div>'; return; }
+  const sc=m.scan||{}, pl=(m.pipeline||{}), sub=pl.subscriptions||{}, env=pl.environment||{}, k1=m.k1||{}, k1l=k1.last||{}, lq=m.liquidations||{};
+  h+='<div class="grid4">'+
+    '<div class="card"><div class="lbl">Evren</div><div class="val">'+(sc.count??'—')+'</div><div class="ctx">'+esc((sc.universe&&sc.universe.state)||'—')+' · güncelleme '+when(sc.last_apply_ms)+'</div></div>'+
+    '<div class="card"><div class="lbl">Akış (abonelik)</div><div class="val">'+(sub.total_streams??'—')+'</div><div class="ctx">'+esc(sub.note||'')+'</div></div>'+
+    '<div class="card"><div class="lbl">Veri kalitesi</div><div class="val">'+((sc.by_quality||{}).OK??0)+' OK</div><div class="ctx">bayat '+((sc.by_quality||{}).STALE??0)+' · ısınma '+((sc.by_quality||{}).WARMUP??0)+'</div></div>'+
+    '<div class="card"><div class="lbl">K1 mark farkı P95</div><div class="val">'+(k1l.p95_bps==null?'—':k1l.p95_bps+' bps')+'</div><div class="ctx">'+(k1l.n==null?'ölçüm yok':k1l.n+'/'+k1l.of+' coin · '+esc(k1.status||''))+'</div></div></div>';
+  h+='<div class="panel"><h3>ORTAM VE SÜREÇLER</h3><div class="togglerow"><span>Ortam</span><span class="mut">'+esc(env.label||'—')+'</span></div>'+
+    '<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px;min-width:520px"><thead><tr><th>Parça</th><th>Coin</th><th>Saat farkı</th><th>Döngü</th><th>RAM</th><th>CPU</th><th>Mum mutabakatı</th><th>Yaş</th></tr></thead><tbody>'+
+    (m.shards||[]).map(x=>'<tr><td>'+esc(x.file)+'</td><td>'+((x.universe||{}).subscribed??'—')+'</td><td>'+fmt(x.clock_offset_ms,0)+' ms</td><td>'+fmt(x.loop_lag_ms,1)+' ms</td><td>'+(((x.resources||{}).rss_mb)??'—')+' MB</td><td>%'+(((x.resources||{}).cpu_pct)??'—')+'</td><td>'+(x.recon_match_pct==null?'—':'%'+x.recon_match_pct)+'</td><td>'+fmt(x.age_s,0)+' sn</td></tr>').join('')+
+    '</tbody></table></div>'+((sc.excluded||[]).length?'<p class="mut" style="font-size:11px;margin-top:6px">Evren dışı: '+sc.excluded.map(e=>esc(e.symbol)).join(', ')+'</p>':'')+'</div>';
+  let rows=(m.symbols||[]).filter(r=>(!VERI_Q||r.symbol.includes(VERI_Q.toUpperCase()))&&(VERI_F==='ALL'||r.quality===VERI_F));
+  const bk=m.book||{}, lb=lq.by_symbol||{};
+  h+='<div class="panel"><h3>COİN BAŞI VERİ <span class="mut" style="font-size:10.5px;font-weight:400">'+rows.length+' / '+(m.symbols||[]).length+'</span></h3>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><input id="veriQ" placeholder="Sembol ara" value="'+esc(VERI_Q)+'" oninput="veriSet(\'q\',this.value)" style="border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--panel2);color:var(--ink);font:inherit">'+
+    ['ALL','OK','STALE','WARMUP'].map(q=>'<button class="chip2'+(VERI_F===q?' on':'')+'" onclick="veriSet(\'f\',\''+q+'\')">'+({ALL:'Tümü',OK:'OK',STALE:'Bayat',WARMUP:'Isınma'}[q])+'</button>').join('')+'</div>'+
+    '<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px;min-width:760px"><thead><tr><th>Sembol</th><th>Kalite</th><th>Mark</th><th>Funding</th><th>Baz (bps)</th><th>Spread (bps)</th><th>Defter dengesizliği</th><th>Likidasyon (bugün)</th><th>Akış boşluğu</th></tr></thead><tbody>'+
+    rows.map(r=>{ const b=bk[r.symbol]||{}; const band=Object.keys(b).find(k=>/^b\d+$/.test(k)); const l=lb[r.symbol];
+      return '<tr><td><b>'+esc(r.symbol)+'</b></td><td><span class="pill '+({OK:'ok',STALE:'bad',WARMUP:'warn'}[r.quality])+'">'+r.quality+'</span>'+(r.stale?' <span class="mut">'+esc(r.stale.join(','))+'</span>':'')+'</td>'+
+        '<td class="num">'+(r.mark??'—')+'</td><td class="num">'+(r.funding_rate==null?'—':(r.funding_rate*100).toFixed(4)+'%')+'</td><td class="num">'+fmt(r.basis_bps,2)+'</td>'+
+        '<td class="num">'+fmt(b.spread_bps,3)+'</td><td class="num">'+(band&&b[band].imb!=null?band.slice(1)+' bps: '+b[band].imb:'—')+'</td>'+
+        '<td class="num">'+(l?l.events+' · $'+Math.round(l.notional_usdt).toLocaleString('tr-TR'):'—')+'</td><td class="num">'+(r.agg_gaps??'—')+(r.missing_trades?' ('+r.missing_trades+' işlem)':'')+'</td></tr>'; }).join('')+
+    '</tbody></table></div><p class="mut" style="font-size:11px;margin-top:6px">Defter: son kapanan mumdaki özellik (ham defter kaydedilmez). Likidasyon: '+esc(lq.note||'')+' · toplam '+((lq.total||{}).events??0)+' olay.</p></div>';
+  h+='<div class="panel"><h3>K1 · MAİNNET ↔ DEMO</h3>'+
+    (k1l.n!=null?'<div class="togglerow"><span>P50 / P95 / en büyük</span><span class="num">'+fmt(k1l.p50_bps)+' / '+fmt(k1l.p95_bps)+' / '+fmt(k1l.max_bps)+' bps</span></div>'+
+      '<div class="togglerow"><span>En farklı coinler</span><span class="mut">'+Object.entries(k1l.worst||{}).map(([s,v])=>esc(s)+' '+v).join(', ')+'</span></div>':'<p class="mut">Ölçüm yok.</p>')+
+    (k1.filters?'<div class="togglerow"><span>exchangeInfo filtreleri</span><span class="mut">'+(k1.filters.checked??'—')+' kontrol · fark '+((k1.filters.mismatches||[]).length)+' · Demo\'da yok '+((k1.filters.missing_on_demo||[]).length)+'</span></div>':'')+'</div>';
+  el.innerHTML=h;
+  const q=document.getElementById('veriQ'); if(q&&VERI_Q){ q.focus(); q.setSelectionRange(VERI_Q.length,VERI_Q.length); }
+}
 
 /* Connections: bekleyen fazlar + Demo anahtar girişi (yalnız bu bilgisayar) */
 window.ayarConnectionsReal=async function(){
@@ -370,6 +491,8 @@ function boot(){
   const sr=document.querySelector('#top .srch'); if(sr){ sr.style.cursor='pointer'; sr.setAttribute('role','button'); sr.addEventListener('click',searchOpen); }
   document.addEventListener('keydown',e=>{ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); searchOpen(); } });
   const brand=document.querySelector('#side .brand span'); if(brand) brand.textContent='N-MEMOBOT · N6';
+  const va=document.querySelector('#side nav a[data-go="veri"]'); if(va) va.addEventListener('click',()=>renderVeri());
+  applyLook(); applyRefresh();
   topbar(); setInterval(topbar,15000);
   renderAgents();
 }
