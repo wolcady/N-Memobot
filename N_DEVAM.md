@@ -140,3 +140,8 @@ Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, deci
 - Kullanıcı gereksiz doğrulama adımlarından rahatsız: günlükte/çıktıda zaten görünen şeyi tekrar kontrol ettirme.
 - Kullanıcının gerçek ayarları hedef PC'deki eski bottan okundu (C:\Bots\Memobot-Kripto\data\risk_limits.json,
   strategy_settings.json); entry_guards / trailing_stop / coordinator_policy dosyası YOK (= eski varsayılanlar).
+
+## 25.12 15:50 — devir notu
+- n6-ui (UI-V2) kullanıcı onayıyla n2-yurutme'ye birleşti (a15120d, CI yeşil). 04:35 gönderimi main'e UI'yı da götürür.
+- Gece işleri bu sohbete bağlı (04:15 N1 raporu, 04:35 RT-001 + main, 04:55 S20 aç). Yeni sohbet bunlara dokunmaz; yeni işler yeni görev dalında (n3-...) n2-yurutme üstünde.
+- Sıradaki: S17/S19 canlı servisleri (çok bacaklı), N4-09 haber kapısı, N5-03 Optuna/kapılar, N5-05/06; UI BEKLİYOR 34 öğe bu fazlarla dolar.
