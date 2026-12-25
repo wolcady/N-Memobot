@@ -85,3 +85,12 @@ def test_report_multi_shard_sums():
     rep = build_report(recs, hours=24)
     assert rep["metrics"]["symbols_max"] == 100 and rep["shards"] == 2
     assert rep["recon"]["total"] == 500 + 30 + 490
+
+
+def test_boundary_shift_pairs_only_exact_opposite():
+    from nmemobot.report_n1 import boundary_pairs
+    ev = lambda s, close, k, t: {"s": s, "close": close, "kline_raw": k, "trades_raw": t}
+    m = [ev("LINK", "2026-12-25T05:59:59Z", 100, 133), ev("LINK", "2026-12-25T06:14:59Z", 200, 167),   # +33 / -33
+         ev("HYPE", "2026-12-25T05:29:59Z", 100, 90), ev("HYPE", "2026-12-25T05:44:59Z", 100, 109)]      # +-10/9: değil
+    p = boundary_pairs(m)
+    assert len(p) == 1 and p[0][0]["s"] == "LINK"
