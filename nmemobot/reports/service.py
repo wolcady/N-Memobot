@@ -24,7 +24,7 @@ from nmemobot.reports.redact import redact
 from nmemobot.reports.store import ReportStore
 
 DEFAULTS = {"daily_time": "00:05", "email_enabled": False, "sender": "", "recipient": "", "smtp_host": "smtp.gmail.com",
-            "smtp_port": 587, "attach_md": True, "attach_json": False, "auto_send": True}
+            "smtp_port": 587, "attach_md": True, "attach_json": False, "attach_chatgpt": False, "auto_send": True}
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 RETRY_BACKOFF_MS = (300_000, 900_000, 1_800_000)
 CATCHUP_DAYS = 7
@@ -69,7 +69,7 @@ class ReportService:
                 "sender_masked": mask_email(s["sender"]), "sender_set": bool(s["sender"]),
                 "recipient_masked": mask_email(s["recipient"]), "recipient_set": bool(s["recipient"]),
                 "smtp_host": s["smtp_host"], "smtp_port": s["smtp_port"], "attach_md": s["attach_md"],
-                "attach_json": s["attach_json"], "auto_send": s["auto_send"], "app_password": self.pw.info(),
+                "attach_json": s["attach_json"], "attach_chatgpt": s["attach_chatgpt"], "auto_send": s["auto_send"], "app_password": self.pw.info(),
                 "method": f"SMTP {s['smtp_host']}:{s['smtp_port']} + uygulama şifresi (ana parola kullanılmaz)",
                 "subject_example": subject_for(D.local_day(self.clock() - 86_400_000).isoformat()),
                 "last_test": self.store.state().get("last_test")}
@@ -81,7 +81,7 @@ class ReportService:
             if not TIME_RE.match(v):
                 raise ValueError("saat SS:DD biçiminde olmalı (ör. 00:05)")
             s["daily_time"] = v
-        for k in ("email_enabled", "attach_md", "attach_json", "auto_send"):
+        for k in ("email_enabled", "attach_md", "attach_json", "attach_chatgpt", "auto_send"):
             if k in body:
                 if not isinstance(body[k], bool):
                     raise ValueError(f"{k} true/false olmalı")
@@ -189,6 +189,9 @@ class ReportService:
                     att.append((f"nmemobot_gunluk_{pk}.md", rep["markdown"], "text/markdown"))
                 if s["attach_json"]:
                     att.append((f"nmemobot_gunluk_{pk}.json", json.dumps(rep["json"], ensure_ascii=False, indent=1), "application/json"))
+                if s["attach_chatgpt"]:
+                    from nmemobot.reports.chatgpt import attachment
+                    att.append((f"nmemobot_chatgpt_{pk}.md", attachment(rep["markdown"], pk), "text/markdown"))
                 self.mailer.send(s, subject_for(pk), rep["markdown"], att)
                 rec.update(status="SENT", sent_ms=self.clock(), updated_ms=self.clock())
             except MailError as e:

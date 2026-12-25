@@ -1605,6 +1605,19 @@ class Api:
             raise ApiError(404, "rapor yok")
         return r
 
+    def report_chatgpt(self, q):
+        """N7-03: ChatGPT yorum şablonu (sabit şema + seçilen raporun günlük bloğu; id yoksa en yeni)."""
+        from nmemobot.reports.chatgpt import view
+        st = self.reporter().store
+        rid = str(q.get("id") or "")
+        r = st.get(rid) if rid else None
+        if r is None and not rid:
+            lst = st.list()
+            r = st.get(lst[0]["report_id"]) if lst else None
+        if rid and r is None:
+            raise ApiError(404, "rapor yok")
+        return view(r["markdown"] if r else None, r["period_key"] if r else None)
+
     def _rep(self, action, local, fn, extra=None):
         try:
             r = fn()
@@ -1623,7 +1636,7 @@ class Api:
         return self._rep("report_email_test", local, lambda: self.reporter().test_email())
 
     def reports_settings(self, b, local):
-        keys = ("daily_time", "email_enabled", "sender", "recipient", "smtp_host", "smtp_port", "attach_md", "attach_json", "auto_send")
+        keys = ("daily_time", "email_enabled", "sender", "recipient", "smtp_host", "smtp_port", "attach_md", "attach_json", "attach_chatgpt", "auto_send")
         return self._rep("report_settings", local, lambda: self.reporter().update_settings({k: b[k] for k in keys if k in b}),
                          {"body": {k: b.get(k) for k in keys if k in b and k not in ("sender", "recipient")}})
 
@@ -1658,7 +1671,7 @@ GET_ROUTES = {
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
     "/api/news/summary": Api.news_summary, "/api/news/sources": Api.news_sources, "/api/news/window-perf": Api.news_window_perf,
     "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status,
-    "/api/notify": Api.notify_view, "/api/quant": Api.quant, "/api/drift": Api.drift_view, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item,
+    "/api/notify": Api.notify_view, "/api/quant": Api.quant, "/api/drift": Api.drift_view, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item, "/api/reports/chatgpt": Api.report_chatgpt,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }
 POST_ROUTES = {

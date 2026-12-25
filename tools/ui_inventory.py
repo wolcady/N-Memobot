@@ -6,6 +6,7 @@ Durumlar: GERÇEK (gerçek uca bağlı, testli) · BEKLİYOR (faz yazılı) · K
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -28,7 +29,7 @@ SOURCES = {   # ekran -> gerçek veri kaynağı (uçlar)
     "backtest-auto": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback", "risk": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)",
     "kontrol": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown",
     "bildirimler": "/api/health, /api/notify, /api/drift, POST /api/notify/*", "ayarlar": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)",
-    "rapor": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate",
+    "rapor": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate",
     "ql-overview": "/api/quant", "ql-factors": "/api/quant (statlib gözlem)", "ql-opt": "/api/quant (tuning)",
     "ql-validate": "/api/quant (kapılar, olgunluk, backtest)", "ql-learn": "/api/quant (S11 kararları, kapı kararları)",
     "ql-registry": "/api/quant (sürümler, model kaydı)",
@@ -50,7 +51,7 @@ def main() -> int:
         keep_fresh(d, stop)
         httpd, url = start_server(d)
         with sync_playwright() as p:
-            b = p.chromium.launch()
+            b = p.chromium.launch(**({"executable_path": os.environ["NM_CHROME"]} if os.environ.get("NM_CHROME") else {}))
             pg = b.new_page(viewport={"width": 1360, "height": 900})
             pg.on("dialog", lambda dl: dl.dismiss())
             pg.goto(url)

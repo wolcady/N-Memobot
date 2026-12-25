@@ -4,6 +4,7 @@ yatay taşma; backend yokken (file://) sıfır hata ve uydurma sayı yok.  Playw
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 from pathlib import Path
@@ -28,7 +29,7 @@ def env(tmp_path_factory):
     httpd, url = start_server(d)
     try:
         pw = sync_api.sync_playwright().start()
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(**({"executable_path": os.environ["NM_CHROME"]} if os.environ.get("NM_CHROME") else {}))
     except Exception as e:  # noqa: BLE001
         httpd.shutdown()
         pytest.skip(f"Chromium yok: {e}")

@@ -1,9 +1,9 @@
 {
  "meta": {
-  "generated_utc": "2026-12-25T18:03:44+00:00",
+  "generated_utc": "2026-12-25T22:30:05+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 513,
+   "GERÇEK": 516,
    "BEKLİYOR": 1
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
@@ -3526,7 +3526,7 @@
    "label": "Ayarları kaydet",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/button/Kaydet",
@@ -3535,7 +3535,16 @@
    "label": "Kaydet",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/button/Sabit şema + en yeni rapor",
+   "screen": "rapor",
+   "kind": "button",
+   "label": "Sabit şema + en yeni rapor",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/button/Test e-postası gönder",
@@ -3544,7 +3553,7 @@
    "label": "Test e-postası gönder",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/button/Üret (yeni sürüm)",
@@ -3553,7 +3562,7 @@
    "label": "Üret (yeni sürüm)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/card/Bekleyen / hata",
@@ -3562,7 +3571,7 @@
    "label": "Bekleyen / hata",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/card/Gönderildi",
@@ -3571,7 +3580,7 @@
    "label": "Gönderildi",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/card/Günlük rapor",
@@ -3580,7 +3589,7 @@
    "label": "Günlük rapor",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/card/Üretim durumu",
@@ -3589,7 +3598,7 @@
    "label": "Üretim durumu",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/input/nmRpAuto",
@@ -3598,7 +3607,7 @@
    "label": "nmRpAuto",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/input/nmRpDay",
@@ -3607,7 +3616,7 @@
    "label": "nmRpDay",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/input/nmRpFrom",
@@ -3616,7 +3625,16 @@
    "label": "nmRpFrom",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/input/nmRpGpt",
+   "screen": "rapor",
+   "kind": "input",
+   "label": "nmRpGpt",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/input/nmRpHost",
@@ -3625,7 +3643,7 @@
    "label": "nmRpHost",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/input/nmRpJs",
@@ -3634,7 +3652,7 @@
    "label": "nmRpJs",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/input/nmRpMd",
@@ -3643,7 +3661,7 @@
    "label": "nmRpMd",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/input/nmRpOn",
@@ -3652,7 +3670,7 @@
    "label": "nmRpOn",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/input/nmRpPort",
@@ -3661,7 +3679,7 @@
    "label": "nmRpPort",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/input/nmRpPw",
@@ -3670,7 +3688,7 @@
    "label": "nmRpPw",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/input/nmRpTime",
@@ -3679,7 +3697,7 @@
    "label": "nmRpTime",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/input/nmRpTo",
@@ -3688,7 +3706,16 @@
    "label": "nmRpTo",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/panel/ChatGPT günlük yorum şablonu (N#)",
+   "screen": "rapor",
+   "kind": "panel",
+   "label": "ChatGPT günlük yorum şablonu (N#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/panel/E-POSTA AYARLARI",
@@ -3697,7 +3724,7 @@
    "label": "E-POSTA AYARLARI",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/panel/E-posta ve zamanlama ayarları",
@@ -3706,7 +3733,7 @@
    "label": "E-posta ve zamanlama ayarları",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/panel/Elle rapor üret",
@@ -3715,7 +3742,7 @@
    "label": "Elle rapor üret",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/panel/GÜNLÜK RAPORLAR",
@@ -3724,7 +3751,7 @@
    "label": "GÜNLÜK RAPORLAR",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/panel/SON GÖNDERİM DENEMELERİ",
@@ -3733,7 +3760,7 @@
    "label": "SON GÖNDERİM DENEMELERİ",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "rapor/screen",
@@ -3742,7 +3769,7 @@
    "label": "rapor",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate"
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
   },
   {
    "id": "risk/button/Giriş korumalarını kaydet (gerçek)",

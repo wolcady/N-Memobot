@@ -42,3 +42,4 @@ Kaynak repo: `wolcady/Memobot` (yalnız okunur). Her satır: hedef ← kaynak @ 
 | `nmemobot/news/sources.py` | `news_agent/sources.py` | mqtp @ 4513deb | Anahtarlı Binance WS kaynağı alınmaz |
 | `nmemobot/news/actor.py` (yoklama) | `news_agent/runner.py` (poll, http_get) | mqtp @ 4513deb | Ayrı süreç; kalıcılık JSON (engine.json, state.json) |
 | `tests/news_fixtures.py` | `tests/news_fixtures.py` | mqtp @ 4513deb | Yalnız gövde üreticileri |
+| `nmemobot/reports/chatgpt.py` | `CHATGPT_GUNLUK_PROMPT_SABLONU.md` | mqtp @ 4513deb | N-Memobot bölümlerine uyarlandı (N_DEVAM.md, kapılar, limitler yalnız kullanıcı) |

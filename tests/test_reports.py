@@ -160,3 +160,21 @@ def test_ui_endpoints(tmp_path):
     assert api.handle("POST", "/api/reports/generate", {}, {"day": "2999-01-01"}, True, False)[0] == 400
     audit = (tmp_path / "ui" / "audit.jsonl").read_text(encoding="utf-8")
     assert "report_send" in audit and "me@example.com" not in audit
+
+
+def test_chatgpt_template_attachment_and_endpoint(tmp_path):
+    from nmemobot.reports import chatgpt as G
+    assert "yalnız kullanıcı UI'dan" in G.SABIT and "N_DEVAM.md" in G.SABIT
+    assert G.daily_prompt("X").startswith("RAPOR:\nX") and "ÖNCELİK" in G.daily_prompt("X", "bak")
+    s = svc(tmp_path)
+    ready(s)
+    assert s.settings()["attach_chatgpt"] is False              # yeni özellik varsayılan KAPALI
+    s.update_settings({"attach_chatgpt": True})
+    FakeSMTP.log.clear()
+    rid = s.generate_daily(D.local_day(int(time.time() * 1000)))["report_id"]
+    assert s.send(rid)["status"] == "SENT"
+    names = [p.get_filename() for p in FakeSMTP.log[-1].iter_attachments()]
+    assert any(n and n.startswith("nmemobot_chatgpt_") for n in names)
+    code, v = s.api.handle("GET", "/api/reports/chatgpt", {}, None, True, False)
+    assert code == 200 and v["fixed"] == G.SABIT and v["daily"].startswith("RAPOR:\nN-Memobot Günlük Rapor")
+    assert s.api.handle("GET", "/api/reports/chatgpt", {"id": "yok"}, None, True, False)[0] == 404

@@ -179,7 +179,7 @@ window.renderRaporReal=async function(){
   await _raporProto();
   const el=document.getElementById('raporBody'), v=window.RAPOR_VIEW; if(!el||!v) return;
   el.querySelectorAll('button[onclick^="raporSendReal"]').forEach(b=>{ const id=(b.getAttribute('onclick').match(/'([^']+)'/)||[])[1];
-    if(id) b.insertAdjacentHTML('beforebegin','<button class="chip2" onclick="nmRapView(\''+esc(id)+'\')">Görüntüle</button> '); });
+    if(id) b.insertAdjacentHTML('beforebegin','<button class="chip2" onclick="nmRapView(\''+esc(id)+'\')">Görüntüle</button> <button class="chip2" onclick="nmRapGpt(\''+esc(id)+'\')">ChatGPT</button> '); });
   const s=v.settings||{}, ap=s.app_password||{};
   const yd=new Date(Date.now()-86400000+3*3600000).toISOString().slice(0,10);
   const box=document.createElement('div');
@@ -190,13 +190,14 @@ window.renderRaporReal=async function(){
     '<div class="togglerow"><span>SMTP sunucu / port</span><span><input id="nmRpHost" value="'+esc(s.smtp_host||'smtp.gmail.com')+'" style="width:150px"> <input id="nmRpPort" type="number" value="'+esc(s.smtp_port||587)+'" style="width:70px"></span></div>'+
     '<div class="togglerow"><span>Günlük saat (İstanbul)</span><span><input id="nmRpTime" value="'+esc(s.daily_time||'00:05')+'" style="width:70px"></span></div>'+
     '<div class="togglerow"><span>E-posta gönderimi</span><span><select id="nmRpOn"><option value="true"'+(s.email_enabled?' selected':'')+'>açık</option><option value="false"'+(s.email_enabled?'':' selected')+'>kapalı</option></select> '+
-      '<label class="mut"><input type="checkbox" id="nmRpAuto"'+(s.auto_send?' checked':'')+'> otomatik</label> <label class="mut"><input type="checkbox" id="nmRpMd"'+(s.attach_md?' checked':'')+'> .md eki</label> <label class="mut"><input type="checkbox" id="nmRpJs"'+(s.attach_json?' checked':'')+'> .json eki</label></span></div>'+
+      '<label class="mut"><input type="checkbox" id="nmRpAuto"'+(s.auto_send?' checked':'')+'> otomatik</label> <label class="mut"><input type="checkbox" id="nmRpMd"'+(s.attach_md?' checked':'')+'> .md eki</label> <label class="mut"><input type="checkbox" id="nmRpJs"'+(s.attach_json?' checked':'')+'> .json eki</label> <label class="mut"><input type="checkbox" id="nmRpGpt"'+(s.attach_chatgpt?' checked':'')+'> ChatGPT şablonu eki</label></span></div>'+
     '<div style="margin:8px 0"><button class="btn" onclick="nmRapSave()">Ayarları kaydet</button></div>'+
     '<div class="togglerow"><span>Uygulama şifresi</span><span>'+(ap.stored?'<span class="pill ok">KAYITLI · '+esc(ap.masked)+'</span>':'<span class="pill off">YOK</span>')+
       ' <input id="nmRpPw" type="password" autocomplete="off" placeholder="16 harf" style="width:150px"> <button class="btn ghost" onclick="nmRapPw(false)">Kaydet</button>'+(ap.stored?' <button class="btn ghost" onclick="nmRapPw(true)">Sil</button>':'')+'</span></div>'+
     (ap.persistent_available===false?'<p class="mut" style="font-size:11px;color:var(--bad)">Güvenli saklama yok: '+esc(ap.persistent_reason)+'</p>':'')+
     '<div class="togglerow"><span>Son SMTP testi</span><span class="mut">'+(s.last_test?(s.last_test.ok?'başarılı':'hata: '+esc(s.last_test.message))+' · '+when(s.last_test.at_ms):'—')+'</span></div>'+
     '<h4 style="margin:12px 0 4px">Elle rapor üret</h4><div><input id="nmRpDay" type="date" value="'+yd+'"> <button class="btn ghost" onclick="nmRapGen()">Üret (yeni sürüm)</button> <span class="mut" style="font-size:11px">zamanlayıcı: bildirim süreci '+(v.process&&v.process.pid_file?'çalışıyor':'— görünmüyor (bekçi başlatır)')+'</span></div>'+
+    '<h4 style="margin:12px 0 4px">ChatGPT günlük yorum şablonu (N7-03)</h4><p class="mut" style="font-size:11.5px">Sabit şemayı ChatGPT\'ye bir kez yapıştır; sonra her gün yalnız günlük bloğu gönder (rapor satırındaki ChatGPT düğmesi). Yalnız metin; hiçbir ayarı değiştirmez.</p><div><button class="btn ghost" onclick="nmRapGpt(\'\')">Sabit şema + en yeni rapor</button></div>'+
     '<div id="nmRpMsg"></div></div><div class="panel" id="nmRapPrev" style="display:none"></div>';
   el.appendChild(box);
 };
@@ -204,7 +205,7 @@ function rpMsg(r,what){ const m=document.getElementById('nmRpMsg');
   if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">'+what+': tamam</div>':'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>'; return r.ok; }
 window.nmRapSave=async()=>{ const b={smtp_host:document.getElementById('nmRpHost').value.trim(),smtp_port:Number(document.getElementById('nmRpPort').value),
   daily_time:document.getElementById('nmRpTime').value.trim(),email_enabled:document.getElementById('nmRpOn').value==='true',
-  auto_send:document.getElementById('nmRpAuto').checked,attach_md:document.getElementById('nmRpMd').checked,attach_json:document.getElementById('nmRpJs').checked};
+  auto_send:document.getElementById('nmRpAuto').checked,attach_md:document.getElementById('nmRpMd').checked,attach_json:document.getElementById('nmRpJs').checked,attach_chatgpt:document.getElementById('nmRpGpt').checked};
   const f=document.getElementById('nmRpFrom').value.trim(), t=document.getElementById('nmRpTo').value.trim(); if(f) b.sender=f; if(t) b.recipient=t;
   if(!confirm('Rapor e-posta ayarları kaydedilsin mi?'+(b.email_enabled?' (gönderim AÇIK)':''))) return;
   const r=await postJSON('/api/reports/settings',b); if(rpMsg(r,'Ayarlar')) renderRaporReal(); };
@@ -216,6 +217,13 @@ window.nmRapGen=async()=>{ const d=document.getElementById('nmRpDay').value; con
 window.nmRapView=async(id)=>{ const v=await fetchJSON('/api/reports/item?id='+encodeURIComponent(id)); const p=document.getElementById('nmRapPrev'); if(!p) return;
   p.style.display=''; p.innerHTML='<h3>'+esc(id)+' <button class="chip2" onclick="this.closest(\'.panel\').style.display=\'none\'">Kapat</button></h3>'+
     (v?'<pre style="white-space:pre-wrap;font-size:11.5px;max-height:520px;overflow:auto">'+esc(v.markdown)+'</pre>':'<p class="mut">VERİ YOK</p>'); p.scrollIntoView({behavior:'smooth'}); };
+window.nmRapGpt=async(id)=>{ const v=await fetchJSON('/api/reports/chatgpt'+(id?'?id='+encodeURIComponent(id):'')); const p=document.getElementById('nmRapPrev'); if(!p) return;
+  p.style.display=''; window.NM_GPT=v;
+  p.innerHTML='<h3>ChatGPT şablonu '+esc((v&&v.version)||'')+' · '+esc((v&&v.period_key)||'rapor yok')+' <button class="chip2" onclick="this.closest(\'.panel\').style.display=\'none\'">Kapat</button></h3>'+
+    (v?'<h4>Sabit şema (bir kez) <button class="chip2" onclick="nmCopy(window.NM_GPT.fixed)">Kopyala</button></h4><pre style="white-space:pre-wrap;font-size:11.5px;max-height:300px;overflow:auto">'+esc(v.fixed)+'</pre>'+
+      '<h4>Günlük blok <button class="chip2" onclick="nmCopy(window.NM_GPT.daily||\'\')">Kopyala</button></h4>'+(v.daily?'<pre style="white-space:pre-wrap;font-size:11.5px;max-height:300px;overflow:auto">'+esc(v.daily)+'</pre>':'<p class="mut">VERİ YOK — önce rapor üret</p>'):'<p class="mut">VERİ YOK</p>');
+  p.scrollIntoView({behavior:'smooth'}); };
+window.nmCopy=async(t)=>{ try{ await navigator.clipboard.writeText(t); }catch(_){ const a=document.createElement('textarea'); a.value=t; document.body.appendChild(a); a.select(); try{document.execCommand('copy');}catch(__){} a.remove(); } };
 /* İstatistik Kütüphanesi (RES · UI-13): statlib SM01–SM35 gerçek yapılandırma + gerçek mumlarda gözlem çıktısı */
 const ST_PILL={MATHEMATICALLY_VALIDATED:'ok',NOT_IMPLEMENTED:'off',READY:'ok',DISABLED:'off',ERROR:'bad',DEGRADED:'warn',INSUFFICIENT_SAMPLE:'warn',
   NOT_EVALUATED:'off',OOS_VALIDATED:'ok',OOS_FAILED:'bad'};

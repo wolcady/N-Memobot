@@ -556,7 +556,10 @@
     "id": "N7-03",
     "task": "ChatGPT günlük yorum şablonu",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI (test)",
+    "branch": "n6-gunluk-risk",
+    "tests": "tests/test_reports.py",
+    "note": "reports/chatgpt.py (sabit şema bir kez + günlük blok); e-posta eki attach_chatgpt (varsayılan KAPALI); /api/reports/chatgpt; UI Rapor Merkezi ChatGPT düğmesi + kopyala"
    },
    {
     "id": "N7-04",
