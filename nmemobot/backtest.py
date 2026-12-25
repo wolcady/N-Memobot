@@ -187,7 +187,7 @@ def run(spec: BacktestSpec) -> dict:
                                                                      "*": [{"notional_cap": 1e12, "mmr": 0.05,
                                                                             "maint_amount": 0}]})))
     eng.add_strategy(ex)
-    eng.add_actor(StrategyHost(StrategyHostConfig(data_dir=str(work), market_context=False)))
+    eng.add_actor(StrategyHost(StrategyHostConfig(data_dir=str(work), market_context=False, reload_s=3600)))
     from nmemobot.universe_hist import Membership
     mem = Membership(spec.universe_data_dir, spec.universe_archive_dir)
     ucov = mem.coverage(t0 // 1_000_000, t1 // 1_000_000, used)

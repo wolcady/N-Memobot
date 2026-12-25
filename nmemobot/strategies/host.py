@@ -70,6 +70,7 @@ class StrategyHostConfig(ActorConfig, frozen=True):
     warmup_extra_bars: int = 5
     allowed: tuple[str, ...] | None = None       # Demo'da çalışmasına izin verilen stratejiler (None = taşınmış hepsi)
     market_context: bool = True                  # S08 funding/OI bağlamı REST'ten (testlerde kapalı)
+    reload_s: int = 10                           # ayar/durum yoklaması (backtest: seyrek; dosya yazımı yavaşlatır)
 
 
 class StrategyHost(Actor):
@@ -92,7 +93,7 @@ class StrategyHost(Actor):
         except Exception as e:  # noqa: BLE001
             self.log.error(f"[STRATEJİ] ayar aktarılamadı: {e}")
         self._reload()
-        self.clock.set_timer("strategy_settings", timedelta(seconds=10), callback=lambda e: self._tick())
+        self.clock.set_timer("strategy_settings", timedelta(seconds=self.config.reload_s), callback=lambda e: self._tick())
 
     def _tick(self) -> None:
         self._reload()
