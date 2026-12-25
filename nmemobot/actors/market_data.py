@@ -713,5 +713,11 @@ class MarketData(Actor):
             tmp = self._status_path.with_suffix(".tmp")
             tmp.write_text(json.dumps(self.status_snapshot(), ensure_ascii=False, indent=1), encoding="utf-8")
             os.replace(tmp, self._status_path)
+            if self.config.shard_index == 0 and self.config.shard_count > 1:
+                # eski adlı sağlık dosyası: tek süreçli bekçi sürümü yeni sürümü doğrularken buna bakar (geçiş)
+                legacy = self._status_path.parent / "feed.json"
+                ltmp = legacy.with_suffix(".ltmp")
+                ltmp.write_text(json.dumps(self.status_snapshot(), ensure_ascii=False, indent=1), encoding="utf-8")
+                os.replace(ltmp, legacy)
         except OSError as e:
             self.log.warning(f"durum dosyası yazılamadı: {e}")
