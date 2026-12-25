@@ -1,0 +1,170 @@
+"""N6 UI-19: UI-V2 uçtan uca (Playwright).  Kabul: envanterdeki her öğe ekranda ve durumu tutuyor; her GERÇEK buton
+gerçek bir istek ya da görünür değişiklik üretir (ölü buton = kırmızı); 1360 + 390 px'te sıfır sayfa hatası ve sıfır
+yatay taşma; backend yokken (file://) sıfır hata ve uydurma sayı yok.  Playwright/Chromium yoksa atlanır."""
+from __future__ import annotations
+
+import json
+import re
+import threading
+from pathlib import Path
+
+import pytest
+
+sync_api = pytest.importorskip("playwright.sync_api")
+
+from ui_e2e_lib import SCAN_JS, goto, keep_fresh, scan, screens, start_server  # noqa: E402
+from ui_fixture import build  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+INV = json.loads((ROOT / "nmemobot" / "ui" / "ui_inventory.json").read_text(encoding="utf-8"))
+INDEX = ROOT / "nmemobot" / "ui" / "static" / "index.html"
+
+
+@pytest.fixture(scope="module")
+def env(tmp_path_factory):
+    d = build(tmp_path_factory.mktemp("uidata"))
+    stop = threading.Event()
+    keep_fresh(d, stop)
+    httpd, url = start_server(d)
+    try:
+        pw = sync_api.sync_playwright().start()
+        browser = pw.chromium.launch()
+    except Exception as e:  # noqa: BLE001
+        httpd.shutdown()
+        pytest.skip(f"Chromium yok: {e}")
+    yield url, browser, d
+    browser.close()
+    pw.stop()
+    httpd.shutdown()
+    stop.set()
+
+
+def _page(browser, url, width):
+    pg = browser.new_page(viewport={"width": width, "height": 900})
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.on("dialog", lambda d: d.dismiss())
+    pg.goto(url)
+    pg.wait_for_timeout(1500)
+    return pg, errs
+
+
+def test_inventory_matches_screen(env):
+    url, browser, _ = env
+    pg, errs = _page(browser, url, 1360)
+    found = scan(pg)
+    inv = {i["id"]: i for i in INV["items"]}
+    missing = sorted(k for k in found if k not in inv)
+    assert not missing, f"envanterde olmayan öğe (tools/ui_inventory.py çalıştırın): {missing[:20]}"
+    wrong = [k for k, v in found.items() if inv[k]["status"] != v["status"]]
+    assert not wrong, f"durum değişti: {wrong[:20]}"
+    gone = [k for k, v in inv.items() if v["status"] != "KALDIRILDI" and k not in found]
+    assert not gone, f"envanterde var, ekranda yok: {gone[:20]}"
+    for v in inv.values():
+        assert v["status"] in ("GERÇEK", "BEKLİYOR", "KALDIRILDI")
+        if v["status"] == "BEKLİYOR":
+            assert v["phase"], v
+    assert not errs, errs
+    pg.close()
+
+
+def test_no_sample_values_anywhere(env):
+    url, browser, _ = env
+    pg, errs = _page(browser, url, 1360)
+    for k in screens(pg):
+        goto(pg, k)
+        t = pg.evaluate("() => document.querySelector('section.scr.on').innerText")
+        assert "ÖRNEK" not in t, f"{k}: ÖRNEK etiketi kaldı"
+    top = pg.evaluate("() => document.getElementById('top').innerText + document.querySelector('.sample-bar').innerText")
+    assert "ÖRNEK" not in top
+    assert not errs, errs
+
+
+@pytest.mark.parametrize("width", [1360, 390])
+def test_every_screen_no_errors_no_overflow(env, width):
+    url, browser, _ = env
+    pg, errs = _page(browser, url, width)
+    for k in screens(pg):
+        goto(pg, k)
+        over = pg.evaluate("() => document.documentElement.scrollWidth > window.innerWidth + 1")
+        assert not over, f"{k} @ {width}px yatay taşma"
+    assert not errs, errs
+    pg.close()
+
+
+@pytest.mark.parametrize("width", [1360, 390])
+def test_offline_backend_shows_no_data_not_fake(env, width):
+    _, browser, _ = env
+    pg, errs = _page(browser, INDEX.as_uri(), width)
+    for k in screens(pg):
+        goto(pg, k, 500)
+        t = pg.evaluate("() => document.querySelector('section.scr.on').innerText")
+        assert not re.search(r"[+-]?\$\d", t), f"{k}: backend yokken para değeri gösterildi"
+        assert not pg.evaluate("() => document.documentElement.scrollWidth > window.innerWidth + 1"), k
+    assert not errs, errs
+    pg.close()
+
+
+def test_every_real_button_does_something(env):
+    """Her GERÇEK ve etkin buton: /api isteği, DOM değişikliği ya da onay penceresi (yazma onaysız gitmez)."""
+    url, browser, d = env
+    pg, errs = _page(browser, url, 1360)
+    reqs, dialogs = [], []
+    pg.on("request", lambda r: reqs.append(r.url) if "/api/" in r.url else None)
+    pg.on("dialog", lambda dl: dialogs.append(dl.message))
+    dead = []
+    for k in screens(pg):
+        goto(pg, k)
+        n = pg.evaluate("() => document.querySelectorAll('section.scr.on button').length")
+        for i in range(n):
+            goto(pg, k, 350)
+            info = pg.evaluate("""(i) => { const b = document.querySelectorAll('section.scr.on button')[i];
+                if (!b) return null; const r = b.getBoundingClientRect();
+                if (b.disabled || r.width === 0 || b.closest('.nm-pending')) return null;
+                window.__mut = 0; if (!window.__mo) { window.__mo = new MutationObserver(m => { window.__mut += m.length; });
+                window.__mo.observe(document.body, {subtree: true, childList: true, attributes: true, characterData: true}); }
+                return b.textContent.trim().slice(0, 40); }""", i)
+            if info is None:
+                continue
+            r0, d0 = len(reqs), len(dialogs)
+            pg.evaluate("(i) => document.querySelectorAll('section.scr.on button')[i].click()", i)
+            pg.wait_for_timeout(250)
+            if len(reqs) == r0 and len(dialogs) == d0 and pg.evaluate("() => window.__mut") == 0:
+                dead.append(f"{k}: {info}")
+            pg.evaluate("document.querySelectorAll('.modal.show').forEach(m=>m.classList.remove('show')); "
+                        "const s=document.getElementById('nmSearch'); if(s) s.remove();")
+    for sel in ("#top .gbtn", "#mdUsd", "#mdR", "#top .srch"):
+        for i in range(pg.evaluate(f"() => document.querySelectorAll('{sel}').length")):
+            r0 = len(reqs)
+            pg.evaluate("() => window.__mut = 0")
+            pg.evaluate(f"(i) => document.querySelectorAll('{sel}')[i].click()", i)
+            pg.wait_for_timeout(300)
+            if len(reqs) == r0 and pg.evaluate("() => window.__mut") == 0:
+                dead.append(f"topbar: {sel}[{i}]")
+            pg.evaluate("document.querySelectorAll('.modal.show').forEach(m=>m.classList.remove('show')); "
+                        "const s=document.getElementById('nmSearch'); if(s) s.remove();")
+    assert not dead, f"ölü buton: {dead}"
+    assert not errs, errs
+    assert not (d / "control" / "kill.flag").exists() and not (d / "control" / "durdur.flag").exists()
+
+
+def test_kill_switch_and_close_from_phone_width(env):
+    """Telefon (390 px): kill switch aç/kapat ve pozisyon kapatma gerçek uca gider (onay adımlarıyla)."""
+    url, browser, d = env
+    pg = browser.new_page(viewport={"width": 390, "height": 844})
+    answers = iter(["telefon", "test notu"])
+    pg.on("dialog", lambda dl: dl.accept(next(answers, "")) if dl.type == "prompt" else dl.accept())
+    pg.goto(url)
+    pg.wait_for_timeout(1200)
+    goto(pg, "kontrol", 1200)
+    pg.evaluate("kontrolToggleKillSwitch(true)")
+    pg.wait_for_timeout(800)
+    assert (d / "control" / "kill.flag").exists()
+    pg.evaluate("kontrolClosePosition('BTCUSDT-PERP.BINANCE-EXEC-1','BTCUSDT')")
+    pg.wait_for_timeout(800)
+    assert (d / "control" / "close" / "BTCUSDT.req").exists()
+    answers = iter(["telefon", "kapat"])
+    pg.evaluate("kontrolToggleKillSwitch(false)")
+    pg.wait_for_timeout(800)
+    assert not (d / "control" / "kill.flag").exists()
+    pg.close()

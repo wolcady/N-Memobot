@@ -33,6 +33,11 @@ jobs:
           cache: pip
           cache-dependency-path: ${{ matrix.lock }}
       - run: python -m pip install -q --require-hashes --no-deps -r ${{ matrix.lock }}
+      - name: UI uçtan uca (Playwright, yalnız Linux; N6 UI-19)
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install -q playwright==1.63.0
+          python -m playwright install --with-deps chromium
       - name: Tam test seti
         run: python -X faulthandler -m pytest -o faulthandler_timeout=300 -rf
       - name: Ayar kontrolü (ağsız)

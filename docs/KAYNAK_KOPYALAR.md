@@ -16,3 +16,5 @@ Kaynak repo: `wolcady/Memobot` (yalnız okunur). Her satır: hedef ← kaynak @ 
 | `nmemobot/universe.py` (build_universe, archive_universe) | `memobot/market.py` | mqtp @ 4513deb | Seçim saf fonksiyon + histerezis (select_members YENİ); abonelik Nautilus'ta |
 | `nmemobot/report_n1.py` (eşikler/metrik adları) | `tools/data001_report.py` | mqtp @ 4513deb | Fikir/eşikler; kod YENİ (kaynak MarketData metrikleri) |
 | `nmemobot/history.py` | `data_agent/bulk.py` + `data_agent/archive.py` (http, plan, checksum) | mqtp @ 4513deb | Tek modül; eski bağımlılıklar çıkarıldı; ağ aşaması basit sınıflandırma |
+| `nmemobot/ui/static/index.html` | `ui/v2.html` | ui-v2 @ fde4a57 | Aynen; yalnız: başlık, köprü betiği etiketi, 4 örnek cümle/etiket metni, Takvim 'Ay' düğmesi işleyici + 'Yıl' BEKLİYOR (N6) |
+| `nmemobot/ui/api.py` (uç adları + JSON şekilleri) | `memobot/api.py` + `UIV2_PLAN.md` uç kataloğu | ui-v2 @ fde4a57 | Şemalar aynı; kod YENİ (N-Memobot dosyalarından) |

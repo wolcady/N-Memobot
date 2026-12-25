@@ -818,7 +818,45 @@ class Api:
         from nmemobot.execution.core import MODES
         return {"modes": self._modes(), "choices": {k: list(v) for k, v in MODES.items()}}
 
+    def system(self, q):
+        """UI-18: bilgisayar kullanımı (psutil; GPU nvidia-smi varsa).  Ölçülemeyen None."""
+        out = {"cpu_pct": None, "ram_pct": None, "disk_pct": None, "gpu_pct": None, "at_ms": now_ms()}
+        try:
+            import psutil
+            out["cpu_pct"] = psutil.cpu_percent(interval=0.2)
+            out["ram_pct"] = psutil.virtual_memory().percent
+            out["disk_pct"] = psutil.disk_usage(str(self.d.resolve().anchor or "/")).percent
+        except Exception:  # noqa: BLE001
+            pass
+        now = time.time()
+        if now - getattr(self, "_gpu_t", 0) > 30:
+            self._gpu_t, self._gpu = now, None
+            try:
+                r = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                                   capture_output=True, text=True, timeout=3)
+                if r.returncode == 0 and r.stdout.strip():
+                    self._gpu = float(r.stdout.strip().splitlines()[0])
+            except (OSError, ValueError, subprocess.SubprocessError):
+                self._gpu = None
+        out["gpu_pct"] = self._gpu
+        return out
+
     # ================================================================== YAZMA
+    def binance_save(self, b, local):
+        """UI-09: Demo anahtarı (yalnız bu bilgisayardan; DPAPI).  Anahtar yanıtta ya da kayıtta yer almaz."""
+        if not local:
+            raise ApiError(403, "anahtar yalnız bu bilgisayardan (127.0.0.1) girilir")
+        k, sec = str(b.get("api_key") or "").strip(), str(b.get("api_secret") or "").strip()
+        if len(k) < 16 or len(sec) < 16:
+            raise ApiError(400, "anahtar/gizli anahtar eksik")
+        from nmemobot.secret_store import SecretStore, SecretStoreError
+        try:
+            info = SecretStore(str(self.cfg.get("secrets_dir") or (self.d / "secrets"))).save("DEMO", k, sec)
+        except SecretStoreError as e:
+            raise ApiError(409, str(e)) from None
+        self._audit({"action": "binance_key_saved", "masked": info.get("masked_key"), "local": local})
+        return {"ok": True, "masked": info.get("masked_key"), "note": "bot yeniden başlatılınca kullanılır"}
+
     def _audit(self, rec: dict) -> None:
         p = self.d / "ui" / "audit.jsonl"
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -1130,7 +1168,7 @@ GET_ROUTES = {
     "/api/binance/status": Api.binance_status, "/api/strategies": Api.strategies,
     "/api/backtest/config": Api.bt_config, "/api/backtest/status": Api.bt_status, "/api/backtest/list": Api.bt_list,
     "/api/backtest/result": Api.bt_result, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
-    "/api/modes": Api.modes,
+    "/api/modes": Api.modes, "/api/system": Api.system,
 }
 POST_ROUTES = {
     "/api/control/kill-switch": Api.kill_switch, "/api/positions/close": Api.close_position,
@@ -1138,4 +1176,5 @@ POST_ROUTES = {
     "/api/risk/limits": Api.limits_save, "/api/control/shutdown": Api.shutdown,
     "/api/strategies/bulk": Api.strategies_bulk, "/api/risk/entry-guards": Api.guards_save,
     "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,
+    "/api/binance/save": Api.binance_save,
 }

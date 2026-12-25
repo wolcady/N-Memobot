@@ -36,6 +36,18 @@ Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, deci
 - Kullanıcı eylemi gerekecek: hedef PC'de geçmiş veri: `gecmis indir --semboller evren` + `gecmis katalog`
   (evren + stratejilerin sembolleri), sonra backtest.
 
+## N6 (UI-V2) — dal `n6-ui` (n2-yurutme'den, 25.12.2026)
+- Çalıştırma: `python -m nmemobot ui` -> http://127.0.0.1:8787/ (ayrı süreç, BELOW_NORMAL; port doluysa açılmaz, ui.port).
+  Telefondan: config.local.yaml `ui: {host: 0.0.0.0}` (yalnız yerel + Tailscale ağı kabul edilir).
+- Bot yazar, UI okur: data/status/execution.json (ExecutionCore, 2 sn), strategies.json (StrategyHost, 10 sn), feed_s*.json,
+  k1.json, data/ledger. UI yazar, bot okur: control/kill.flag, close/*.req, risk/reset.json, durdur.flag (KULLANICI),
+  settings/risk_limits.json, strategy_settings.json (+ _history.jsonl), entry_guards.json, trailing_stop.json,
+  execution_modes.json. Kayıt: data/ui/audit.jsonl. Durdurma anahtarı data/.durdur_token (UI ilk açılışta üretir).
+- Ön yüz: nmemobot/ui/static/index.html (= v2.html, en az değişiklik) + nm_bridge.js (gerçek/BEKLİYOR katmanı).
+- Envanter: nmemobot/ui/ui_inventory.json (tools/ui_inventory.py üretir). Test: tests/test_ui_api.py, tests/test_ui_e2e.py
+  (CI Linux'ta Playwright kurulur; Windows'ta atlanır).
+- Açık kullanıcı kararları: N_TASK_REGISTER.json -> n6_notes.user_decisions_open.
+
 ## Kullanıcı ve çalışma biçimi (MQTP_DEVAM.md + CLAUDE_NOTLAR.md'den aktarıldı, 4513deb)
 - Kullanıcı: wolcady. Yanıtlar **Türkçe**, kısa ve net. Kod yorumları, raporlar, günlük mesajları Türkçe.
 - Token ekonomik çalış: yalnız o işe gereken dosyaları aç; eski repoyu toptan okuma.

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
-<title>Memobot v2 — statik prototip</title>
+<title>N-Memobot · Memobot v2 — statik prototip</title>
 <meta name="claude:search" content="Memobot kripto arayüzü v2 için Orca Investment referanslı prototip: panel, takvim, işlem günlüğü, TradingView tarzı grafik, işlem detay modalı. 20 örnek işlem ile denenebilir. Tüm veriler örnektir.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -893,7 +893,7 @@ body.cs-line .lyr-closeline{display:block}
           <button style="border:1px solid var(--line);border-radius:6px;padding:4px 9px;background:var(--panel2)" onclick="shiftMonthReal(1)">›</button>
           <button class="btn ghost" style="padding:5px 11px;font-size:12px" onclick="gotoTodayReal()">Bugün</button>
         </div>
-        <div class="seg" style="margin:0"><button class="on">Ay</button><button disabled title="Bu prototipte yok">Yıl</button></div>
+        <div class="seg" style="margin:0"><button class="on" onclick="renderTakvim()">Ay</button><span class="nm-pending" data-phase="UI-03 kalan (yıl görünümü)" style="display:inline-flex"><button disabled title="BEKLİYOR · UI-03 kalan (yıl görünümü)">Yıl · BEKLİYOR</button></span></div>
       </div>
       <div class="calgrid2" id="calGrid"></div>
       <div class="callegend">
@@ -918,7 +918,7 @@ body.cs-line .lyr-closeline{display:block}
         <div class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em">Beklenti · Bir İşlem Ne Değer</div>
         <div class="hero-num mv num" id="heroExp" style="margin:6px 0 2px"></div>
         <div class="mut" style="font-size:11.5px;margin-bottom:4px">işlem başına</div>
-        <div class="mut" style="font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;margin-top:10px">NE KADAR EMİN · ÖRNEK DAĞILIM</div>
+        <div class="mut" style="font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;margin-top:10px">NE KADAR EMİN · İŞLEM SONUÇ DAĞILIMI</div>
         <div class="rangebar"><i id="heroRangeI" style="left:50%"></i></div>
         <div style="display:flex;justify-content:space-between;font-size:11px" class="mut"><span id="heroLo"></span><span>0</span><span id="heroHi"></span></div>
         <div class="evbox" style="margin-top:12px" id="heroNote"></div>
@@ -975,7 +975,7 @@ body.cs-line .lyr-closeline{display:block}
       <h3>Edge Gerçek mi? (Bootstrap) <span class="livetag">CANLI</span></h3>
       <div class="mut" style="font-size:12px;margin-bottom:8px" id="bootstrapHead"></div>
       <div id="bootstrapChart"></div>
-      <p class="mut" style="font-size:11px;margin-top:6px">20 örnek işlemden basit yeniden-örnekleme — gerçek sistemde çok daha fazla işlemle istatistiksel olarak güçlenecek.</p>
+      <p class="mut" style="font-size:11px;margin-top:6px">Gerçek kapanmış işlemlerden basit yeniden-örnekleme (bootstrap); işlem sayısı arttıkça güven aralığı daralır.</p>
     </div>
     <div class="perfgrid2">
       <div class="panel"><h3>Başabaş Üzerindeki Marj</h3><div class="mut" style="font-size:12px;margin-bottom:6px" id="marginHead"></div><div id="marginChart"></div></div>
@@ -1044,7 +1044,7 @@ body.cs-line .lyr-closeline{display:block}
   <section class="scr" id="scr-perf-ai">
     <div class="perf-eyebrow">PERFORMANS</div>
     <h2 style="font-size:22px;margin:4px 0 2px">AI Insights <span class="livetag" id="aiLiveTag">CANLI</span></h2>
-    <div class="mut" style="font-size:12.5px;margin-bottom:16px">Orkestratör'ün 20 örnek işlemden çıkardığı gözlemler — gerçek sistemde ajan kayıtlarından üretilecek</div>
+    <div class="mut" style="font-size:12.5px;margin-bottom:16px">Gerçek kapanmış işlemlerden istatistik şablonlarıyla üretilen gözlemler (model yorumu değil)</div>
     <div id="aiInsights"></div>
   </section>
 
@@ -6460,7 +6460,7 @@ async function renderBildHealthReal(force){
       '<button class="btn ghost" style="padding:4px 10px;font-size:11px" onclick="renderBildHealthReal(true)">Yenile</button>'+
     '</div>'+
     (bad.length?bad.map(bildHealthAlertCard).join(''):'<p class="mut" style="font-size:12.5px">Şu an bildirim tetikleyecek bir sağlık sorunu yok (tüm kontroller OK/UNKNOWN).</p>')+
-    '<p class="mut" style="font-size:10.5px;margin-top:8px">Bu liste, bu an itibarıyla gerçek sağlık kontrollerinden ('+'/api/health'+') üretildi — bu, "şimdi gerçekleşse bildirim gönderilirdi" öngörüsüdür. Gerçek Telegram/Chrome gönderimi bu ekranda henüz bağlı değil (aşağıdaki kanal/içerik ayarları hâlâ ÖRNEK).</p>';
+    '<p class="mut" style="font-size:10.5px;margin-top:8px">Bu liste, bu an itibarıyla gerçek sağlık kontrollerinden ('+'/api/health'+') üretildi — bu, "şimdi gerçekleşse bildirim gönderilirdi" öngörüsüdür. Gerçek Telegram/Chrome gönderimi bu ekranda henüz bağlı değil (kanal/içerik ayarları N7-01 + REP-005 fazında).</p>';
 }
 function renderBildirimler(){
   if(!window.BILD) window.BILD=bildDefaultState();
@@ -7115,4 +7115,5 @@ wireJournalFilters();
 renderPano();
 renderTakvim();
 </script>
+<script src="nm_bridge.js"></script>
 </body></html>

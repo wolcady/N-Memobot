@@ -365,115 +365,153 @@
     "id": "UI-01",
     "task": "API köprüsü Actor + HTTP 127.0.0.1:8787",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "nmemobot/ui (api.py, server.py, 'nmemobot ui'); 127.0.0.1:8787, açılışta port kontrolü; ExecutionCore execution.json + StrategyHost strategies.json; test_ui_api.py",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-02",
     "task": "v2.html taşınması",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "v2.html -> nmemobot/ui/static/index.html ('/'), değişiklikler nm_bridge.js'te (örnek fonksiyonlar korunur)",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-03",
     "task": "Ana Sayfa/Takvim/İşlemler/İşlem detayı",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "Ana Sayfa/Takvim/İşlemler/detay: /api/trades (defter), /candles (Binance REST), /decision (risk_decision kaydı). Kalan: Takvim yıl görünümü BEKLİYOR",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-04",
     "task": "Performans",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "Performans 7 alt sayfa defterden; Timing 'Haber Penceresi' BEKLİYOR N4-09",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-05",
     "task": "Risk ekranı",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "Risk ekranı gerçek: limitler, giriş korumaları, takip stopu, modlar, zorunlu kapılar, kayıt geçmişi; kilit açma yalnız 127.0.0.1. Prototipteki genişletilmiş politika alanları BEKLİYOR RISK (KALDIRILDI için kullanıcı onayı)",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-06",
     "task": "Kontrol/Sistem odası",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "22 düğüm; haber/rapor/bulut/tuning/rejim düğümleri BEKLİYOR(faz); acil kontroller gerçek",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-07",
     "task": "Stratejiler",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "strategy_settings.json okuma/yazma + geçmiş (strategy_settings_history.jsonl); T26 hunisi RES",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-08",
     "task": "Backtest + Rapor merkezi",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "Backtest dashboard/manuel: N5 run ayrı süreçte (bt_job, BELOW_NORMAL); kayma bps/trailing/kanıt masası BEKLİYOR; Rapor Merkezi BEKLİYOR N7-01",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-09",
     "task": "Ayarlar",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "Protection (risk_limits.json, yukarı/aşağı, artışta not+onay), Connections maskeli + Demo anahtar girişi (yalnız 127.0.0.1, DPAPI), Kill Switch",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-10",
     "task": "Uzaktan erişim (Tailscale)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "ui.host + Tailscale ağları (100.64/10, fd7a:115c:a1e0::/48); diğer IP 403; POST yalnız JSON + aynı Origin; telefon 390 px testi",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-11",
     "task": "Veri ekranı: evren, abonelik, kalite, K1, defter/likidasyon özellikleri",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "BEKLİYOR",
+    "result": "Veri ekranı ayrı ekran olarak yok; evren/abonelik/kalite/K1 Kontrol düğümlerinde gerçek (/api/scan, /api/data/pipeline, /api/health). Ayrı ekran kararı kullanıcıda",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-12",
     "task": "Bildirimler zengin sürüm (REP-005)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "BEKLİYOR",
+    "result": "N7-01 + REP-005; sağlık tabanlı uyarı paneli gerçek",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-13",
     "task": "İstatistik Kütüphanesi (RES-001/002/008)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "BEKLİYOR",
+    "result": "RES; katalog (/api/stats/models) gerçek gösteriliyor",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-14",
     "task": "Quant Lab (RES + REP-001/002; statik/gerçek kullanıcı kararı)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "BEKLİYOR",
+    "result": "RES + REP-001/002 + kullanıcı kararı (statik/gerçek)",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-15",
     "task": "Ayarlar: Backup / Appearance / Sistem tercihleri (kapsam onayı)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "BEKLİYOR",
+    "result": "kullanıcı kapsam onayı (Backup/Appearance/Sistem)",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-16",
     "task": "LIVE ekranları: canary tavanı, LIVE/DEMO ayrımı, yerel iki adımlı onay",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "BEKLİYOR",
+    "result": "LIVE fazı",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-17",
     "task": "Ana Sayfa alt sayfaları: Equity & Edge, Seasonality, Fees, Timing",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "Equity & Edge, Seasonality, Fees, Timing gerçek işlemlerle (prototip çizimleri, TRADES gerçek veriyle)",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-18",
     "task": "Üst çubuk: Set 1R, Senkronize, $/R, Ara, bağlantı + bilgisayar kullanımı noktaları",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "Set 1R (risk_per_trade_pct, önizleme+onay), Senkronize (önbellek temizle+yenile), $/R, Ara (⌘K), bot bağlantı + CPU/RAM/GPU/disk (/api/system)",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-19",
     "task": "ui_inventory.json + her öğenin Playwright testi; LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI",
+    "result": "nmemobot/ui/ui_inventory.json (tools/ui_inventory.py) + tests/test_ui_e2e.py: envanter=ekran, ölü buton yok, 1360+390 px hata/taşma yok, çevrimdışı sahte değer yok",
+    "branch": "n6-ui"
    },
    {
     "id": "UI-KURAL",
@@ -647,5 +685,16 @@
    "by": "kullanıcı",
    "rule": "ROUND_TRIP PASS olursa aynı gece strategies_enabled=true ile S20 Demo'da başlatılır (önceden onaylı; 26.12 ~04:55)."
   }
- ]
+ ],
+ "n6_notes": {
+  "branch": "n6-ui (n2-yurutme'den; main'e kullanıcı onayıyla)",
+  "inventory_counts": "GERÇEK 346 / BEKLİYOR 37 / KALDIRILDI 0 (25.12.2026)",
+  "user_decisions_open": [
+   "Risk ekranındaki genişletilmiş politika alanları (haftalık/aylık limit, VaR/ES, Kelly...): RISK fazına mı, KALDIRILDI mı",
+   "UI-14 Quant Lab statik mi gerçek mi",
+   "UI-15 kapsamı",
+   "UI-11 ayrı Veri ekranı"
+  ],
+  "found_issue": "nmemobot/strategies/optfilters.py 'from statlib.core import' (nmemobot.statlib olmalı) — opt filtre kullanılırsa ImportError; ayrı düzeltme"
+ }
 }
