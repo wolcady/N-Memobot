@@ -79,8 +79,10 @@ def test_strategies_roster_and_detail(api):
 
 
 def test_pending_phase_endpoints_say_bekliyor(api):
-    code, obj = api.handle("GET", "/api/reports", {}, None, True, False)
-    assert code == 501 and obj["pending_phase"] == "N7-01" and "BEKLİYOR" in obj["error"]
+    from nmemobot.ui.api import PENDING
+    for path, (ph, _) in PENDING.items():
+        code, obj = api.handle("GET", path, {}, None, True, False)
+        assert code == 501 and obj["pending_phase"] == ph and "BEKLİYOR" in obj["error"]
 
 
 def test_kill_switch_close_limits_strategy_writes(api, tmp_path):

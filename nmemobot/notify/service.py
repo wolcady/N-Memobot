@@ -339,9 +339,18 @@ def main(data_dir, secrets_dir=None) -> int:
         psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 10)
     except Exception:  # noqa: BLE001
         pass
+    last_rep = 0.0
     while True:
         try:
             NotifyService(data_dir, secrets_dir=secrets_dir).tick()
         except Exception as e:  # noqa: BLE001 - süreç ayakta kalır
             print(f"[bildirim] hata: {type(e).__name__}: {e}", flush=True)
+        if time.time() - last_rep >= 60:                 # N7-02 günlük rapor zamanlayıcısı (aynı süreç)
+            last_rep = time.time()
+            try:
+                from nmemobot.reports.service import ReportService
+                for x in ReportService(data_dir, secrets_dir=secrets_dir).tick():
+                    print(f"[rapor] {x}", flush=True)
+            except Exception as e:  # noqa: BLE001
+                print(f"[rapor] hata: {type(e).__name__}: {e}", flush=True)
         time.sleep(5)

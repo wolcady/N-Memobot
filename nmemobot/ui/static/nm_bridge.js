@@ -96,8 +96,51 @@ window.nmTu=async function(what,sid,ver){
   await renderBtAuto(); const m=document.getElementById('nmTuMsg');
   if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">Tamam.'+(r.data&&r.data.warning?' '+esc(r.data.warning):'')+'</div>':'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>';
 };
-window.renderRaporReal=function(){ pendingScreen('scr-rapor','Rapor Merkezi','N7-01',
-  'Günlük/haftalık e-posta raporu N-Memobot\'ta henüz yok (eski botta vardı; N7-01 ile taşınacak).'); };
+/* Rapor Merkezi (N7-02): prototipin gerçek ekranı + ayar/üret/görüntüle (gerçek uçlar) */
+const _raporProto=window.renderRaporReal;
+window.renderRaporReal=async function(){
+  const sec=document.getElementById('scr-rapor'); if(!sec) return;
+  if(!document.getElementById('raporBody')) sec.innerHTML='<div id="raporBody"></div>';
+  await _raporProto();
+  const el=document.getElementById('raporBody'), v=window.RAPOR_VIEW; if(!el||!v) return;
+  el.querySelectorAll('button[onclick^="raporSendReal"]').forEach(b=>{ const id=(b.getAttribute('onclick').match(/'([^']+)'/)||[])[1];
+    if(id) b.insertAdjacentHTML('beforebegin','<button class="chip2" onclick="nmRapView(\''+esc(id)+'\')">Görüntüle</button> '); });
+  const s=v.settings||{}, ap=s.app_password||{};
+  const yd=new Date(Date.now()-86400000+3*3600000).toISOString().slice(0,10);
+  const box=document.createElement('div');
+  box.innerHTML='<div class="panel" id="nmRapSet"><h3>E-posta ve zamanlama ayarları <span class="livetag">CANLI</span></h3>'+
+    '<p class="mut" style="font-size:11.5px">Varsayılan KAPALI: rapor her gün '+esc(s.daily_time)+' (İstanbul) üretilir; e-posta yalnız açıkken gider, her gün bir kez (yeniden gönderim açık onayla). Gmail: ana parola değil, 2 adımlı doğrulamayla üretilen uygulama şifresi. Şifre yalnız bu bilgisayardan girilir, DPAPI ile saklanır, hiçbir yerde geri gösterilmez.</p>'+
+    '<div class="togglerow"><span>Gönderen</span><span><input id="nmRpFrom" placeholder="'+esc(s.sender_masked||'ornek@gmail.com')+'" style="width:200px"></span></div>'+
+    '<div class="togglerow"><span>Alıcı</span><span><input id="nmRpTo" placeholder="'+esc(s.recipient_masked||'alici@…')+'" style="width:200px"></span></div>'+
+    '<div class="togglerow"><span>SMTP sunucu / port</span><span><input id="nmRpHost" value="'+esc(s.smtp_host||'smtp.gmail.com')+'" style="width:150px"> <input id="nmRpPort" type="number" value="'+esc(s.smtp_port||587)+'" style="width:70px"></span></div>'+
+    '<div class="togglerow"><span>Günlük saat (İstanbul)</span><span><input id="nmRpTime" value="'+esc(s.daily_time||'00:05')+'" style="width:70px"></span></div>'+
+    '<div class="togglerow"><span>E-posta gönderimi</span><span><select id="nmRpOn"><option value="true"'+(s.email_enabled?' selected':'')+'>açık</option><option value="false"'+(s.email_enabled?'':' selected')+'>kapalı</option></select> '+
+      '<label class="mut"><input type="checkbox" id="nmRpAuto"'+(s.auto_send?' checked':'')+'> otomatik</label> <label class="mut"><input type="checkbox" id="nmRpMd"'+(s.attach_md?' checked':'')+'> .md eki</label> <label class="mut"><input type="checkbox" id="nmRpJs"'+(s.attach_json?' checked':'')+'> .json eki</label></span></div>'+
+    '<div style="margin:8px 0"><button class="btn" onclick="nmRapSave()">Ayarları kaydet</button></div>'+
+    '<div class="togglerow"><span>Uygulama şifresi</span><span>'+(ap.stored?'<span class="pill ok">KAYITLI · '+esc(ap.masked)+'</span>':'<span class="pill off">YOK</span>')+
+      ' <input id="nmRpPw" type="password" autocomplete="off" placeholder="16 harf" style="width:150px"> <button class="btn ghost" onclick="nmRapPw(false)">Kaydet</button>'+(ap.stored?' <button class="btn ghost" onclick="nmRapPw(true)">Sil</button>':'')+'</span></div>'+
+    (ap.persistent_available===false?'<p class="mut" style="font-size:11px;color:var(--bad)">Güvenli saklama yok: '+esc(ap.persistent_reason)+'</p>':'')+
+    '<div class="togglerow"><span>Son SMTP testi</span><span class="mut">'+(s.last_test?(s.last_test.ok?'başarılı':'hata: '+esc(s.last_test.message))+' · '+when(s.last_test.at_ms):'—')+'</span></div>'+
+    '<h4 style="margin:12px 0 4px">Elle rapor üret</h4><div><input id="nmRpDay" type="date" value="'+yd+'"> <button class="btn ghost" onclick="nmRapGen()">Üret (yeni sürüm)</button> <span class="mut" style="font-size:11px">zamanlayıcı: bildirim süreci '+(v.process&&v.process.pid_file?'çalışıyor':'— görünmüyor (bekçi başlatır)')+'</span></div>'+
+    '<div id="nmRpMsg"></div></div><div class="panel" id="nmRapPrev" style="display:none"></div>';
+  el.appendChild(box);
+};
+function rpMsg(r,what){ const m=document.getElementById('nmRpMsg');
+  if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">'+what+': tamam</div>':'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>'; return r.ok; }
+window.nmRapSave=async()=>{ const b={smtp_host:document.getElementById('nmRpHost').value.trim(),smtp_port:Number(document.getElementById('nmRpPort').value),
+  daily_time:document.getElementById('nmRpTime').value.trim(),email_enabled:document.getElementById('nmRpOn').value==='true',
+  auto_send:document.getElementById('nmRpAuto').checked,attach_md:document.getElementById('nmRpMd').checked,attach_json:document.getElementById('nmRpJs').checked};
+  const f=document.getElementById('nmRpFrom').value.trim(), t=document.getElementById('nmRpTo').value.trim(); if(f) b.sender=f; if(t) b.recipient=t;
+  if(!confirm('Rapor e-posta ayarları kaydedilsin mi?'+(b.email_enabled?' (gönderim AÇIK)':''))) return;
+  const r=await postJSON('/api/reports/settings',b); if(rpMsg(r,'Ayarlar')) renderRaporReal(); };
+window.nmRapPw=async(forget)=>{ const i=document.getElementById('nmRpPw'); const v=i?i.value:''; if(i) i.value='';
+  if(!confirm(forget?'Kayıtlı uygulama şifresi silinsin mi (gönderim kapanır)?':'Uygulama şifresi bu bilgisayara şifreli kaydedilsin mi?')) return;
+  const r=await postJSON('/api/reports/password',forget?{forget:true}:{password:v}); if(rpMsg(r,forget?'Şifre silindi':'Şifre')) renderRaporReal(); };
+window.nmRapGen=async()=>{ const d=document.getElementById('nmRpDay').value; const r=await postJSON('/api/reports/generate',{day:d});
+  if(rpMsg(r,'Rapor üretildi '+((r.data&&r.data.report_id)||''))){ await renderRaporReal(); nmRapView(r.data.report_id); } };
+window.nmRapView=async(id)=>{ const v=await fetchJSON('/api/reports/item?id='+encodeURIComponent(id)); const p=document.getElementById('nmRapPrev'); if(!p) return;
+  p.style.display=''; p.innerHTML='<h3>'+esc(id)+' <button class="chip2" onclick="this.closest(\'.panel\').style.display=\'none\'">Kapat</button></h3>'+
+    (v?'<pre style="white-space:pre-wrap;font-size:11.5px;max-height:520px;overflow:auto">'+esc(v.markdown)+'</pre>':'<p class="mut">VERİ YOK</p>'); p.scrollIntoView({behavior:'smooth'}); };
 window.renderLibList=async function(){
   const v=await fetchJSON('/api/stats/models');
   let tbl='<p class="mut" style="font-size:12px;margin-top:10px">Model kataloğu okunamadı — VERİ YOK</p>';
@@ -368,7 +411,7 @@ window.ayarConnectionsReal=async function(){
   body.querySelectorAll('.panel').forEach(p=>{
     const h=p.querySelector('h3'); if(!h) return; const t=h.textContent;
     const map={
-      'Haber':['NEWS (Haber Actor)','Haber kaynakları (resmî RSS/duyuru) Haber Actor ile gelecek; haber kapısı (N4-09) gerçek: Haberler ekranı.'],'Rapor E-postası':['N7-01','E-posta raporu N7-01 ile gelecek.']};
+      'Haber':['NEWS (Haber Actor)','Haber kaynakları (resmî RSS/duyuru) Haber Actor ile gelecek; haber kapısı (N4-09) gerçek: Haberler ekranı.']};
     Object.keys(map).forEach(k=>{ if(t.indexOf(k)===0) p.outerHTML=pendingPanel(t,map[k][0],map[k][1]); });
   });
   const form=document.createElement('div');
@@ -443,8 +486,7 @@ window.renderBtManuelReal=async function(){
 };
 
 /* ---------------- Kontrol: faz bekleyen düğümler ---------------- */
-const NODE_PH={'mail-tg':['/api/reports','N7-02 (e-posta; Telegram gerçek)'],
-  'raporlama':['/api/reports','N7-01'],'piyasa-rejimi':[null,'REG'],'istatistik-kut':[null,'RES (katalog gerçek)']};
+const NODE_PH={'piyasa-rejimi':[null,'REG'],'istatistik-kut':[null,'RES (katalog gerçek)']};
 window.kontrolRealEval=function(id,d){
   const ph=NODE_PH[id];
   if(ph && (ph[0]===null ? (id==='piyasa-rejimi') : NM_PENDING[ph[0]]))

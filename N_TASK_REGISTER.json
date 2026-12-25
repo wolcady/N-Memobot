@@ -545,8 +545,10 @@
     "id": "N7-02",
     "task": "Günlük e-posta raporu",
     "kind": "TAŞI",
-    "status": "BEKLİYOR",
-    "note": "Geçici olarak yok."
+    "status": "YAZILDI (test)",
+    "note": "reports/ (mailer+redact TAŞI, store dosya, daily=Api okuma katmanı, service tek seferlik gönderim/UNCERTAIN/telafi 7 gün); zamanlayıcı bildirim sürecinde; UI Rapor Merkezi + SMTP ayarları gerçek; varsayılan KAPALI",
+    "branch": "n5-rapor-haber",
+    "tests": "tests/test_reports.py"
    },
    {
     "id": "N7-03",

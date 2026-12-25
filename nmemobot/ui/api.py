@@ -45,9 +45,6 @@ RESEARCH = {"S11", "S17", "S19"}       # çok bacaklı / ayrı servis: toplu "ak
 # Henüz yazılmamış fazlara ait uçlar: 501 + pending_phase (UI 'BEKLİYOR · faz' gösterir; sahte değer yok)
 PENDING = {
     "/api/news/sources": ("NEWS (Haber Actor)", "Haber kaynakları (resmî RSS/duyuru) Haber Actor'ü ile gelecek; kapı (N4-09) gerçek"),
-    "/api/reports": ("N7-01", "Günlük rapor / e-posta henüz N-Memobot'ta yok"),
-    "/api/reports/send": ("N7-01", "Rapor gönderimi henüz yok"),
-    "/api/reports/email/test": ("N7-01", "E-posta henüz yok"),
 }
 
 
@@ -1471,6 +1468,63 @@ class Api:
         code, r = self.notifier().find_chats()
         return self._nres(code, r, "notify_chats", local)
 
+    # ---- N7-02 günlük rapor / e-posta
+    def reporter(self):
+        from nmemobot.reports.service import ReportService
+        kw = {"backend": self.cfg["cloud_backend"], "reason": None} if self.cfg.get("cloud_backend") else {}
+        return ReportService(self.d, api=self, secrets_dir=self.cfg.get("secrets_dir"),
+                             smtp_factory=self.cfg.get("smtp_factory"), **kw)
+
+    def reports_view(self, q):
+        return self.reporter().view()
+
+    def report_item(self, q):
+        r = self.reporter().store.get(str(q.get("id") or ""))
+        if r is None:
+            raise ApiError(404, "rapor yok")
+        return r
+
+    def _rep(self, action, local, fn, extra=None):
+        try:
+            r = fn()
+        except (ValueError, KeyError) as e:
+            self._audit({"action": action, "code": 400, "local": local, **(extra or {})})
+            raise ApiError(400, str(e).strip("'")) from None
+        self._audit({"action": action, "code": 200, "local": local, **(extra or {})})
+        return r
+
+    def reports_send(self, b, local):
+        return self._rep("report_send", local, lambda: self.reporter().send(
+            str(b.get("report_id") or ""), trigger="MANUAL", confirm_resend=bool(b.get("confirm_resend"))),
+            {"report_id": b.get("report_id"), "confirm_resend": bool(b.get("confirm_resend"))})
+
+    def reports_test(self, b, local):
+        return self._rep("report_email_test", local, lambda: self.reporter().test_email())
+
+    def reports_settings(self, b, local):
+        keys = ("daily_time", "email_enabled", "sender", "recipient", "smtp_host", "smtp_port", "attach_md", "attach_json", "auto_send")
+        return self._rep("report_settings", local, lambda: self.reporter().update_settings({k: b[k] for k in keys if k in b}),
+                         {"body": {k: b.get(k) for k in keys if k in b and k not in ("sender", "recipient")}})
+
+    def reports_password(self, b, local):
+        if not local:
+            raise ApiError(403, "uygulama şifresi yalnız bu bilgisayardan (127.0.0.1) girilir")
+        if b.get("forget"):
+            return self._rep("report_password_forget", local, lambda: self.reporter().forget_password())
+        return self._rep("report_password", local, lambda: self.reporter().save_password(b.get("password")))
+
+    def reports_generate(self, b, local):
+        from datetime import date as _date
+        from nmemobot.reports.daily import local_day
+
+        def go():
+            day = _date.fromisoformat(b["day"]) if b.get("day") else local_day(now_ms() - 86_400_000)
+            if day > local_day(now_ms()):
+                raise ValueError("gelecek gün için rapor üretilmez")
+            r = self.reporter().generate_daily(day, trigger="MANUAL")
+            return {k: r[k] for k in ("report_id", "period_key", "version", "created_ms")}
+        return self._rep("report_generate", local, go, {"day": b.get("day")})
+
 
 GET_ROUTES = {
     "/api/app": Api.app, "/api/trades": Api.trades, "/api/trades/decision": Api.decision,
@@ -1483,7 +1537,7 @@ GET_ROUTES = {
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
     "/api/news/summary": Api.news_summary, "/api/news/window-perf": Api.news_window_perf,
     "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status,
-    "/api/notify": Api.notify_view,
+    "/api/notify": Api.notify_view, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }
 POST_ROUTES = {
@@ -1498,5 +1552,8 @@ POST_ROUTES = {
     "/api/cloud/plan": Api.cloud_plan, "/api/cloud/sync": Api.cloud_sync,
     "/api/notify/settings": Api.notify_settings, "/api/notify/token": Api.notify_token, "/api/notify/test": Api.notify_test,
     "/api/notify/chats": Api.notify_chats,
+    "/api/reports/send": Api.reports_send, "/api/reports/email/test": Api.reports_test,
+    "/api/reports/settings": Api.reports_settings, "/api/reports/password": Api.reports_password,
+    "/api/reports/generate": Api.reports_generate,
     "/api/binance/save": Api.binance_save, "/api/backup/run": Api.backup_run,
 }

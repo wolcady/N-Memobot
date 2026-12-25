@@ -33,3 +33,7 @@ Kaynak repo: `wolcady/Memobot` (yalnız okunur). Her satır: hedef ← kaynak @ 
 | `.github/workflows/bulut-backtest.yml` | `.github/workflows/otomatik-backtest.yml` | mqtp @ 4513deb | Birleştirme işi yok; hash'li kilit; strateji başına şifreli artifact |
 | `nmemobot/notify/telegram.py` | `notify/telegram.py` | mqtp @ 4513deb | sendPhoto çıkarıldı |
 | `nmemobot/notify/service.py` | `notify/service.py` + `notify/messages.py` (kurallar) | mqtp @ 4513deb | Ayrı süreç (bekçi başlatır); kaynak defter/bekçi/sağlık dosyaları; N7-04 bot yanıt vermiyor eklendi |
+| `nmemobot/reports/redact.py` | `reports/redact.py` | mqtp @ 4513deb | Değişmeden |
+| `nmemobot/reports/mailer.py` | `reports/mailer.py` | mqtp @ 4513deb | Sunucu/port ayarlı; parola N-Memobot güvenli deposu (smtp.cred) |
+| `nmemobot/reports/service.py` | `reports/service.py` | mqtp @ 4513deb | Telemetri/EOD/tanılama yok; dosya kilidiyle süreçler arası tek gönderim; bildirim sürecinde çalışır |
+| `nmemobot/reports/daily.py` (bölüm yapısı) | `reports/daily.py` | mqtp @ 4513deb | İçerik N-Memobot kaynaklarından (UI okuma katmanı) yeniden yazıldı |
