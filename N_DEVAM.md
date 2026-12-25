@@ -162,3 +162,16 @@ Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, deci
 - Kullanıcı eylemi (hedef PC): `gecmis evren-arsivi` + `gecmis indir/katalog` (evren) -> sonra `optimize`; S17/S19 Demo'da açmak için
   izin listesi + multileg_enabled (önce gölge kaydı izlenir). main'e birleştirme: CI yeşil + "pushla".
 - Sıradaki: N5-04 bulut backtest (GitHub Actions), N7 (Telegram/e-posta/Haber Actor), RES/UI-13-14 (Quant Lab), takvim yıl görünümü.
+
+## 25.12 gece — dal `n4-bulut` (n3-strateji-backtest üstünde; main'e GİTMEDİ)
+- N5-04 bulut backtest: `.github/workflows/bulut-backtest.yml` (günlük 01:17 UTC + elle; zamanlanmış koşu yalnız main'de),
+  `cloud/job.py` (aynı optimize kodu; mum + funding data.binance.vision; pencere funding kapsamına çekilir), `cloud/sync.py`
+  (UI süreci 30 dk'da bir çeker -> tuner: kapıdan geçen ONAY BEKLER), `cloud/crypto.py` (AES-256-GCM). Girdiler Actions
+  değişkeni NM_PLAN / NM_INPUTS (commit yok). Kurulum (kullanıcı, bir kez): UI Ayarlar › Bağlantılar › Bulut: token
+  (Actions read + Variables read/write) + "Anahtar üret" -> GitHub Secret NMEMOBOT_RESULT_KEY -> plan gönder -> senkron aç.
+- N7-01 Telegram: `notify/` ayrı süreç `python -m nmemobot bildirim` (bekçi başlatır, `control/bildirim.pid`); varsayılan
+  KAPALI; UI Bildirimler: token (yalnız bu PC), sohbet bul/seç, kategoriler, test. N7-04: feed.json > 120 sn -> "bot yanıt
+  vermiyor" + son pozisyon/stop; düzelince bildirim.
+- Bağımlılık: cryptography 46.0.7 (kilitler yeniden üretildi). UI BEKLİYOR 24.
+- Sıradaki: N7-02 günlük e-posta raporu (eski reports/ TAŞI), Haber Actor (resmî kaynaklar -> data/news/state.json, gölge),
+  RES/UI-13-14 Quant Lab, takvim yıl görünümü, REP-005 drift uyarıları.
