@@ -422,6 +422,34 @@ def cmd_demo_test(args) -> int:
     return 0
 
 
+def cmd_optimize(args) -> int:
+    """N5-03: Otomatik Backtest (Optuna) + kabul kapıları + §9.3 olgunluk.  Hiçbir ayar yazmaz (N5-05 onayı)."""
+    from nmemobot import backtest as B
+    from nmemobot.optimize.runner import optimize
+    from nmemobot.risk.limits import effective
+    s = _settings(args)
+    _below_normal()
+    cat = args.katalog or str((Path(s.paths.archive_dir) if s.paths.archive_dir else s.paths.data_dir / "archive") / "catalog")
+    sdir = s.paths.data_dir / "settings"
+    _sids, syms = B.wanted(sdir, [args.strateji], None)
+    print(f"funding geçmişi alınıyor ({len(syms)} sembol)...")
+    funding = B.fetch_funding(syms, args.baslangic, args.bitis)
+    try:
+        lim = effective(sdir / "risk_limits.json")[0]
+    except Exception:  # noqa: BLE001
+        lim = None
+    spec = B.BacktestSpec(catalog_dir=cat, start=args.baslangic, end=args.bitis, settings_dir=str(sdir),
+                          strategies=[args.strateji], balance_usdt=args.bakiye, funding=funding)
+    res = optimize(spec, args.strateji, args.oos, n_trials=args.deneme, timeout_s=args.sure or None, risk_limits=lim,
+                   out_dir=str(s.paths.data_dir / "tuning"),
+                   on_trial=lambda i, n: print(f"  deneme {i}/{n}", flush=True) if i == 1 or i % 5 == 0 or i == n else None)
+    g, m = res["gates"], res["maturity"]["candidate"]
+    print(f"Kabul kapıları: {g['status']} {g['reasons']}")
+    print(f"§9.3 olgunluk (aday): {m['status']} — " + ", ".join(f"{c['name']}={c['status']}" for c in m["checks"]))
+    print(f"Rapor: {res.get('file')}  (ayar yazılmadı; uygulama 'canlıya al' onayıyla)")
+    return 0
+
+
 def cmd_backtest(args) -> int:
     """N5-01: canlıyla aynı kodla backtest (katalog + kayıtlı ayarlar; ayar dosyaların değişmez)."""
     from nmemobot import backtest as B
@@ -566,6 +594,16 @@ def main(argv=None) -> int:
     bp.add_argument("--katalog", default="")
     bp.add_argument("--puanlari-kaydet", action="store_true", help="koordinatör puan defterini canlıya yaz")
     bp.set_defaults(fn=cmd_backtest)
+    op = sub.add_parser("optimize", help="N5-03 Otomatik Backtest (Optuna) + kapılar")
+    op.add_argument("--strateji", required=True)
+    op.add_argument("--baslangic", required=True)
+    op.add_argument("--oos", required=True, help="dokunulmamış OOS başlangıcı (arama bu tarihten önce)")
+    op.add_argument("--bitis", required=True)
+    op.add_argument("--deneme", type=int, default=50)
+    op.add_argument("--sure", type=int, default=0, help="saniye; sonra yeni deneme başlatılmaz")
+    op.add_argument("--bakiye", type=float, default=5000.0)
+    op.add_argument("--katalog", default="")
+    op.set_defaults(fn=cmd_optimize)
     sub.add_parser("ui", help="UI-V2 arayüzü (127.0.0.1:8787)").set_defaults(fn=cmd_ui)
     run = sub.add_parser("calistir")
     run.add_argument("--sure", type=int, default=0, help="saniye; verilirse sonra temiz kapanır")

@@ -8,3 +8,4 @@ tzdata==2026.6
 psutil==7.2.2
 pytest==9.2.0
 websockets==17.4             # N1: likidasyon akışı (!forceOrder@arr; Nautilus Python adaptöründe yok)
+optuna==4.9.0                # N5-03: Otomatik Backtest / parametre arama (TPE + fANOVA); eski botla aynı kütüphane

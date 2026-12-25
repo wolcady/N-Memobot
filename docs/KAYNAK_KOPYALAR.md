@@ -23,3 +23,5 @@ Kaynak repo: `wolcady/Memobot` (yalnız okunur). Her satır: hedef ← kaynak @ 
 | `nmemobot/risk/engine.py` evaluate_group | `risk_agent/manager.py` reserve_group | mqtp @ 4513deb | Defter = Nautilus hesabı (AccountView); haber/koruma engeli parametre |
 | `nmemobot/execution/groups.py` | `execution_agent/group_engine.py` (güvenlik kuralları) | mqtp @ 4513deb | Borsa çağrıları Nautilus emirleri; durumlar sadeleşti (SUBMITTED/ACTIVE/CLOSING/RECOVERY/CLOSED/FAILED) |
 | `nmemobot/news/policy.py` | `strategy_agent/policy.py` (+ `news_agent/constants.py` affects) | mqtp @ 4513deb | Ayarlar sözlük (eski strategy.policy varsayılanları); mantık aynı |
+| `nmemobot/optimize/{space,perf,validate,study,gates}.py` | `optimizer/*.py` | mqtp @ 4513deb | Import yolları; gates max_pbo 0,2 (§9.3) + maturity(); study fANOVA yoksa PED-ANOVA (sklearn yok) |
+| `nmemobot/optimize/runner.py` | `optimizer/runner.py` (akış) | mqtp @ 4513deb | Motor: nmemobot.backtest.run (Nautilus, tek motor); IS/OOS bölme; ayar yazılmaz |

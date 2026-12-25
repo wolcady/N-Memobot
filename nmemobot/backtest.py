@@ -208,6 +208,7 @@ def run(spec: BacktestSpec) -> dict:
             shutil.copyfile(f, od / f"{name}_{f.name}")
         rep["files"] = str(od / f"{name}.json")
     eng.dispose()
+    shutil.rmtree(work, ignore_errors=True)          # geçici çalışma kopyası (defter out_dir'e kopyalandı)
     return rep
 
 
