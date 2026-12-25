@@ -106,7 +106,8 @@ def read_zip(path: Path) -> bytes:
         raise H.ArchiveError(H.BAD_ZIP, "bozuk zip") from e
 
 
-def to_bars(rows: list[tuple], symbol: str, interval: str, price_prec: int, size_prec: int) -> list:
+def to_bars(rows: list[tuple], symbol: str, interval: str, price_prec: int, size_prec: int,
+            out_skipped: list | None = None) -> list:
     """BinanceBar (canlı Binance kline'ı ile aynı tür): USDT hacmi ve taker alış hacmi dahil (S06 VWAP, S10 CVD)."""
     from nautilus_trader.adapters.binance.common.types import BinanceBar
     from nautilus_trader.model.data import BarType
@@ -114,10 +115,20 @@ def to_bars(rows: list[tuple], symbol: str, interval: str, price_prec: int, size
 
     bt = BarType.from_str(bar_type_str(symbol, interval))
     bars = []
+    too_big = []
     for ot, ct, o, h, low, c, v, qv, cnt, tbb, tbq in rows:
         ts = ct * 1_000_000
+        try:
+            q = Quantity(v, size_prec)
+        except ValueError:
+            # Nautilus standart hassasiyet (Windows) Quantity üst sınırı ~1,84e10: memecoin 1h/4h hacmi aşabilir.
+            # Değer kırpılmaz/uydurulmaz: mum YAZILMAZ (eksik kalır, özette sayılır; strateji o mumu eksik görür).
+            too_big.append(ot)
+            continue
         bars.append(BinanceBar(bt, Price(o, price_prec), Price(h, price_prec), Price(low, price_prec),
-                               Price(c, price_prec), Quantity(v, size_prec), qv, cnt, tbb, tbq, ts, ts))
+                               Price(c, price_prec), q, qv, cnt, tbb, tbq, ts, ts))
+    if out_skipped is not None:
+        out_skipped.extend(too_big)
     return bars
 
 
@@ -136,7 +147,8 @@ def import_klines(dest: Path, catalog_dir: Path, symbols, intervals, precision: 
                 done.add(json.loads(line)["sha256"])
             except (ValueError, KeyError):
                 pass
-    summary = {"files": 0, "bars": 0, "skipped": 0, "unverified": 0, "errors": [], "no_precision": []}
+    summary = {"files": 0, "bars": 0, "skipped": 0, "unverified": 0, "errors": [], "no_precision": [],
+               "qty_max_skipped": {}}
     for sym in symbols:
         if sym not in precision:
             summary["no_precision"].append(sym)
@@ -170,8 +182,17 @@ def import_klines(dest: Path, catalog_dir: Path, symbols, intervals, precision: 
                 new_shas.append((rel, sha))
             if not rows_all:
                 continue
-            bars = to_bars([rows_all[k] for k in sorted(rows_all)], sym, iv, pp, sp)
-            cat.write_data(bars, skip_disjoint_check=True)
+            big: list = []
+            try:
+                bars = to_bars([rows_all[k] for k in sorted(rows_all)], sym, iv, pp, sp, big)
+                cat.write_data(bars, skip_disjoint_check=True)
+            except Exception as e:  # noqa: BLE001 - tek sembol hatası diğerlerini durdurmaz; dosyalar işlenmiş sayılmaz
+                summary["errors"].append({"symbol": sym, "interval": iv, "error": f"{type(e).__name__}: {e}"})
+                log(f"{sym} {iv}: YAZILAMADI ({type(e).__name__}: {e})")
+                continue
+            if big:
+                summary["qty_max_skipped"][f"{sym} {iv}"] = len(big)
+                log(f"{sym} {iv}: {len(big)} mum hacmi Nautilus üst sınırını aştı -> yazılmadı (eksik; uydurma yok)")
             with open(done_path, "a", encoding="utf-8") as fh:
                 for rel, sha in new_shas:
                     fh.write(json.dumps({"file": rel, "sha256": sha, "bars_in_batch": len(bars)}) + "\n")
