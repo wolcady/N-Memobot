@@ -53,6 +53,29 @@ def hist_pct(buckets: list[float], counts: list[int], p: float):
     return float("inf")
 
 
+def boundary_pairs(mism: list[dict]) -> list[tuple[dict, dict]]:
+    """Sınır kayması: aynı coinde ardışık iki kovada eşit ve ters fark (bir aggTrade'in kova sınırındaki ms farkıyla
+    Binance mumunda komşu kovaya yazılması).  İki kovanın toplam hacmi birebir tutar: işlem kaybı/fazlası YOK.
+    Yalnız tam eşit (ham birim) ters farklar eşlenir; tahmin yok."""
+    by = {}
+    mism = [e for e in mism if {"s", "close", "kline_raw", "trades_raw"} <= set(e)]
+    for e in sorted(mism, key=lambda x: (x["s"], x["close"])):
+        by.setdefault(e["s"], []).append(e)
+    pairs = []
+    for evs in by.values():
+        i = 0
+        while i + 1 < len(evs):
+            a, b = evs[i], evs[i + 1]
+            da, db = a["trades_raw"] - a["kline_raw"], b["trades_raw"] - b["kline_raw"]
+            ta, tb = _ts(a["close"]), _ts(b["close"])
+            if da == -db and da != 0 and ta and tb and 0 < (tb - ta).total_seconds() <= 15 * 60:
+                pairs.append((a, b))
+                i += 2
+            else:
+                i += 1
+    return pairs
+
+
 def load_records(metrics_dir: Path, since: datetime | None) -> list[dict]:
     recs = []
     for f in sorted(list(metrics_dir.glob("n1_*.jsonl")) + list(metrics_dir.glob("n1x_*.jsonl"))):
@@ -163,9 +186,12 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
 
     recon_total, recon_match = delta("recon_total"), delta("recon_match")
     mism = [e for e in events if e["kind"] == "recon_mismatch"]
+    boundary = boundary_pairs(mism)
     agg = [e for e in events if e["kind"] == "agg_gap"]
+    recon_ok = (recon_match + 2 * len(boundary)) if recon_total else None
     m = {
-        "recon_match_pct": round(recon_match / recon_total * 100, 3) if recon_total else None,
+        "recon_match_pct": round(recon_ok / recon_total * 100, 3) if recon_total else None,
+        "recon_strict_pct": round(recon_match / recon_total * 100, 3) if recon_total else None,
         "close_to_dec_p95_ms": pct(close_ok, 95), "pkt_to_dec_p95_ms": pct(pkt, 95),
         "loop_lag_p95_ms": loop["p95_ms"], "rss_max_mb": max(rss) if rss else None,
         "symbols_max": max(syms) if syms else None, "gaps_unresolved": pending_last,
@@ -210,6 +236,7 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
                  "unresolved_last": pending_last},
         "dups": sum(1 for e in events if e["kind"] == "dup"),
         "recon": {"total": recon_total, "match": recon_match, "mismatch_events": len(mism),
+                  "boundary_shift_pairs": len(boundary),
                   "worst": sorted(mism, key=lambda e: -abs(e.get("diff_pct") or 0))[:10]},
         "agg_gaps": {"events": len(agg), "missing_trades": sum(e.get("missing", 0) for e in agg),
                      "symbols": sorted({e["s"] for e in agg})[:20]},
@@ -235,7 +262,8 @@ def format_report(rep: dict) -> str:
               f"{b['close_to_dec']['p50_ms']}/{b['close_to_dec']['p95_ms']}/{b['close_to_dec']['max_ms']} ms; "
               f"paket->karar P95 {b['pkt_to_dec']['p95_ms']} ms; Binance kapanış mesajı gecikmesi P95 "
               f"{b['binance_close_msg_delay']['p95_ms']} ms (bilgi, kabulü bozmaz)",
-              f"  mum-aggTrade mutabakatı %{m['recon_match_pct']} ({rep['recon']['match']}/{rep['recon']['total']}); "
+              f"  mum-aggTrade mutabakatı %{m['recon_match_pct']} (birebir %{m.get('recon_strict_pct')} "
+              f"{rep['recon']['match']}/{rep['recon']['total']} + sınır kayması {rep['recon'].get('boundary_shift_pairs', 0)} çift); "
               f"aggTrade kimlik boşluğu {rep['agg_gaps']['events']} olay, {rep['agg_gaps']['missing_trades']} işlem",
               f"  olay döngüsü P95 {rep['loop_lag']['p95_ms']} ms (maks {rep['loop_lag']['max_ms']}); "
               f"tik işleme P95 {rep['tick_lag']['p95_ms']} ms ({rep['tick_lag']['n']} tik)",
