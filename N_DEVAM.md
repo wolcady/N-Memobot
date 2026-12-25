@@ -1,6 +1,6 @@
 # N-Memobot — yeni sohbete devir notu (her faz sonunda güncellenir)
 
-Son güncelleme: **25.12.2026 ~11:30 TSİ** · Canlı (`main` @ 5552ece + n1-zil-fix içerikleri değil): 4 süreçli veri botu (N1 ölçümü 08:08'de başladı).
+Son güncelleme: **25.12.2026 ~22:30 TSİ** (n5-rapor-haber) · Canlı (`main` @ 5552ece + n1-zil-fix içerikleri değil): 4 süreçli veri botu (N1 ölçümü 08:08'de başladı).
 Çalışma dalı: **`n2-yurutme`** (N2 + N3 + N4 + N5-01/02 + rapor düzeltmeleri; CI yeşil; main'e GİTMEDİ).
 Plan: `docs/plan/N-Memobot_Ana_Plan_v2.0.pdf` (erken canlı yolu §9.2, olgunluk eşikleri §9.3, ara hedefler tarihsiz §16).
 Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, decisions, live_gates, milestones).
@@ -175,3 +175,23 @@ Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, deci
 - Bağımlılık: cryptography 46.0.7 (kilitler yeniden üretildi). UI BEKLİYOR 24.
 - Sıradaki: N7-02 günlük e-posta raporu (eski reports/ TAŞI), Haber Actor (resmî kaynaklar -> data/news/state.json, gölge),
   RES/UI-13-14 Quant Lab, takvim yıl görünümü, REP-005 drift uyarıları.
+
+## 25.12 gece-2 — dal `n5-rapor-haber` (n4-bulut üstünde; main'e GİTMEDİ)
+- N7-02 günlük e-posta raporu: `nmemobot/reports/` (mailer+redact TAŞI, store dosya, `daily.py` = UI okuma katmanı, `service.py`
+  tek seferlik gönderim / UNCERTAIN tekrarlanmaz / 7 gün telafi). Zamanlayıcı bildirim sürecinde (60 sn tur). Varsayılan KAPALI.
+  UI Rapor Merkezi: ayar (gönderen/alıcı/SMTP/saat/ekler), uygulama şifresi (yalnız 127.0.0.1, DPAPI `secrets/smtp.cred`), üret/görüntüle/gönder/test.
+- Haber Actor: `news/{parse,rules,constants,sources,engine}.py` TAŞI + `news/actor.py` ayrı süreç `python -m nmemobot haber`
+  (bekçi `ensure_news`). Yazar: `data/news/state.json` (kapı okur), `engine.json`, `events_*.jsonl`, `status/news.json`.
+  Varsayılan KAPALI (UI Ayarlar › Bağlantılar › Haber Kaynakları); Binance WS (anahtarlı) yok. Kapı yine SHADOW.
+- RES/UI-13: İstatistik Kütüphanesi gerçek (SM01-35 mod OFF/OBSERVE/SHADOW, global anahtar, sentetik test). Açık modeller her 15m
+  kapanışında BTC/ETH gerçek mumlarında koşar (`statlib/observe.py`, UI süreci iş parçacığı) -> `data/statlib/observe_*`. Karar yolu OKUMAZ.
+  Kontrol › Piyasa Rejimi = SM18/SM28 gözlemi.
+- UI-14 Quant Lab 6 ekran gerçek: `/api/quant` (champion=canlı ayar, challenger=onay bekleyen; kapılar/olgunluk/PBO/DSR; S11 kararları; sürümler).
+- Takvim yıl görünümü; REP-005 `reports/drift.py` + `/api/drift` + Bildirimler paneli + Telegram kategori "quant" (bildirim süreci 15 dk'da
+  `status/drift.json` yazar) + günlük rapora bölüm.
+- UI BEKLİYOR 24 -> 1 (yalnız Risk › Genişletilmiş risk politikası = RISK fazı, kullanıcı kararı). Testler: test_reports, test_news_actor,
+  test_statlib_observe, test_drift (yerel tam set yeşil; CI her push).
+- Kullanıcı eylemi (birleştirme sonrası, isteğe bağlı): Rapor Merkezi'nde Gmail uygulama şifresi + adresler -> test -> aç;
+  Haber Kaynakları'nı aç (gölge); İstatistik'te global + istenen modeller OBSERVE.
+- Sıradaki: N7-03 ChatGPT yorum şablonu, RISK genişletilmiş politika (VaR/ES, haftalık/aylık limit), N8 Demo koşusu / stratejileri tek
+  seferde açma (kullanıcı kararı), N9 GitHub düzeni. main'e birleştirme: n2-yurutme -> n3 -> n4 -> n5 zinciri CI yeşil + "pushla".
