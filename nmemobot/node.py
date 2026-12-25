@@ -163,13 +163,21 @@ def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
         ))
 
     strategies = []
+    if settings.orders_enabled and shard == 0:                  # stratejiler yalnız ana süreçte (niyet -> ExecutionCore)
+        actors.append(ImportableActorConfig(
+            actor_path="nmemobot.strategies.host:StrategyHost",
+            config_path="nmemobot.strategies.host:StrategyHostConfig",
+            config={"data_dir": str(settings.paths.data_dir),
+                    "settings_import_from": settings.execution.strategy_import_from},
+        ))
     if settings.orders_enabled and shard == 0:                  # emir kapısı yalnız ana süreçte
         ex = settings.execution
         strategies.append(ImportableStrategyConfig(
             strategy_path="nmemobot.execution.core:ExecutionCore",
             config_path="nmemobot.execution.core:ExecutionCoreConfig",
             config={"data_dir": str(settings.paths.data_dir), "risk_import_from": ex.risk_import_from,
-                    "brackets_json": json.dumps(ex.brackets) if ex.brackets else None, "order_id_tag": "001"},
+                    "brackets_json": json.dumps(ex.brackets) if ex.brackets else None, "order_id_tag": "001",
+                    "fetch_brackets": True},
         ))
 
     lg = settings.logging

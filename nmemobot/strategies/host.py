@@ -1,0 +1,198 @@
+"""StrategyHost: taşınan stratejileri ana süreçte (parça 0) çalıştıran Nautilus Actor'ü.
+
+  * Ayar: data/settings/strategy_settings.json (eski botun dosyası ilk açılışta aynen aktarılır; kullanıcı UI'dan
+    değiştirir).  Yalnız active=true ve TAŞINMIŞ stratejiler çalışır; taşınmamış aktif strateji günlüğe yazılır.
+  * Her strateji kendi sembol listesi için KAPANMIŞ 15m Binance mumlarını alır (ısınma: need_15m mum), eksik mumda
+    strateji sıfırlanır (eski tf.py kuralı: mum sentezlenmez).
+  * Çıktılar emir değil NİYETTİR: msgbus "nm.strategy" -> ExecutionCore (Risk, limitler, kill switch).  Strateji
+    Risk'i aşamaz, boyutlandırmaz.
+  * Aynı sembolde aynı anda tek pozisyon (eski max_per_symbol=1): sahip strateji pozisyonun kaynağıdır.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+from datetime import timedelta
+from pathlib import Path
+
+from nautilus_trader.common.actor import Actor
+from nautilus_trader.config import ActorConfig
+from nautilus_trader.model.data import Bar, BarType
+from nautilus_trader.model.identifiers import InstrumentId
+
+from nmemobot.strategies.tf import IV, XBar
+
+PORTED = {"S20_SUPERTREND": "nmemobot.strategies.s20_supertrend:S20Supertrend"}
+
+
+def load_class(path: str):
+    import importlib
+    mod, cls = path.split(":")
+    return getattr(importlib.import_module(mod), cls)
+
+
+def bar_to_xbar(bar: Bar) -> XBar:
+    """Binance kline ts_event = kapanış (açılış + 15 dk - 1 ms ya da + 15 dk): açılış = (ts - 1 ms) kovası."""
+    ts_ms = bar.ts_event // 1_000_000
+    open_ms = (ts_ms - 1) // IV * IV
+    return XBar(open_ms, IV, float(bar.open), float(bar.high), float(bar.low), float(bar.close), float(bar.volume))
+
+
+def import_settings(path: Path, legacy: str | None) -> str | None:
+    if path.exists() or not legacy or not Path(legacy).exists():
+        return None
+    json.loads(Path(legacy).read_text(encoding="utf-8"))       # biçim kontrolü
+    path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(legacy, path)
+    return legacy
+
+
+class StrategyHostConfig(ActorConfig, frozen=True):
+    data_dir: str = "data"
+    settings_import_from: str | None = None
+    warmup_extra_bars: int = 5
+
+
+class StrategyHost(Actor):
+    def __init__(self, config: StrategyHostConfig) -> None:
+        super().__init__(config)
+        self.settings_path = Path(config.data_dir) / "settings" / "strategy_settings.json"
+        self.runners: dict[tuple[str, str], object] = {}      # (strateji, sembol) -> örnek
+        self.last_open: dict[tuple[str, str], int] = {}
+        self._mtime = None
+
+    # ---- ayar
+    def on_start(self) -> None:
+        try:
+            src = import_settings(self.settings_path, self.config.settings_import_from)
+            if src:
+                self.log.warning(f"[STRATEJİ] ayarların eski bottan aynen aktarıldı: {src}")
+        except Exception as e:  # noqa: BLE001
+            self.log.error(f"[STRATEJİ] ayar aktarılamadı: {e}")
+        self._reload()
+        self.clock.set_timer("strategy_settings", timedelta(seconds=10), callback=lambda e: self._reload())
+
+    def on_stop(self) -> None:
+        if "strategy_settings" in self.clock.timer_names:
+            self.clock.cancel_timer("strategy_settings")
+
+    def _reload(self) -> None:
+        m = self.settings_path.stat().st_mtime if self.settings_path.exists() else None
+        if m == self._mtime:
+            return
+        self._mtime = m
+        if m is None:
+            self.log.info("[STRATEJİ] ayar dosyası yok: strateji çalışmıyor")
+            return
+        try:
+            d = json.loads(self.settings_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            self.log.error(f"[STRATEJİ] ayar okunamadı, mevcut stratejiler aynen sürüyor: {e}")
+            return
+        want = {}
+        for sid, cfg in (d.get("strategies") or {}).items():
+            if not cfg.get("active"):
+                continue
+            if sid not in PORTED:
+                self.log.warning(f"[STRATEJİ] {sid} aktif ama henüz taşınmadı (N4): çalışmıyor")
+                continue
+            if cfg.get("timeframe", "15m") != "15m":
+                self.log.warning(f"[STRATEJİ] {sid}: yalnız 15m destekleniyor (gelen {cfg.get('timeframe')})")
+                continue
+            for sym in cfg.get("symbols") or []:
+                want[(sid, sym)] = cfg.get("params") or {}
+        for key in [k for k in self.runners if k not in want]:
+            self.runners.pop(key)
+            self.log.info(f"[STRATEJİ] durdu: {key[0]} {key[1]}")
+        for key, params in want.items():
+            if key in self.runners and getattr(self.runners[key], "_params_src", None) == params:
+                continue
+            sid, sym = key
+            iid = InstrumentId.from_str(f"{sym}-PERP.BINANCE")
+            if self.cache.instrument(iid) is None:
+                self.log.warning(f"[STRATEJİ] {sid} {sym}: instrument yok (listelenmemiş?) — atlandı")
+                continue
+            r = load_class(PORTED[sid])(sym, params, "15m")
+            r._params_src = params
+            self.runners[key] = r
+            self.last_open.pop(key, None)
+            bt = BarType.from_str(f"{sym}-PERP.BINANCE-15-MINUTE-LAST-EXTERNAL")
+            self.subscribe_bars(bt)
+            n = r.need_15m() + self.config.warmup_extra_bars
+            now = self.clock.utc_now()
+            self.request_bars(bt, start=now - timedelta(minutes=15 * n), end=now, limit=min(1500, n))
+            self.log.info(f"[STRATEJİ] başladı: {sid} {sym} (ısınma {n} mum, parametreler {params})")
+
+    # ---- mumlar
+    def on_historical_data(self, data) -> None:
+        if isinstance(data, Bar):
+            self._feed(data, live=False)
+
+    def on_bar(self, bar: Bar) -> None:
+        self._feed(bar, live=True)
+
+    def _feed(self, bar: Bar, live: bool) -> None:
+        sym = bar.bar_type.instrument_id.symbol.value.removesuffix("-PERP")
+        xb = bar_to_xbar(bar)
+        for (sid, s), r in self.runners.items():
+            if s != sym:
+                continue
+            key = (sid, s)
+            last = self.last_open.get(key)
+            if last is not None and xb.open_ms <= last:
+                continue                                    # tekrar / eski mum
+            if last is not None and xb.open_ms != last + IV:
+                self.log.warning(f"[STRATEJİ] {sid} {sym}: mum boşluğu ({last} -> {xb.open_ms}), strateji sıfırlandı")
+                r.reset()
+            self.last_open[key] = xb.open_ms
+            r.tick = float(self.cache.instrument(bar.bar_type.instrument_id).price_increment)
+            out = r.on_bar(xb, {"pos": self._pos_ctx(sym, sid)})
+            if live:
+                self._act(sid, sym, out, xb)
+
+    def _pos_ctx(self, sym: str, sid: str) -> dict | None:
+        iid = InstrumentId.from_str(f"{sym}-PERP.BINANCE")
+        pos = self.cache.positions_open(instrument_id=iid)
+        if not pos:
+            return None
+        p = pos[0]
+        stops = [o for o in self.cache.orders_open(instrument_id=iid)
+                 if o.is_reduce_only and o.order_type.name == "STOP_MARKET"]
+        long_ = p.side.name == "LONG"
+        stop = float(stops[0].trigger_price) if stops else (-1e18 if long_ else 1e18)   # stop yoksa her lehe öneri geçer
+        return {"direction": p.side.name, "stop": stop, "owned": True}
+
+    def _act(self, sid: str, sym: str, out, xb: XBar) -> None:
+        def intent(plan):
+            return {"symbol": sym, "side": plan["direction"], "ref_price": str(plan["entry_ref"]),
+                    "stop_price": str(plan["stop"]), "take_profit": None if plan.get("target_price") is None
+                    else str(plan["target_price"]), "source": sid,
+                    "reason": f"{plan.get('stop_rule', '')} @ {plan.get('tf_bar_open_ms')}"}
+        msg = None
+        if out.reverse and out.plan:
+            msg = {"kind": "reverse", "symbol": sym, "intent": intent(out.plan), "reason": (out.exit or {}).get("reason")}
+        elif out.exit:
+            msg = {"kind": "exit", "symbol": sym, "reason": out.exit.get("reason")}
+        elif out.stop_update is not None:
+            msg = {"kind": "stop", "symbol": sym, "stop": out.stop_update, "src": sid}
+        elif out.result in ("LONG", "SHORT") and out.plan:
+            if out.plan.get("target_r") is not None and out.plan.get("target_price") is None:
+                tr = float(out.plan["target_r"])
+                e, st = float(out.plan["entry_ref"]), float(out.plan["stop"])
+                out.plan["target_price"] = e + (e - st) * tr
+            msg = {"kind": "entry", "symbol": sym, "intent": intent(out.plan)}
+        if msg is not None:
+            self.log.info(f"[STRATEJİ] {sid} {sym}: {msg['kind']} ({out.result}, {out.reason_codes})")
+            self.msgbus.publish(topic="nm.strategy", msg=msg)
+            self._record(sid, sym, out, xb)
+
+    def _record(self, sid: str, sym: str, out, xb: XBar) -> None:
+        d = Path(self.config.data_dir) / "strategy"
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            with open(d / "signals.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"sid": sid, "s": sym, "bar_open_ms": xb.open_ms, **out.to_dict()},
+                                    ensure_ascii=False, default=str) + "\n")
+        except OSError as e:
+            self.log.error(f"[STRATEJİ] sinyal kaydı yazılamadı: {e}")
+

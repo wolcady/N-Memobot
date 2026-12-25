@@ -27,6 +27,7 @@ orders:
   enabled: false
   execution:                       # limitler: data/settings/risk_limits.json (UI / 'limit' komutu, yukarı-aşağı)
     risk_import_from: "C:/Bots/Memobot-Kripto/data/risk_limits.json"   # ilk açılışta kayıtlı ayarların aynen aktarılır
+    strategy_import_from: "C:/Bots/Memobot-Kripto/data/strategy_settings.json"   # strateji ayarların (aynen)
     brackets:                      # bakım marjı kademeleri (tasfiye tamponu); kaynağı yazılı olmalı
       _source: "KONSERVATIF VARSAYIM (Binance tablosu değil): BTC/ETH eski bot 2026-11-23; diğerleri mmr 0.05, 2026-12-25. Gerçek kademeler Demo leverageBracket ile N3-06"
       BTCUSDT: [{notional_cap: 50000, mmr: 0.025, maint_amount: 0}]

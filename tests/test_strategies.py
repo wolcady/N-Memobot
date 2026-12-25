@@ -1,0 +1,89 @@
+"""N4 eşlik testi: taşınan strateji, eski botun koduyla aynı girdide aynı çıktıyı üretir (hedef %100)."""
+import json
+from pathlib import Path
+
+from nmemobot.strategies.s20_supertrend import S20Supertrend
+from nmemobot.strategies.tf import XBar
+
+FIX = json.loads((Path(__file__).parent / "fixtures" / "s20_golden.json").read_text())
+
+
+def run(cls):
+    s = cls("BTCUSDT", {"period": 10, "mult": 3}, "15m")
+    pos, out = None, []
+    for b in FIX["bars"]:
+        r = s.on_bar(XBar(b[0], 900000, b[1], b[2], b[3], b[4]), {"pos": pos})
+        if r.result in ("LONG", "SHORT") and r.plan:
+            pos = {"direction": r.result, "stop": r.plan["stop"]}
+        if r.stop_update is not None and pos:
+            pos["stop"] = r.stop_update
+        out.append([r.result, r.plan and round(r.plan["stop"], 8), r.stop_update and round(r.stop_update, 8),
+                    bool(r.reverse), (r.exit or {}).get("reason")])
+    return out
+
+
+def test_s20_parity_100pct_with_old_bot():
+    got, exp = run(S20Supertrend), FIX["expected"]
+    same = sum(1 for a, b in zip(got, exp) if a == b)
+    assert len(got) == len(exp) == 3000 and same == len(exp), f"eşlik %{same / len(exp) * 100:.2f}"
+    assert sum(1 for x in exp if x[0] in ("LONG", "SHORT")) > 20                  # anlamlı örneklem
+
+
+def test_bar_to_xbar_open_time():
+    from types import SimpleNamespace
+    from nmemobot.strategies.host import bar_to_xbar
+    for ts_ms in (900000 * 5 + 899999, 900000 * 6):                     # Binance T (açılış+899999) ya da +900000
+        b = SimpleNamespace(ts_event=ts_ms * 1_000_000, open=1, high=2, low=0.5, close=1.5, volume=10)
+        assert bar_to_xbar(b).open_ms == 900000 * 5
+
+
+def test_s20_end_to_end_through_risk_on_nautilus(tmp_path):
+    """S20 -> StrategyHost -> msgbus -> ExecutionCore (Risk) -> korumalı emir; takip stopu ve ters çevirme."""
+    import pandas as pd
+    from nautilus_trader.backtest.engine import BacktestEngine, BacktestEngineConfig
+    from nautilus_trader.config import LoggingConfig
+    from nautilus_trader.model.currencies import USDT
+    from nautilus_trader.model.data import Bar, BarType
+    from nautilus_trader.model.enums import AccountType, OmsType
+    from nautilus_trader.model.identifiers import TraderId, Venue
+    from nautilus_trader.model.objects import Money
+    from nautilus_trader.test_kit.providers import TestInstrumentProvider
+    from nmemobot.execution.core import ExecutionCore, ExecutionCoreConfig
+    from nmemobot.strategies.host import StrategyHost, StrategyHostConfig
+
+    (tmp_path / "settings").mkdir()
+    (tmp_path / "settings" / "strategy_settings.json").write_text(json.dumps(
+        {"strategies": {"S20_SUPERTREND": {"active": True, "symbols": ["BTCUSDT"], "timeframe": "15m",
+                                           "params": {"period": 10, "mult": 3}},
+                        "S01_ALPHATREND": {"active": True, "symbols": ["BTCUSDT"]}}}))
+    inst = TestInstrumentProvider.btcusdt_perp_binance()
+    eng = BacktestEngine(BacktestEngineConfig(trader_id=TraderId("BT-001"), logging=LoggingConfig(log_level="ERROR")))
+    eng.add_venue(Venue("BINANCE"), OmsType.NETTING, AccountType.MARGIN, starting_balances=[Money(10000, USDT)],
+                  base_currency=None)
+    eng.add_instrument(inst)
+    bt = BarType.from_str("BTCUSDT-PERP.BINANCE-15-MINUTE-LAST-EXTERNAL")
+    t0 = pd.Timestamp("2026-01-01", tz="UTC").value
+    bars = []
+    for i, (_, o, h, l, c) in enumerate(FIX["bars"][:600]):
+        k = 50000 / 100                                       # fiyat ölçeği BTC'ye
+        ts = t0 + (i + 1) * 900 * 10**9
+        bars.append(Bar(bt, inst.make_price(o * k), inst.make_price(h * k), inst.make_price(l * k),
+                        inst.make_price(c * k), inst.make_qty(100), ts, ts))
+    eng.add_data(bars)
+    ex = ExecutionCore(ExecutionCoreConfig(data_dir=str(tmp_path), repo_tests_path="yok.yaml", brackets_json=json.dumps(
+        {"_source": "test", "*": [{"notional_cap": 1e9, "mmr": 0.025, "maint_amount": 0}]})))
+    eng.add_strategy(ex)
+    eng.add_actor(StrategyHost(StrategyHostConfig(data_dir=str(tmp_path))))
+    ex._kernel_risk_engine = eng.kernel.risk_engine
+    eng.run()
+    ledger = [json.loads(x) for f in (tmp_path / "ledger").glob("*.jsonl") for x in f.read_text().splitlines()]
+    kinds = [r["t"] for r in ledger]
+    subs = [r for r in ledger if r["t"] == "entry_submitted"]
+    assert subs and all(r["src"] == "S20_SUPERTREND" and r["tp"] == "None" for r in subs)   # hedefsiz, korumalı
+    assert kinds.count("stop_update") > 5                                                    # takip stopu
+    sides = {r["side"] for r in subs}
+    assert sides == {"LONG", "SHORT"}                                         # iki yön (stop sonrası ters sinyal)
+    closed = [r for r in ledger if r["t"] == "position_closed"]
+    assert any(r["why"] == "TRAILING_STOP" for r in closed)                    # Supertrend çizgisi takip stopu
+    assert len(subs) >= 3 and "position_closed" in kinds
+    assert (tmp_path / "strategy" / "signals.jsonl").exists()

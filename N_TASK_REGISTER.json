@@ -260,20 +260,22 @@
     "id": "N4-01",
     "task": "Ortak strateji tabanı",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "TAMAM",
+    "note": "nmemobot/strategies/base.py + ind.py + tf.py (eski suite aynen) + host.py"
    },
    {
     "id": "N4-02",
     "task": "S20 Supertrend (ATR 10 × 3)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR",
-    "note": "Ayarlar: kullanıcının data\\strategy_settings.json'u (henüz gelmedi)."
+    "status": "TAMAM (test)",
+    "note": "S20 TAŞI (ind/tf/Base aynen); eşlik %100 (eski kod, 3000 mum, 106 sinyal/965 stop/105 ters); StrategyHost (ana süreç) -> msgbus nm.strategy -> ExecutionCore (Risk); hedefsiz giriş = market + tek MARK stop (OTO); takip stopu yalnız lehine; ters: kapat -> düz -> yeni niyet; ayarlar eski strategy_settings.json'dan aynen; uçtan uca Nautilus testi"
    },
    {
     "id": "N4-03",
     "task": "Eşlik testi aracı",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "TAMAM",
+    "note": "eski koddan üretilen altın çıktı fikstürü (tests/fixtures/*_golden.json) + birebir karşılaştırma testi"
    },
    {
     "id": "N4-04",

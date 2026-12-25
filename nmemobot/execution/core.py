@@ -184,6 +184,30 @@ def fill_vs_reference(side: str, px: Decimal, quote) -> dict:
     return {"ref_bid": str(bid), "ref_ask": str(ask), "slip_bps": round(float(slip), 2)}
 
 
+def entry_with_stop(factory, kw):
+    """Hedefsiz giriş: market giriş (OTO) + tek reduce-only STOP_MARKET (MARK_PRICE).  Stop yalnız giriş dolunca
+    gönderilir (Nautilus contingency yöneticisi); koruma korumasız-pozisyon bekçisiyle de denetlenir."""
+    from nautilus_trader.core.uuid import UUID4
+    from nautilus_trader.model.enums import ContingencyType
+    from nautilus_trader.model.orders import MarketOrder, OrderList, StopMarketOrder
+    olid = factory.generate_order_list_id()
+    eid, sid = factory.generate_client_order_id(), factory.generate_client_order_id()
+    ts = factory._clock.timestamp_ns() if hasattr(factory, "_clock") else 0
+    side = kw["order_side"]
+    opp = OrderSide.SELL if side == OrderSide.BUY else OrderSide.BUY
+    entry = MarketOrder(trader_id=factory.trader_id, strategy_id=factory.strategy_id, instrument_id=kw["instrument_id"],
+                        client_order_id=eid, order_side=side, quantity=kw["quantity"], init_id=UUID4(), ts_init=ts,
+                        time_in_force=TimeInForce.GTC, contingency_type=ContingencyType.OTO, order_list_id=olid,
+                        linked_order_ids=[sid], tags=kw.get("entry_tags"))
+    stop = StopMarketOrder(trader_id=factory.trader_id, strategy_id=factory.strategy_id,
+                           instrument_id=kw["instrument_id"], client_order_id=sid, order_side=opp,
+                           quantity=kw["quantity"], trigger_price=kw["sl_trigger_price"],
+                           trigger_type=TriggerType.MARK_PRICE, init_id=UUID4(), ts_init=ts,
+                           time_in_force=TimeInForce.GTC, reduce_only=True, order_list_id=olid,
+                           parent_order_id=eid)
+    return OrderList(olid, [entry, stop])
+
+
 def mark_price_stop(bracket):
     """nautilus_trader 1.231.0 OrderFactory.bracket STOP_MARKET bacağında sl_trigger_type'ı yok sayıyor
     (factories.pyx: trigger_type=TriggerType.DEFAULT sabit) -> Binance'te workingType=CONTRACT_PRICE (son fiyat) olurdu.
@@ -210,6 +234,7 @@ class ExecutionCoreConfig(StrategyConfig, frozen=True):
     risk_import_from: str | None = None          # ilk açılış: eski botun risk_limits.json'u (kullanıcı ayarları)
     brackets_json: str | None = None             # {"SEMBOL"|"*": [{"notional_cap","mmr","maint_amount"}], "_source": ...}
     control_poll_s: int = 2
+    fetch_brackets: bool = False                 # canlı node'da True (Demo leverageBracket); testlerde ağ yok
     manage_contingent_orders: bool = True        # OUO: stop ya da hedef dolunca diğeri iptal
     repo_tests_path: str = "config/demo_tests.yaml"
 
@@ -235,6 +260,8 @@ class ExecutionCore(Strategy):
         self.guards_path = Path(config.data_dir) / "settings" / "entry_guards.json"
         self.guards = EntryGuards()                    # varsayılan KAPALI (eski bot; kullanıcı dosyası yoksa)
         self._planned_risk: dict[str, tuple[float, str]] = {}   # sembol -> (planlanan risk USDT, kaynak strateji)
+        self._pending_reverse: dict[str, tuple[EntryIntent, int]] = {}
+        self._trailed: set[str] = set()
         self.rejected: list[tuple[EntryIntent, str]] = []
         self.roundtrip: dict | None = None          # {"s", "phase": WAIT_PRICE|OPEN|HOLD|CLOSING, "t"}
         self.modes = dict(DEFAULT_MODES)
@@ -331,9 +358,11 @@ class ExecutionCore(Strategy):
         self._reload_limits()
         self._replay_guards()
         self._risk_update()
-        self._fetch_brackets_bg()
+        if self.config.fetch_brackets:
+            self._fetch_brackets_bg()
         self._apply_kill_switch()
         self._queue_repo_tests()
+        self.msgbus.subscribe(topic="nm.strategy", handler=self._on_strategy_msg)
         from datetime import timedelta
         self.clock.set_timer("exec_control", timedelta(seconds=self.config.control_poll_s), callback=self._on_control)
 
@@ -388,6 +417,7 @@ class ExecutionCore(Strategy):
         self._apply_kill_switch()
         self._watch_positions()
         self._process_manual()
+        self._do_pending_reverse()
         self._roundtrip_step()
         for sym in pending_close_requests(self.control_dir):
             try:
@@ -397,6 +427,58 @@ class ExecutionCore(Strategy):
                     (self.control_dir / CLOSE_DIR / f"{sym}.req").unlink()
                 except OSError:
                     pass
+
+    # ---- StrategyHost -> yürütme (msgbus "nm.strategy"); strateji emir vermez, niyet yayınlar
+    def _on_strategy_msg(self, msg: dict) -> None:
+        try:
+            kind, sym = msg.get("kind"), msg.get("symbol")
+            if kind == "entry":
+                self.submit_entry(intent_from_json(msg["intent"]))
+            elif kind == "stop":
+                self.update_stop(sym, Decimal(str(msg["stop"])), msg.get("src", "?"))
+            elif kind == "exit":
+                self.close_symbol(sym, f"STRATEJI:{msg.get('reason')}")
+            elif kind == "reverse":                   # önce kapat, düz olunca ters niyet (Risk yeniden karar verir)
+                self._pending_reverse[sym] = (intent_from_json(msg["intent"]), self.clock.timestamp_ns())
+                self.close_symbol(sym, f"STRATEJI:{msg.get('reason')}")
+                self._do_pending_reverse()
+        except Exception as e:  # noqa: BLE001
+            self.log.error(f"[STRATEJİ MESAJI] işlenemedi {msg.get('kind')} {msg.get('symbol')}: {e}")
+            self._ledger({"t": "strategy_msg_error", "msg": str(msg)[:300], "why": str(e)})
+
+    def _do_pending_reverse(self) -> None:
+        """Ters çevirme: eski pozisyon kapanıp emirleri temizlenince yeni yön Risk'e gider (30 sn içinde, yoksa düşer)."""
+        now = self.clock.timestamp_ns()
+        for sym, (it, t0) in list(self._pending_reverse.items()):
+            iid = InstrumentId.from_str(f"{sym}-PERP.BINANCE")
+            flat = not self.cache.positions_open(instrument_id=iid)
+            clean = not self.cache.orders_open(instrument_id=iid) and not self.cache.orders_inflight(instrument_id=iid)
+            if flat and clean:
+                self._pending_reverse.pop(sym)
+                self.submit_entry(it)
+            elif (now - t0) / 1e9 > 30:
+                self._pending_reverse.pop(sym)
+                self._ledger({"t": "reverse_expired", "s": sym})
+                self.log.warning(f"[TERS] {sym}: 30 sn'de düz olunmadı, ters giriş yapılmadı")
+
+    def update_stop(self, symbol: str, new_stop: Decimal, src: str) -> bool:
+        """Takip eden stop: yalnız pozisyon LEHİNE (LONG yukarı, SHORT aşağı); mevcut stop emri değiştirilir."""
+        iid = InstrumentId.from_str(f"{symbol}-PERP.BINANCE")
+        pos = self.cache.positions_open(instrument_id=iid, strategy_id=self.id)
+        stops = [o for o in self.cache.orders_open(instrument_id=iid)
+                 if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET]
+        inst = self.cache.instrument(iid)
+        if not pos or not stops or inst is None:
+            return False
+        long_ = pos[0].side.name == "LONG"
+        cur = stops[0].trigger_price.as_decimal()
+        new = round_price(new_stop, inst.price_increment.as_decimal(), side_up=not long_)
+        if (long_ and new <= cur) or (not long_ and new >= cur):
+            return False                                          # gevşetme yok
+        self.modify_order(stops[0], trigger_price=inst.make_price(new))
+        self._trailed.add(symbol)
+        self._ledger({"t": "stop_update", "s": symbol, "old": str(cur), "new": str(new), "src": src})
+        return True
 
     # ---- N2-04 / N2-05: korumasız ve dış pozisyon bekçisi
     def _watch_positions(self) -> None:
@@ -596,13 +678,13 @@ class ExecutionCore(Strategy):
                       sl_order_type=OrderType.STOP_MARKET, sl_trigger_price=inst.make_price(sl),
                       sl_trigger_type=TriggerType.MARK_PRICE, time_in_force=TimeInForce.GTC,
                       entry_tags=[f"src:{it.source}"])
+            self._planned_risk[it.symbol] = (float(dec.detail.get("planned_risk_usdt") or 0), it.source)
             if tp is not None:
                 kw.update(tp_order_type=OrderType.MARKET_IF_TOUCHED, tp_trigger_price=inst.make_price(tp),
                           tp_trigger_type=TriggerType.MARK_PRICE)
-            else:
-                raise IntentRejected("hedef (take_profit) zorunlu: OUO çift olmadan giriş yok")
-            self._planned_risk[it.symbol] = (float(dec.detail.get("planned_risk_usdt") or 0), it.source)
-            bracket = mark_price_stop(self.order_factory.bracket(**kw))
+                bracket = mark_price_stop(self.order_factory.bracket(**kw))
+            else:                                    # hedefsiz strateji (ör. S20: çıkış stop ya da ters sinyal)
+                bracket = entry_with_stop(self.order_factory, kw)
             if self.cache.quote_tick(iid) is None:
                 self.subscribe_quote_ticks(iid)             # N2-10: doluş anındaki mainnet fiyatı için
             self.submit_order_list(bracket)
@@ -657,7 +739,8 @@ class ExecutionCore(Strategy):
         if "ELLE" in tags or "MANUEL" in tags:
             return "MANUAL_CLOSE"
         if o is not None and o.order_type == OrderType.STOP_MARKET:
-            return "INITIAL_STOP"
+            sym = event.instrument_id.symbol.value.removesuffix("-PERP")
+            return "TRAILING_STOP" if sym in self._trailed else "INITIAL_STOP"
         if o is not None and o.order_type == OrderType.TRAILING_STOP_MARKET:
             return "TRAILING_STOP"
         if o is not None and o.order_type == OrderType.MARKET_IF_TOUCHED:
@@ -667,6 +750,7 @@ class ExecutionCore(Strategy):
     def on_position_closed(self, event) -> None:
         sym = event.instrument_id.symbol.value.removesuffix("-PERP")
         why = self.close_reason(event)
+        self._trailed.discard(sym)
         net = float(event.realized_pnl.as_decimal()) if event.realized_pnl is not None else None
         risk, src = self._planned_risk.pop(sym, (None, None))
         t_ms = self.clock.timestamp_ns() // 1_000_000

@@ -95,6 +95,7 @@ class MarketExtrasSettings:
 class ExecutionSettings:
     """Emir yolu yapılandırması.  Limitlerin kendisi data/settings/risk_limits.json'da (kullanıcı, UI)."""
     risk_import_from: str | None = None      # ilk açılış: eski botun risk_limits.json'u (aynen aktarılır)
+    strategy_import_from: str | None = None  # ilk açılış: eski botun strategy_settings.json'u (aynen aktarılır)
     brackets: dict = field(default_factory=dict)   # bakım marjı kademeleri {"SEMBOL"|"*": [...], "_source": "..."}
 
 
@@ -271,6 +272,7 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
     orders_enabled = _bool(_take(o, "enabled", "orders"), "orders.enabled")
     ex_raw = dict(o.pop("execution", None) or {})
     ex = ExecutionSettings(risk_import_from=ex_raw.pop("risk_import_from", None),
+                           strategy_import_from=ex_raw.pop("strategy_import_from", None),
                            brackets=dict(ex_raw.pop("brackets", None) or {}))
     _no_leftovers(ex_raw, "orders.execution")
     for k, v in ex.brackets.items():
