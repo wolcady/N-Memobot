@@ -151,6 +151,24 @@ def cmd_n1_rapor(args) -> int:
     return 0
 
 
+def cmd_n8_kontrol(args) -> int:
+    from nmemobot.report_n8 import format_preflight, preflight
+
+    r = preflight(_settings(args))
+    print(format_preflight(r))
+    return 0 if r["ready"] else 1
+
+
+def cmd_n8_rapor(args) -> int:
+    from nmemobot.report_n8 import format_report, run
+
+    s = _settings(args)
+    rep, path = run(s.paths.data_dir, args.gun)
+    print(format_report(rep))
+    print(f"\nJSON: {path}")
+    return 0
+
+
 def _below_normal() -> None:
     """Ağır yerel iş canlı yolu boğmasın (MQTP_DONANIM kural 1)."""
     try:
@@ -578,6 +596,10 @@ def main(argv=None) -> int:
     rp = sub.add_parser("n1-rapor")
     rp.add_argument("--saat", type=float, default=24.0, help="son kaç saat (varsayılan 24)")
     rp.set_defaults(fn=cmd_n1_rapor)
+    sub.add_parser("n8-kontrol", help="N8: stratejileri tek seferde açma ön kontrolü (salt okunur)").set_defaults(fn=cmd_n8_kontrol)
+    n8 = sub.add_parser("n8-rapor", help="N8: kesintisiz Demo kabul raporu")
+    n8.add_argument("--gun", type=float, default=7.0)
+    n8.set_defaults(fn=cmd_n8_rapor)
     kp = sub.add_parser("kill-switch")
     kp.add_argument("islem", choices=["ac", "kapat", "durum"])
     kp.set_defaults(fn=cmd_kill)

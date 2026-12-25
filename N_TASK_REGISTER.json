@@ -575,7 +575,10 @@
     "id": "N8-01",
     "task": "7 gün kesintisiz Demo",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "HAZIRLIK YAZILDI (test)",
+    "branch": "n6-gunluk-risk",
+    "tests": "tests/test_report_n8.py",
+    "note": "docs/runbooks/N8_DEMO_KOSUSU.md (ön koşul, tek seferde açma, ilk saat, geri dönüş); n8-kontrol (salt okunur ön kontrol) + n8-rapor --gun 7 (kabul tablosu). Koşuyu açma kararı kullanıcının."
    },
    {
     "id": "N8-02",
@@ -587,7 +590,8 @@
     "id": "N8-03",
     "task": "Kapanış raporu",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "BEKLİYOR",
+    "note": "n8-rapor kabul çıktısı temel; eski botla karşılaştırma koşu sonunda"
    },
    {
     "id": "N8-04",
