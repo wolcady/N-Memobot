@@ -82,7 +82,7 @@ class S17CointPairs(Base):
 
 def pair_signal(y, x, p: dict) -> dict:
     """OPT-003 v0 research function (kept for comparison; the OPT-003.1 algorithm is strategy_agent/suite/pairs_s17.py).  y, x: aligned closed prices (oldest first).  Returns the decision with every number."""
-    from statlib.core import engle_granger, zscore
+    from nmemobot.statlib.core import engle_granger, zscore
     import numpy as np
     p = {"train_bars": 500, "z_window": p.get("z_lookback", 100), "z_stop": p.get("stop_z", 4.0), **p}
     n = int(p["train_bars"])
@@ -600,7 +600,7 @@ class S19CrossSectionalMomentum(Base):
 
 def xs_momentum(closes: dict, p: dict) -> dict:
     """OPT-003 v0 single-lookback research function (kept for comparison; OPT-003.1 algorithm: xs_s19.py).  closes: {symbol: [closed prices oldest first]} on the same bar grid."""
-    from statlib.core import cross_sectional_rank
+    from nmemobot.statlib.core import cross_sectional_rank
     lb, sk, k = int(p["lookback_bars"]), int(p["skip_bars"]), int(p["top_k"])
     rets = {}
     for s, c in closes.items():

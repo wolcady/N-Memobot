@@ -123,3 +123,37 @@ def test_s12_s21_parity_100pct_with_old_bot():
         if same != len(exp):
             bad[sid] = round(same / len(exp) * 100, 3)
     assert not bad, f"eşlik bozuk: {bad}"
+
+
+def test_s11_model_core_decides_and_stop_rule():
+    """S11 çekirdeği (eski leadlag aynen): sentetik öncü-gecikmeli evrende model kurulur, 10 dk sınırında karar."""
+    import math
+    import random
+    from nmemobot.strategies import leadlag as LL
+    from nmemobot.strategies.s11_host import cost_round_trip, minute_close_ms, stop_for
+    random.seed(11)
+    p = {"train_minutes": 600, "refit_minutes": 60, "min_symbols": 8, "universe_size": 20, "n_lambda": 5,
+         "volume_window_minutes": 600}
+    eng = LL.LeadLagEngine(p, cost_round_trip())
+    st = LL.MinuteStore(keep_minutes=LL.history_minutes(eng.p) + 400)
+    syms = [f"C{i}USDT" for i in range(12)]
+    T = 1_798_000_200_000 - 1_798_000_200_000 % (10 * LL.MIN)
+    t0 = T - (LL.history_minutes(eng.p) + 30) * LL.MIN
+    px = {s: 100.0 for s in syms}
+    lead = []
+    for k in range((T - t0) // LL.MIN + 1):
+        tau = t0 + k * LL.MIN
+        r0 = random.gauss(0, 0.002)
+        lead.append(r0)
+        for i, s in enumerate(syms):
+            follow = lead[-2] * 0.8 if (i % 2 and len(lead) > 1) else 0.0     # tekler öncüyü 1 dk geriden izler
+            px[s] *= math.exp((r0 if i == 0 else 0) + follow + random.gauss(0, 0.001))
+            st.add(s, tau, px[s], 1e6)
+    eng.fit_now(st, T - 5 * LL.MIN)
+    dec = eng.rebalance(st, T, {})
+    assert dec["status"] in ("DECIDED", "NO_TRADE") and "candidates" in dec
+    assert eng.rebalance(st, T, {})["status"] == "DUPLICATE_REBALANCE"          # sınır bir kez karar verir
+    assert stop_for("LONG", 100.0, 0.004, 2.0, 0.01) == 100.0 - 0.8
+    assert stop_for("SHORT", 100.0, None, 2.0, 0.01) is None                     # σ yok -> işlem yok
+    from types import SimpleNamespace
+    assert minute_close_ms(SimpleNamespace(ts_event=(60_000 * 5 + 59_999) * 1_000_000)) == 60_000 * 6

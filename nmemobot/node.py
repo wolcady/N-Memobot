@@ -171,6 +171,12 @@ def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
                     "settings_import_from": settings.execution.strategy_import_from,
                     "allowed": list(settings.execution.strategies_allowed)},
         ))
+        if "S11_CROSS_CRYPTO_LEAD_LAG" in settings.execution.strategies_allowed:   # 1m evren + ayrı süreçte model
+            actors.append(ImportableActorConfig(
+                actor_path="nmemobot.strategies.s11_host:S11Host",
+                config_path="nmemobot.strategies.s11_host:S11HostConfig",
+                config={"data_dir": str(settings.paths.data_dir)},
+            ))
     if settings.orders_enabled and shard == 0:                  # emir kapısı yalnız ana süreçte
         ex = settings.execution
         strategies.append(ImportableStrategyConfig(
