@@ -7,9 +7,10 @@
   "K3": "S20 Supertrend (ATR 10 × 3)",
   "K4": "Başta Redis yok",
   "RAW_TICKS": "Kullanıcı 25.12.2026: ham tik diske yazılmaz (backtest mumla sorunsuzsa). Mum backtest'i Binance arşivi (klines; taker hacmi dahil -> CVD) ile tam; defter dengesizliği ve likidasyon arşivde birebir olmadığı için yalnız mum başı özetleri kaydediliyor (günde birkaç MB).",
-  "NEWS_GATE": "25.12.2026: haber ajanı yokken Risk NEWS_WAIT uygulamaz (news_ok=True); haber kapısı N4-09 EVENT_GATED_V1 ile bağlanır",
+  "NEWS_GATE": "25.12.2026: N4-09 kapısı varsayılan SHADOW (karar etkilenmez, kayıt); ON yalnız kullanıcı (UI). Haber Actor yokken kapsam UNKNOWN (ON'da WAIT).",
   "N1_LATENCY_GATE": "25.12.2026 kullanıcı: 'mum kapanışı -> karar < 3 sn' kabul ölçütünden çıkarıldı (Binance kapanış mesajı P95 ~3,2 sn, bizim payımız 2,4 ms). Kabul: paket -> karar P95 < 1 sn; Binance gecikmesi raporda bilgi.",
-  "N6_UI": "25.12.2026 kullanıcı: Risk genişletilmiş politika alanları RISK fazına; Quant Lab gerçeğe bağlanacak; UI-15 kapsamı onaylandı (renk/tema değiştirme); UI-11 Veri ekranı planda yazıldığı gibi"
+  "N6_UI": "25.12.2026 kullanıcı: Risk genişletilmiş politika alanları RISK fazına; Quant Lab gerçeğe bağlanacak; UI-15 kapsamı onaylandı (renk/tema değiştirme); UI-11 Veri ekranı planda yazıldığı gibi",
+  "MULTILEG": "25.12.2026: S17/S19 grup yürütmesi execution_modes.multileg_enabled=false varsayılan (gölge); açma yalnız kullanıcı (UI Risk › Çalışma modları)."
  },
  "phases": {
   "N0": [
@@ -296,8 +297,9 @@
     "id": "N4-06",
     "task": "S11–S21",
     "kind": "TAŞI",
-    "status": "KISMİ",
-    "note": "S11 TAŞI: leadlag aynen + S11Host (1m evren akışı ana süreçte, ısınma kuyruğu, ayrı süreçte model, 10 dk karar, COİNLER listesi, σ10 stop) — çekirdek testi; S12-S16/S18/S21 eşlik %100; statlib aynen; xs_s19/pairs_s17 modülleri aynen. KALAN: S17/S19 canlı servisleri (çok bacaklı grup emri: Risk reserve_group + bacak yürütme) — kullanıcı ayarında pasif"
+    "status": "TAMAM (test)",
+    "note": "S11-S21 taşındı. S17/S19: multileg.py (eski multileg_bt döngüsü, eşlik birebir) + GroupHost + ExecutionCore grupları + Risk evaluate_group; varsayılan GÖLGE (multileg_enabled=false)",
+    "branch": "n3-strateji-backtest"
    },
    {
     "id": "N4-07",
@@ -317,7 +319,9 @@
     "id": "N4-09",
     "task": "Haber kapısı EVENT_GATED_V1 karar zincirine (takvim WAIT, yön sınırı, HALTED)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "note": "news/policy.py EVENT_GATED_V1 TAŞI + NewsGate (OFF/SHADOW varsayılan/ON) Risk zincirinde; kaynaklı takvim penceresi; Haber Actor (kaynaklar) NEWS fazında",
+    "branch": "n3-strateji-backtest"
    }
   ],
   "N5": [
@@ -339,7 +343,9 @@
     "id": "N5-03",
     "task": "Optuna + kabul kapıları",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "note": "optimize/ (optimizer TAŞI) tek motor nmemobot.backtest; IS/dokunulmamış OOS; DSR/PBO/tutarlılık; 7 kapı + §9.3 maturity; 'optimize' komutu + UI",
+    "branch": "n3-strateji-backtest"
    },
    {
     "id": "N5-04",
@@ -352,13 +358,17 @@
     "id": "N5-05",
     "task": "Sürüm geçmişi + canlıya al onayı",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "note": "optimize/tuner.py: sürüm, canlıya al/ret/geri al (yalnız kullanıcı, confirm); ayar strategy_settings.json'a yalnız onayla",
+    "branch": "n3-strateji-backtest"
    },
    {
     "id": "N5-06",
     "task": "Hayatta kalma yanlılığı: evren arşiviyle tarihsel üyelik",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "note": "universe_hist.py: canlı arşiv + Binance public 1d'den yeniden kurma (listeden çıkmışlar dahil); backtest raporu + S17/S19 members_fn; 'gecmis evren-arsivi'",
+    "branch": "n3-strateji-backtest"
    }
   ],
   "N6": [
@@ -691,6 +701,7 @@
   "branch": "n6-ui (n2-yurutme'den; main'e kullanıcı onayıyla)",
   "inventory_counts": "GERÇEK 380 / BEKLİYOR 34 / KALDIRILDI 0 (25.12.2026)",
   "user_decisions_open": [],
-  "found_issue": "DÜZELTİLDİ 25.12.2026 (n6-ui): optfilters.py 'from statlib.core' -> 'from nmemobot.statlib.core' (SM06 regresyon, SM02 hacim/fiyat z, HTF REGRESSION); test_optfilters_statlib_paths_import"
+  "found_issue": "DÜZELTİLDİ 25.12.2026 (n6-ui): optfilters.py 'from statlib.core' -> 'from nmemobot.statlib.core' (SM06 regresyon, SM02 hacim/fiyat z, HTF REGRESSION); test_optfilters_statlib_paths_import",
+  "bekliyor_25_12_aksam": "UI BEKLİYOR 34 -> 27 (N4-09, N5-03 bağlandı); kalanlar N7, NEWS kaynakları, RES/UI-13-14, RISK, takvim yıl"
  }
 }

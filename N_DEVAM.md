@@ -145,3 +145,20 @@ Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, deci
 - n6-ui (UI-V2) kullanıcı onayıyla n2-yurutme'ye birleşti (a15120d, CI yeşil). 04:35 gönderimi main'e UI'yı da götürür.
 - Gece işleri bu sohbete bağlı (04:15 N1 raporu, 04:35 RT-001 + main, 04:55 S20 aç). Yeni sohbet bunlara dokunmaz; yeni işler yeni görev dalında (n3-...) n2-yurutme üstünde.
 - Sıradaki: S17/S19 canlı servisleri (çok bacaklı), N4-09 haber kapısı, N5-03 Optuna/kapılar, N5-05/06; UI BEKLİYOR 34 öğe bu fazlarla dolar.
+
+## 25.12 akşam — dal `n3-strateji-backtest` (n2-yurutme c297e73 üstünde; main'e GİTMEDİ)
+- N4-06 S17/S19: `strategies/multileg.py` (eski multileg_bt döngüsü; `tests/test_multileg.py` eşlik birebir, felaket stopu dahil),
+  `strategies/group_host.py` (1h mum, saat kapanışı + 20 sn; gölge kaydı `data/strategy/groups_shadow.jsonl`, durum `status/groups.json`),
+  `execution/groups.py` (tek Risk kararı `risk.engine.evaluate_group`, bacak başına MARK stop, kurtarma, `execution/groups.json`).
+  Varsayılan GÖLGE: `execution_modes.multileg_enabled=false` (UI Risk › Çalışma modları). Node: izin listesinde S17/S19 varsa GroupHost.
+- N4-09: `news/policy.py` (EVENT_GATED_V1 TAŞI) + `news/gate.py` (`settings/news_gate.json`: OFF / SHADOW varsayılan / ON).
+  Haber Actor (kaynaklar) yok -> kapsam UNKNOWN (ON'da WAIT). Kaynaklı takvim penceresi UI'dan. Kayıt `data/news/gate_*.jsonl`.
+- N5-03: `optimize/` + `python -m nmemobot optimize --strateji S --baslangic A --oos O --bitis B --deneme N` (ayar yazmaz).
+- N5-05: `optimize/tuner.py` (sürüm, canlıya al/ret/geri al; yalnız kullanıcı). N5-06: `universe_hist.py` +
+  `python -m nmemobot gecmis evren-arsivi --baslangic 2024-01-01` (listeden çıkmışlar dahil tarihsel ilk 100).
+- Backtest: ExecutionCore control_poll_s=60 (hız), geçici klasör silinir, rapora `universe` (survivorship durumu).
+- UI: Otomatik Backtest, Haber kapısı, Haber penceresi içi/dışı, Kontrol düğümleri gerçek; BEKLİYOR 34 -> 27.
+- Bağımlılık: optuna 4.9.0 (kilitler yeniden üretildi; diğer sürümler değişmedi). sklearn yok -> önem PED-ANOVA.
+- Kullanıcı eylemi (hedef PC): `gecmis evren-arsivi` + `gecmis indir/katalog` (evren) -> sonra `optimize`; S17/S19 Demo'da açmak için
+  izin listesi + multileg_enabled (önce gölge kaydı izlenir). main'e birleştirme: CI yeşil + "pushla".
+- Sıradaki: N5-04 bulut backtest (GitHub Actions), N7 (Telegram/e-posta/Haber Actor), RES/UI-13-14 (Quant Lab), takvim yıl görünümü.
