@@ -894,7 +894,7 @@ body.cs-line .lyr-closeline{display:block}
           <button style="border:1px solid var(--line);border-radius:6px;padding:4px 9px;background:var(--panel2)" onclick="shiftMonthReal(1)">›</button>
           <button class="btn ghost" style="padding:5px 11px;font-size:12px" onclick="gotoTodayReal()">Bugün</button>
         </div>
-        <div class="seg" style="margin:0"><button class="on" onclick="renderTakvim()">Ay</button><span class="nm-pending" data-phase="UI-03 kalan (yıl görünümü)" style="display:inline-flex"><button disabled title="BEKLİYOR · UI-03 kalan (yıl görünümü)">Yıl · BEKLİYOR</button></span></div>
+        <div class="seg" style="margin:0"><button class="on" onclick="nmCalMode('month')">Ay</button><button onclick="nmCalMode('year')">Yıl</button></div>
       </div>
       <div class="calgrid2" id="calGrid"></div>
       <div class="callegend">

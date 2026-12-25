@@ -1,10 +1,10 @@
 {
  "meta": {
-  "generated_utc": "2026-12-25T17:54:50+00:00",
+  "generated_utc": "2026-12-25T18:03:44+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 508,
-   "BEKLİYOR": 3
+   "GERÇEK": 513,
+   "BEKLİYOR": 1
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -1465,7 +1465,7 @@
    "label": "Kaydet",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/notify, POST /api/notify/*"
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
   },
   {
    "id": "bildirimler/button/Sohbet bul",
@@ -1474,7 +1474,7 @@
    "label": "Sohbet bul",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/notify, POST /api/notify/*"
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
   },
   {
    "id": "bildirimler/button/Tercihleri kaydet",
@@ -1483,7 +1483,7 @@
    "label": "Tercihleri kaydet",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/notify, POST /api/notify/*"
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
   },
   {
    "id": "bildirimler/button/Test mesajı",
@@ -1492,7 +1492,7 @@
    "label": "Test mesajı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/notify, POST /api/notify/*"
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
   },
   {
    "id": "bildirimler/button/Yenile",
@@ -1501,7 +1501,7 @@
    "label": "Yenile",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/notify, POST /api/notify/*"
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
   },
   {
    "id": "bildirimler/input/checkbox",
@@ -1510,7 +1510,7 @@
    "label": "checkbox",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/notify, POST /api/notify/*"
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
   },
   {
    "id": "bildirimler/input/nmTgOn",
@@ -1519,7 +1519,7 @@
    "label": "nmTgOn",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/notify, POST /api/notify/*"
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
   },
   {
    "id": "bildirimler/input/nmTgTok",
@@ -1528,7 +1528,7 @@
    "label": "nmTgTok",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/notify, POST /api/notify/*"
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
   },
   {
    "id": "bildirimler/panel/Bildirimler",
@@ -1537,7 +1537,7 @@
    "label": "Bildirimler",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/notify, POST /api/notify/*"
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
   },
   {
    "id": "bildirimler/panel/Gerçek Uyarılar · Sağlık Tabanlı",
@@ -1546,16 +1546,43 @@
    "label": "Gerçek Uyarılar · Sağlık Tabanlı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/notify, POST /api/notify/*"
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/panel/Onay adayları (#)",
+   "screen": "bildirimler",
+   "kind": "panel",
+   "label": "Onay adayları (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
   },
   {
    "id": "bildirimler/panel/Onay adayı / drift uyarıları",
    "screen": "bildirimler",
    "kind": "panel",
    "label": "Onay adayı / drift uyarıları",
-   "status": "BEKLİYOR",
-   "phase": "REP-005",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/panel/Sapma uyarıları (#)",
+   "screen": "bildirimler",
+   "kind": "panel",
+   "label": "Sapma uyarıları (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/panel/Strateji karşılaştırması (canlı #g ↔ referans OOS)",
+   "screen": "bildirimler",
+   "kind": "panel",
+   "label": "Strateji karşılaştırması (canlı #g ↔ referans OOS)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
   },
   {
    "id": "bildirimler/panel/Telegram kanalı, olay tercihleri",
@@ -1564,7 +1591,7 @@
    "label": "Telegram kanalı, olay tercihleri",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/notify, POST /api/notify/*"
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
   },
   {
    "id": "bildirimler/screen",
@@ -1573,7 +1600,7 @@
    "label": "bildirimler",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/notify, POST /api/notify/*"
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
   },
   {
    "id": "dash-timing/button/▦ Chart Library",
@@ -4300,7 +4327,7 @@
    "label": "Ay",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades (ay + yıl görünümü)"
   },
   {
    "id": "takvim/button/Bugün",
@@ -4309,16 +4336,16 @@
    "label": "Bugün",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades (ay + yıl görünümü)"
   },
   {
-   "id": "takvim/button/Yıl · BEKLİYOR",
+   "id": "takvim/button/Yıl",
    "screen": "takvim",
    "kind": "button",
-   "label": "Yıl · BEKLİYOR",
-   "status": "BEKLİYOR",
-   "phase": "UI-03 kalan (yıl görünümü)",
-   "source": null
+   "label": "Yıl",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
   },
   {
    "id": "takvim/button/‹",
@@ -4327,7 +4354,7 @@
    "label": "‹",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades (ay + yıl görünümü)"
   },
   {
    "id": "takvim/button/›",
@@ -4336,7 +4363,7 @@
    "label": "›",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades (ay + yıl görünümü)"
   },
   {
    "id": "takvim/card/Ort. Negatif Gün",
@@ -4345,7 +4372,7 @@
    "label": "Ort. Negatif Gün",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades (ay + yıl görünümü)"
   },
   {
    "id": "takvim/card/Ort. Pozitif Gün",
@@ -4354,7 +4381,7 @@
    "label": "Ort. Pozitif Gün",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades (ay + yıl görünümü)"
   },
   {
    "id": "takvim/card/Pozitif Gün",
@@ -4363,7 +4390,7 @@
    "label": "Pozitif Gün",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades (ay + yıl görünümü)"
   },
   {
    "id": "takvim/card/İşlem Günü Başına Ort.",
@@ -4372,7 +4399,7 @@
    "label": "İşlem Günü Başına Ort.",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades (ay + yıl görünümü)"
   },
   {
    "id": "takvim/panel/Bu Ay",
@@ -4381,7 +4408,7 @@
    "label": "Bu Ay",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades (ay + yıl görünümü)"
   },
   {
    "id": "takvim/panel/Haftanın Gününe Göre",
@@ -4390,7 +4417,7 @@
    "label": "Haftanın Gününe Göre",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades (ay + yıl görünümü)"
   },
   {
    "id": "takvim/panel/Takvim",
@@ -4399,7 +4426,7 @@
    "label": "Takvim",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades (ay + yıl görünümü)"
   },
   {
    "id": "takvim/screen",
@@ -4408,7 +4435,7 @@
    "label": "takvim",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades (ay + yıl görünümü)"
   },
   {
    "id": "topbar/button/$",

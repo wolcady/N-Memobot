@@ -656,6 +656,10 @@ class Api:
                 "note": "Champion = canlıdaki ayar (strategy_settings.json; onaylı sürüm), challenger = kapıdan geçip onay bekleyen sürüm. "
                         "Hiçbir şey burada değiştirilmez; canlıya alma yalnız Otomatik Backtest ekranında kullanıcı onayıyla."}
 
+    def drift_view(self, q):
+        from nmemobot.reports.drift import compute
+        return compute(self)
+
     def stats_apply(self, b, local):
         by = str(b.get("by") or "").strip() or "kullanıcı (UI)"
         body = {k: b[k] for k in ("global_enabled", "models", "links", "cascade", "confirm") if k in b}
@@ -1654,7 +1658,7 @@ GET_ROUTES = {
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
     "/api/news/summary": Api.news_summary, "/api/news/sources": Api.news_sources, "/api/news/window-perf": Api.news_window_perf,
     "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status,
-    "/api/notify": Api.notify_view, "/api/quant": Api.quant, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item,
+    "/api/notify": Api.notify_view, "/api/quant": Api.quant, "/api/drift": Api.drift_view, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }
 POST_ROUTES = {

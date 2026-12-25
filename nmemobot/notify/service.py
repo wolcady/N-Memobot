@@ -28,7 +28,7 @@ TAG = "TELEGRAM"
 FEED_STALE_S = 120
 CATEGORIES = {"trade": ("İşlemler (giriş / kapanış)", True), "risk": ("Risk ve kill switch", True),
               "system": ("Sistem (bekçi, güncelleme, limit hatası)", True), "health": ("Sağlık (bot yanıt vermiyor, korumasız)", True),
-              "rejects": ("Reddedilen niyetler", False)}
+              "rejects": ("Reddedilen niyetler", False), "quant": ("Onay adayı / sapma (drift)", True)}
 DEFAULT = {"enabled": False, "chat_id": None, "chat_label": None,
            "categories": {k: v[1] for k, v in CATEGORIES.items()}}
 
@@ -255,7 +255,30 @@ class NotifyService:
                     det = {k: v for k, v in e.items() if k not in ("kind", "at_ms", "tail")}
                     self._enqueue(f"B:{e.get('at_ms')}:{e.get('kind')}", "system", f"{lbl}: {json.dumps(det, ensure_ascii=False)[:300]}")
                     self.state["bekci_seen_ms"] = max(self.state.get("bekci_seen_ms") or 0, e.get("at_ms", 0))
+        self._quant(first_run)
         self._health()
+
+    def _quant(self, first_run: bool) -> None:
+        """REP-005: data/status/drift.json (bildirim süreci 15 dk'da bir yazar) -> yeni onay adayı / sapma uyarısı."""
+        try:
+            dr = json.loads((self.d / "status" / "drift.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        day = time.strftime("%Y-%m-%d", time.gmtime((dr.get("at_ms") or 0) / 1000))
+        seen = self.state.setdefault("quant_seen", [])
+        items = [(f"C:{c.get('strategy_id')}:{c.get('version')}",
+                  f"🧪 ONAY ADAYI {c.get('strategy_id')} v{c.get('version')} · OOS net % {_f(c.get('oos_net_pct'), 2)} · olgunluk "
+                  f"{c.get('maturity') or '—'}\nCanlıya alma yalnız UI › Otomatik Backtest (kullanıcı onayı)") for c in dr.get("candidates") or []]
+        items += [(f"D:{day}:{a.get('strategy_id')}:{a.get('code')}",
+                   f"📉 SAPMA {a.get('strategy_id')}: {a.get('code')} — {a.get('detail')} (referans: {a.get('ref_source') or '—'})")
+                  for a in dr.get("alerts") or []]
+        for eid, text in items:
+            if eid in seen:
+                continue
+            if not first_run:
+                self._enqueue(eid, "quant", text)
+            seen.append(eid)
+        del seen[:-300]
 
     def _health(self) -> None:
         """N7-04: feed.json bayatsa 'bot yanıt vermiyor' (son bilinen açık pozisyonlar + stop); düzelince bildirim."""
@@ -332,6 +355,18 @@ class NotifyService:
         return n
 
 
+def write_drift(data_dir) -> dict:
+    from nmemobot.reports.drift import compute
+    from nmemobot.ui.api import Api
+    doc = compute(Api(data_dir))
+    p = Path(data_dir) / "status" / "drift.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, default=str), encoding="utf-8")
+    os.replace(tmp, p)
+    return doc
+
+
 def main(data_dir, secrets_dir=None) -> int:
     """Süreç döngüsü (bekçi başlatır).  Ayar dosyası her turda yeniden okunur."""
     try:
@@ -339,7 +374,7 @@ def main(data_dir, secrets_dir=None) -> int:
         psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 10)
     except Exception:  # noqa: BLE001
         pass
-    last_rep = 0.0
+    last_rep = last_drift = 0.0
     while True:
         try:
             NotifyService(data_dir, secrets_dir=secrets_dir).tick()
@@ -353,4 +388,10 @@ def main(data_dir, secrets_dir=None) -> int:
                     print(f"[rapor] {x}", flush=True)
             except Exception as e:  # noqa: BLE001
                 print(f"[rapor] hata: {type(e).__name__}: {e}", flush=True)
+        if time.time() - last_drift >= 900:              # REP-005 sapma/onay adayı durumu (15 dk)
+            last_drift = time.time()
+            try:
+                write_drift(data_dir)
+            except Exception as e:  # noqa: BLE001
+                print(f"[drift] hata: {type(e).__name__}: {e}", flush=True)
         time.sleep(5)

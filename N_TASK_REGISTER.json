@@ -394,7 +394,7 @@
     "task": "Ana Sayfa/Takvim/İşlemler/İşlem detayı",
     "kind": "TAŞI",
     "status": "YAZILDI",
-    "result": "Ana Sayfa/Takvim/İşlemler/detay: /api/trades (defter), /candles (Binance REST), /decision (risk_decision kaydı). Kalan: Takvim yıl görünümü BEKLİYOR",
+    "result": "Ana Sayfa/Takvim/İşlemler/detay: /api/trades (defter), /candles (Binance REST), /decision (risk_decision kaydı). Kalan: Takvim yıl görünümü BEKLİYOR · Yıl görünümü (12 ay ısı haritası, ay/yıl özeti) gerçek (n5)",
     "branch": "n6-ui"
    },
    {
@@ -465,9 +465,10 @@
     "id": "UI-12",
     "task": "Bildirimler zengin sürüm (REP-005)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR",
-    "result": "N7-01 + REP-005; sağlık tabanlı uyarı paneli gerçek",
-    "branch": "n6-ui"
+    "status": "YAZILDI (test)",
+    "result": "REP-005: reports/drift.py (canlı 30g ↔ son koşu OOS referansı; WIN_RATE/PF/FREQ drift, art arda 6 kayıp; <20 işlem UNRATED) + onay adayları; /api/drift; Bildirimler paneli; Telegram kategori quant (bir kez)",
+    "branch": "n5-rapor-haber",
+    "tests": "tests/test_drift.py"
    },
    {
     "id": "UI-13",

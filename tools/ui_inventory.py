@@ -18,7 +18,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 SOURCES = {   # ekran -> gerçek veri kaynağı (uçlar)
     "pano": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator",
     "eq-edge": "/api/trades (CLOSED) + /api/risk/panel", "season": "/api/trades (CLOSED)", "fees": "/api/trades (fees_usdt)",
-    "dash-timing": "/api/trades (CLOSED)", "takvim": "/api/trades", "islemler": "/api/trades, /candles, /decision",
+    "dash-timing": "/api/trades (CLOSED)", "takvim": "/api/trades (ay + yıl görünümü)", "islemler": "/api/trades, /candles, /decision",
     "haberler": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate", "perf-overview": "/api/trades + /api/risk/panel",
     "perf-core": "/api/trades", "perf-risk": "/api/trades + /api/risk/panel", "perf-dynamics": "/api/trades",
     "perf-timing": "/api/trades, /api/news/window-perf", "perf-ai": "/api/trades", "perf-summaries": "/api/trades + /api/risk/panel",
@@ -27,7 +27,7 @@ SOURCES = {   # ekran -> gerçek veri kaynağı (uçlar)
     "backtest-manuel": "/api/backtest/config, POST /api/backtest/run",
     "backtest-auto": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback", "risk": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)",
     "kontrol": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown",
-    "bildirimler": "/api/health, /api/notify, POST /api/notify/*", "ayarlar": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)",
+    "bildirimler": "/api/health, /api/notify, /api/drift, POST /api/notify/*", "ayarlar": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)",
     "rapor": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate",
     "ql-overview": "/api/quant", "ql-factors": "/api/quant (statlib gözlem)", "ql-opt": "/api/quant (tuning)",
     "ql-validate": "/api/quant (kapılar, olgunluk, backtest)", "ql-learn": "/api/quant (S11 kararları, kapı kararları)",

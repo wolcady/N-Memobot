@@ -369,7 +369,8 @@ window.renderBildirimler=async function(){
   sec.innerHTML='<h2 style="font-size:22px;margin:0">Bildirimler</h2><p class="mut" style="font-size:12.5px;margin:4px 0 16px">Sağlık tabanlı uyarılar ve Telegram gönderimi gerçek</p>'+
     '<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Gerçek Uyarılar · Sağlık Tabanlı <span class="livetag">CANLI</span></h3><div id="bildHealthReal"><p class="mut" style="font-size:12.5px">Yükleniyor…</p></div></div>'+
     '<div class="panel" id="nmTg" style="margin-bottom:14px"><h3>Telegram kanalı, olay tercihleri <span class="livetag">CANLI</span></h3><p class="mut">Yükleniyor…</p></div>'+
-    pendingPanel('Onay adayı / drift uyarıları','REP-005','Strateji sapma (drift) ve onay adayı uyarıları REP-005 ile gelecek.');
+    '<div class="panel" id="nmDrift" style="margin-bottom:14px"><h3>Onay adayı / drift uyarıları</h3><p class="mut">Yükleniyor…</p></div>';
+  nmDriftRender();
   if(typeof renderBildHealthReal==='function') renderBildHealthReal();
   const n=await fetchJSON('/api/notify'), box=document.getElementById('nmTg'); if(!box) return;
   if(!n){ box.innerHTML='<h3>Telegram</h3><p class="mut">VERİ YOK</p>'; return; }
@@ -383,6 +384,17 @@ window.renderBildirimler=async function(){
     '<div style="margin-top:8px"><button class="btn" onclick="nmTgSave()">Tercihleri kaydet</button> <button class="btn ghost" onclick="nmTgTest()">Test mesajı</button></div>'+
     '<p class="mut" style="font-size:11px;margin-top:6px">Gönderilen: '+esc(n.sent)+' · kuyruk: '+((n.queue||[]).length)+(n.last_error?' · son hata: '+esc(n.last_error):'')+'</p><div id="nmTgMsg"></div>';
 };
+async function nmDriftRender(){
+  const box=document.getElementById('nmDrift'); if(!box) return;
+  const d=await fetchJSON('/api/drift');
+  if(!d){ box.innerHTML='<h3>Onay adayı / drift uyarıları</h3><p class="mut">VERİ YOK — /api/drift okunamadı</p>'; return; }
+  const sp=s=>'<span class="pill '+({OK:'ok',DRIFT:'bad',UNRATED:'off'}[s]||'off')+'">'+esc(s)+'</span>';
+  box.innerHTML='<h3>Onay adayı / drift uyarıları <span class="livetag">CANLI</span></h3><p class="mut" style="font-size:11.5px">'+esc(d.note)+' Telegram: "Onay adayı / sapma" kategorisi (yeni olay bir kez). Pencere '+d.window_days+' gün · hesap '+when(d.at_ms)+'</p>'+
+    '<h4 style="margin:8px 0 4px">Onay adayları ('+(d.candidates||[]).length+')</h4>'+((d.candidates||[]).length?d.candidates.map(c=>'<div class="togglerow"><span><b>'+esc(c.strategy_id)+' v'+esc(c.version)+'</b> · '+when(c.at_ms)+' · '+esc(Object.entries(c.diff||{}).map(([k,ab])=>k+' '+ab[0]+'→'+ab[1]).join(', '))+'</span><span>OOS net % '+fmt(c.oos_net_pct)+' · olgunluk '+esc(c.maturity||'—')+' <button class="btn ghost" onclick="goNav(\'backtest-auto\')">İncele ›</button></span></div>').join(''):'<p class="mut" style="font-size:12px">Onay bekleyen sürüm yok.</p>')+
+    '<h4 style="margin:10px 0 4px">Sapma uyarıları ('+(d.alerts||[]).length+')</h4>'+((d.alerts||[]).length?d.alerts.map(a=>'<div class="togglerow"><span><b>'+esc(a.strategy_id)+'</b> · '+esc(a.code)+'</span><span class="mut">'+esc(a.detail)+' · referans: '+esc(a.ref_source||'—')+'</span></div>').join(''):'<p class="mut" style="font-size:12px">Sapma uyarısı yok.</p>')+
+    '<h4 style="margin:10px 0 4px">Strateji karşılaştırması (canlı 30g ↔ referans OOS)</h4><div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Strateji</th><th>Durum</th><th>Canlı işlem</th><th>Canlı isabet / PF</th><th>Referans isabet / PF</th><th>Referans</th></tr></thead><tbody>'+
+    (d.strategies||[]).map(r=>'<tr><td>'+esc(r.strategy_id)+'</td><td>'+sp(r.status)+(r.reason?' <span class="mut">'+esc(r.reason)+'</span>':'')+'</td><td>'+esc(r.live.n||0)+'</td><td>'+(r.live.hit_pct!=null?'%'+fmt(r.live.hit_pct,1):'—')+' / '+fmt(r.live.pf)+'</td><td>'+(r.ref?(r.ref.win_rate_pct!=null?'%'+fmt(r.ref.win_rate_pct,1):'—')+' / '+fmt(r.ref.pf):'—')+'</td><td class="mut">'+esc(r.ref_source||'—')+'</td></tr>').join('')+'</tbody></table></div>';
+}
 async function tgPost(url,body,what){ const r=await postJSON(url,body); const m=document.getElementById('nmTgMsg');
   if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">'+what+': tamam</div>':'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>'; return r; }
 window.nmTgTok=async()=>{ const t=document.getElementById('nmTgTok'); const v=t.value; t.value=''; if(!confirm('Telegram token bu bilgisayara şifreli kaydedilsin mi?')) return; await tgPost('/api/notify/token',{token:v},'Token'); renderBildirimler(); };
@@ -645,6 +657,53 @@ window.hcCls=s=>s==='PENDING'?'off':O.hcCls(s);
 window.hcLbl=s=>s==='PENDING'?'BEKLİYOR':O.hcLbl(s);
 window.kontrolRealNodeCard=function(n,d){ const h=O.kontrolRealNodeCard(n,d); const ph=NODE_PH[n.id];
   return (ph&&h.indexOf('BEKLİYOR')>=0)?h.replace('BEKLİYOR','BEKLİYOR · '+esc(ph[1])):h; };
+
+/* ---------------- Takvim: yıl görünümü (UI-03 kalan) — gerçek kapanmış işlemler (CAL_REAL_LIST) ---------------- */
+window.NM_CAL_MODE='month';
+const MONTHS_TR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+window.nmCalMode=function(m){ window.NM_CAL_MODE=m; document.querySelectorAll('#scr-takvim .seg button').forEach(b=>b.classList.toggle('on',(m==='year')===(b.textContent.trim()==='Yıl'))); renderCalendarReal(); };
+const _calMonth=window.renderCalendarReal, _calShift=window.shiftMonthReal;
+window.shiftMonthReal=function(d){ if(window.NM_CAL_MODE==='year'){ CUR_MONTH.y+=d; renderCalendarReal(); } else _calShift(d); };
+window.nmCalOpenMonth=function(y,m){ CUR_MONTH={y:y,m:m}; nmCalMode('month'); };
+window.renderCalendarReal=function(){
+  const g=document.getElementById('calGrid'); if(!g) return;
+  const sh=document.querySelectorAll('#scr-takvim .sechead')[1];
+  if(window.NM_CAL_MODE!=='year'){ g.style.cssText=''; if(sh) sh.textContent='Bu Ay'; return _calMonth(); }
+  if(!CAL_REAL_LIST){ loadCalendarReal(); return; }
+  const y=CUR_MONTH.y, list=CAL_REAL_LIST.filter(t=>t.date.slice(0,4)===String(y));
+  const byM=Array.from({length:12},()=>[]), byD={};
+  list.forEach(t=>{ byM[Number(t.date.slice(5,7))-1].push(t); (byD[t.date]=byD[t.date]||[]).push(t); });
+  const sum=a=>a.reduce((s,t)=>s+t.usd,0);
+  const net=sum(list), wins=list.filter(t=>t.usd>0).length, days=Object.keys(byD);
+  const mNet=byM.map(sum), act=mNet.map((v,i)=>[v,i]).filter(x=>byM[x[1]].length);
+  const best=act.length?act.reduce((a,b)=>b[0]>a[0]?b:a):null, worst=act.length?act.reduce((a,b)=>b[0]<a[0]?b:a):null;
+  const maxDay=Math.max(1,...days.map(d=>Math.abs(sum(byD[d]))));
+  document.getElementById('calStats').innerHTML=
+    '<div><div class="l">Yıl Net</div><div class="v num '+(list.length?(net>=0?'good':'bad'):'')+'">'+(list.length?fmtUsd(net):'—')+'</div></div>'+
+    '<div><div class="l">İşlem</div><div class="v">'+list.length+'</div><div class="x">'+days.length+' işlem günü</div></div>'+
+    '<div><div class="l">Kazanma Oranı</div><div class="v">'+(list.length?'%'+(100*wins/list.length).toFixed(1):'—')+'</div></div>'+
+    '<div><div class="l">Pozitif Ay</div><div class="v">'+(act.length?act.filter(x=>x[0]>0).length+'/'+act.length:'—')+'</div></div>'+
+    '<div><div class="l">En İyi &amp; En Kötü Ay</div><div class="v" style="font-size:12.5px;line-height:1.5"><span class="good num">'+(best?fmtUsd(best[0])+' '+MONTHS_TR[best[1]]:'—')+'</span><br><span class="bad num">'+(worst?fmtUsd(worst[0])+' '+MONTHS_TR[worst[1]]:'—')+'</span></div></div>'+
+    '<div><div class="l">Kaynak</div><div class="v" style="font-size:12px">BINANCE DEMO</div><div class="x">kapanmış işlemler</div></div>';
+  g.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px';
+  g.innerHTML=MONTHS_TR.map((mn,mi)=>{ const first=new Date(y,mi,1), off=(first.getDay()+6)%7, nd=new Date(y,mi+1,0).getDate();
+    let cells=''; for(let i=0;i<off;i++) cells+='<i></i>';
+    for(let d=1;d<=nd;d++){ const ds=y+'-'+String(mi+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'), a=byD[ds];
+      const u=a?sum(a):null, inten=a?Math.min(1,Math.abs(u)/maxDay):0;
+      cells+='<i title="'+ds+(a?' · '+a.length+' işlem · '+fmtUsd(u):'')+'" onclick="event.stopPropagation();openDayReal(\''+ds+'\')" style="cursor:pointer;aspect-ratio:1;border-radius:3px;background:'+(a?'color-mix(in srgb, '+(u>=0?'var(--good)':'var(--bad)')+' '+Math.round(20+inten*60)+'%, var(--panel2))':'var(--panel2)')+(ds===todayStr()?';outline:1px solid var(--acc)':'')+'"></i>'; }
+    return '<div class="panel" style="margin:0;padding:10px;cursor:pointer" onclick="nmCalOpenMonth('+y+','+(mi+1)+')" title="Ay görünümüne geç">'+
+      '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><b style="font-size:12.5px">'+mn+'</b><span class="num '+(byM[mi].length?(mNet[mi]>=0?'good':'bad'):'mut')+'" style="font-size:11.5px">'+(byM[mi].length?fmtUsd(mNet[mi]):'—')+'</span></div>'+
+      '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px">'+cells+'</div>'+
+      '<div class="mut" style="font-size:10.5px;margin-top:5px">'+byM[mi].length+' işlem</div></div>'; }).join('');
+  document.getElementById('calMonthLbl').textContent=String(y);
+  if(sh) sh.textContent='Bu Yıl';
+  const msg=document.getElementById('monthStatGrid');
+  if(msg) msg.innerHTML=MONTHS_TR.map((mn,i)=>byM[i].length?'<div class="card"><div class="lbl">'+mn+'</div><div class="val '+(mNet[i]>=0?'good':'bad')+'">'+fmtUsd(mNet[i])+'</div><div class="ctx">'+byM[i].length+' işlem</div></div>':'').join('')||'<div class="card"><div class="lbl">'+y+'</div><div class="val">—</div><div class="ctx">kapanmış işlem yok</div></div>';
+  const wd=[0,0,0,0,0,0,0]; list.forEach(t=>{ wd[(new Date(t.date+'T00:00:00').getDay()+6)%7]+=t.usd; });
+  const wb=document.getElementById('weekdayBars'), mx=Math.max(1,...wd.map(Math.abs)), wn=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+  if(wb) wb.innerHTML=wd.map((v,i)=>'<div class="togglerow"><span>'+wn[i]+'</span><span style="display:flex;align-items:center;gap:8px"><span style="display:inline-block;height:8px;width:'+Math.round(120*Math.abs(v)/mx)+'px;background:'+(v>=0?'var(--good)':'var(--bad)')+';border-radius:4px"></span><span class="num">'+(v?fmtUsd(v):'—')+'</span></span></div>').join('');
+  const bw=document.getElementById('bestWd'); if(bw) bw.textContent='· '+y+' yılı';
+};
 
 /* ---------------- Risk ekranı: gerçek ayarlar ---------------- */
 window.NM_RISK=null;
