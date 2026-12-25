@@ -41,8 +41,61 @@ const QL=[['renderQlOverview','scr-ql-overview','Quant Lab · Genel Bakış'],['
   ['renderQlLearn','scr-ql-learn','Quant Lab · Öğrenme'],['renderQlRegistry','scr-ql-registry','Quant Lab · Model Registry']];
 QL.forEach(([fn,id,t])=>{ window[fn]=function(){ pendingScreen(id,t,'RES + REP-001/002 (UI-14)',
   'Champion–challenger, model registry ve doğrulama sonuçları RES/VAL/ML/REP fazlarında üretilecek; ekran o veriye bağlanacak (kullanıcı kararı 25.12.2026: gerçek). Şimdilik örnek gösterilmez.'); }; });
-window.renderBtAuto=function(){ pendingScreen('scr-backtest-auto','Otomatik Backtest','N5-03/04 + AUTO',
-  'Optuna optimizasyonu, güven kapıları ve otomatik yeniden koşu kuyruğu henüz yok. Elle backtest: Backtest › Manuel (gerçek).'); };
+window.renderBtAuto=async function(){
+  const s=document.getElementById('scr-backtest-auto'); if(!s) return;
+  if(!s.dataset.nm) s.innerHTML='<p class="mut">Yükleniyor…</p>';
+  s.dataset.nm='1';
+  const [t,cfg]=await Promise.all([fetchJSON('/api/tuning/status'),fetchJSON('/api/backtest/config')]);
+  if(!t){ s.innerHTML=pendingPanel('Otomatik Backtest','N5-03','/api/tuning/status okunamadı — VERİ YOK'); return; }
+  const sids=((cfg&&cfg.strategies)||[]).filter(x=>x.available).map(x=>x.strategy_id);
+  const job=t.job||{};
+  const pct=job.total?Math.round(100*job.done/job.total):null;
+  const ck=c=>'<span class="pill '+({PASSED:'ok',FAILED:'bad',UNRATED:'off','BEKLİYOR':'warn'}[c.status]||(c.ok?'ok':'bad'))+'">'+esc(c.status||(c.ok?'GEÇTİ':'KALDI'))+'</span>';
+  const val=x=>x==null?'—':(typeof x==='object'?esc(JSON.stringify(x)):esc(typeof x==='number'?Number(x).toFixed(3):x));
+  let h='<div style="margin-bottom:14px"><p class="hello" style="font-size:20px">Otomatik Backtest <span class="livetag">CANLI</span></p><p class="sub">Optuna (TPE) · tek motor (Nautilus, canlıyla aynı kod) · dokunulmamış OOS · 7 kabul kapısı + §9.3 olgunluk · ayar ancak "canlıya al" onayıyla değişir</p></div>';
+  h+='<div class="panel"><h3>Yeni optimizasyon</h3><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
+    '<select id="nmOpS">'+sids.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select>'+
+    '<label class="mut">Başlangıç <input id="nmOpA" type="date"></label><label class="mut">OOS başı <input id="nmOpO" type="date"></label><label class="mut">Bitiş <input id="nmOpB" type="date"></label>'+
+    '<label class="mut">Deneme <input id="nmOpN" type="number" value="50" min="2" max="2000" style="width:80px"></label>'+
+    '<button class="btn" onclick="nmOpRun()">Başlat (düşük öncelik)</button></div>'+
+    '<p class="mut" style="font-size:11px">Arama yalnız Başlangıç–OOS arasında; OOS–Bitiş hiç görülmez (§9.3 OOS). Hedef PC\'de ağır: 1 yıl/50 deneme saatler sürebilir.</p>'+
+    '<div id="nmOpMsg"></div><div class="togglerow"><span>İş durumu</span><span class="mut">'+esc(job.state||'IDLE')+(job.strategy?' · '+esc(job.strategy):'')+(pct!=null?' · %'+pct:'')+(job.error?' · '+esc(job.error):'')+(job.gates?' · kapılar '+esc(job.gates)+' · olgunluk '+esc(job.maturity):'')+'</span></div></div>';
+  const pend=t.pending||[];
+  h+='<div class="panel"><h3>Onay bekleyen sürümler ('+pend.length+')</h3>'+(pend.length?pend.map(v=>
+    '<div class="togglerow"><span><b>'+esc(v.strategy_id)+' v'+v.version+'</b> · '+esc(Object.entries(v.diff||{}).map(([k,ab])=>k+' '+ab[0]+'→'+ab[1]).join(', '))+
+    ' · OOS net % '+val(((v.holdout||{}).metrics||{}).net_return_pct)+' · olgunluk '+esc((v.maturity||{}).status||'—')+'</span><span>'+
+    '<button class="btn" onclick="nmTu(\'approve\',\''+esc(v.strategy_id)+'\','+v.version+')">Canlıya al</button> '+
+    '<button class="btn ghost" onclick="nmTu(\'reject\',\''+esc(v.strategy_id)+'\','+v.version+')">Reddet</button></span></div>').join(''):'<p class="mut" style="font-size:12.5px">Bekleyen sürüm yok.</p>')+'<div id="nmTuMsg"></div></div>';
+  Object.entries(t.latest||{}).forEach(([sid,r])=>{
+    const g=r.gates||{}, m=(r.maturity||{}).candidate||{};
+    h+='<div class="panel"><h3>'+esc(sid)+' · son koşu <span class="mut" style="font-size:11px">'+esc(r.created_utc||'')+'</span></h3>'+
+      '<p class="mut" style="font-size:11.5px">IS '+esc((r.window||{}).start)+' → OOS '+esc((r.window||{}).oos_start)+' → '+esc((r.window||{}).end)+' · deneme '+esc(r.n_completed)+'/'+esc(r.n_trials)+' · PBO '+val((r.pbo||{}).pbo)+'</p>'+
+      '<h4 style="margin:8px 0 4px">Kabul kapıları: '+esc(g.status||'—')+'</h4>'+(g.checks||[]).map(c=>'<div class="togglerow"><span>'+esc(c.label)+'</span><span>'+val(c.value)+' / '+val(c.threshold)+' '+ck(c)+'</span></div>').join('')+
+      '<h4 style="margin:8px 0 4px">§9.3 olgunluk (aday): '+esc(m.status||'—')+'</h4>'+(m.checks||[]).map(c=>'<div class="togglerow"><span>'+esc(c.label)+'</span><span>'+val(c.value)+' / '+val(c.threshold)+' '+ck(c)+'</span></div>').join('')+
+      '<h4 style="margin:8px 0 4px">En iyi adaylar (IS)</h4>'+(r.best||[]).map(b=>'<div class="togglerow"><span>#'+b.rank+' '+esc(JSON.stringify(b.params))+'</span><span class="num">Sharpe '+val(b.objective)+' · DSR '+val(b.dsr)+' · tutarlılık '+val(b.consistency)+' · '+esc(b.verdict||'')+'</span></div>').join('')+
+      '<p class="mut" style="font-size:11px">Parametre önemi: '+esc(Object.entries(r.importances||{}).map(([k,v])=>k+' '+Number(v).toFixed(2)).join(', ')||'—')+'</p></div>';
+  });
+  const hv=(t.history||{}).versions||[];
+  h+='<div class="panel"><h3>Sürüm geçmişi</h3>'+(hv.length?hv.slice(0,30).map(v=>'<div class="togglerow"><span>'+esc(v.strategy_id)+' v'+v.version+' · '+when(v.at_ms)+' · '+esc(v.live)+(v.decided_by?' ('+esc(v.decided_by)+')':'')+'</span><span>'+
+    (v.live==='RETIRED'?'<button class="btn ghost" onclick="nmTu(\'rollback\',\''+esc(v.strategy_id)+'\','+v.version+')">Bu sürüme dön</button>':'')+'</span></div>').join(''):'<p class="mut" style="font-size:12.5px">Henüz sürüm yok.</p>')+'</div>';
+  s.innerHTML=h;
+  if(['QUEUED','RUNNING','LOADING_DATA'].includes(job.state)) setTimeout(()=>{ if(document.getElementById('scr-backtest-auto').offsetParent) renderBtAuto(); },10000);
+};
+window.nmOpRun=async function(){
+  const b={strategy:document.getElementById('nmOpS').value,start:document.getElementById('nmOpA').value,oos:document.getElementById('nmOpO').value,
+    end:document.getElementById('nmOpB').value,trials:Number(document.getElementById('nmOpN').value)};
+  if(!confirm('Otomatik backtest başlasın mı? ('+b.strategy+', '+b.trials+' deneme) Ayar dosyası değişmez.')) return;
+  const r=await postJSON('/api/tuning/run',b); const m=document.getElementById('nmOpMsg');
+  if(!r.ok){ m.innerHTML='<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>'; return; }
+  renderBtAuto();
+};
+window.nmTu=async function(what,sid,ver){
+  const lbl={approve:'CANLIYA AL (Demo strateji parametreleri değişir)',reject:'Reddet',rollback:'Bu sürüme geri dön (parametreler değişir)'}[what];
+  if(!confirm(sid+' v'+ver+': '+lbl+'?')) return;
+  const r=await postJSON('/api/tuning/'+what,{strategy:sid,version:ver,confirm:true});
+  await renderBtAuto(); const m=document.getElementById('nmTuMsg');
+  if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">Tamam.'+(r.data&&r.data.warning?' '+esc(r.data.warning):'')+'</div>':'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>';
+};
 window.renderRaporReal=function(){ pendingScreen('scr-rapor','Rapor Merkezi','N7-01',
   'Günlük/haftalık e-posta raporu N-Memobot\'ta henüz yok (eski botta vardı; N7-01 ile taşınacak).'); };
 window.renderLibList=async function(){
@@ -107,17 +160,50 @@ window.renderPerfTimingReal=async function(){
   await O.renderPerfTimingReal();
   const s=document.getElementById('scr-perf-timing'); if(!s) return;
   s.querySelectorAll('.panel').forEach(p=>{ if(/Haber Penceresi/i.test(p.textContent)&&!p.classList.contains('nm-pending'))
-    p.outerHTML=pendingPanel('Haber Penceresi İçi / Dışı','N4-09 / NEWS','Haber/olay etiketlemesi haber ajanıyla gelecek; örnek değer gösterilmez.'); });
+    p.outerHTML='<div class="panel" id="nmNewsWin"><h3>Haber Penceresi İçi / Dışı <span class="livetag">CANLI</span></h3><p class="mut">Yükleniyor…</p></div>'; });
+  const box=document.getElementById('nmNewsWin'); if(!box) return;
+  const w=await fetchJSON('/api/news/window-perf');
+  const r=(k,l)=>{ const x=(w||{})[k]||{}; return '<div class="togglerow"><span>'+l+'</span><span class="num">'+(x.trades||0)+' işlem · net '+fmt(x.net_usdt)+' · kazanma '+(x.win_rate==null?'—':Math.round(x.win_rate*100)+'%')+'</span></div>'; };
+  box.innerHTML='<h3>Haber Penceresi İçi / Dışı <span class="livetag">CANLI</span></h3>'+(w?r('INSIDE','Pencere içi (kapı WAIT/HALTED)')+r('OUTSIDE','Pencere dışı')+r('UNKNOWN','Kapı kaydı yok')+
+    '<p class="mut" style="font-size:11px">'+esc(w.note)+'</p>':'<p class="mut">VERİ YOK</p>');
 };
 
-/* Haberler: oturum saati + performansı gerçek; makro takvim tablosu BEKLİYOR */
-window.renderNews=function(){
+/* Haberler: oturum saati + performansı gerçek; haber kapısı (N4-09) gerçek; haber kaynakları NEWS fazında */
+window.renderNews=async function(){
   if(SESS_REAL_LOADED) renderSessionPerfReal(); else loadSessionPerfReal();
-  const cal=document.querySelector('#scr-haberler .newscal');
-  if(cal&&!cal.dataset.nm){ cal.dataset.nm='1'; cal.outerHTML=pendingPanel('Haber & Ekonomik Takvim','N4-09 / NEWS',
-    'Makro takvim ve sembol haberleri haber ajanı (EVENT_GATED_V1) ile gelecek. Örnek takvim kaldırıldı.'); }
-  const sub=document.querySelector('#scr-haberler p.sub'); if(sub) sub.innerHTML='Oturum saati ve oturum performansı gerçek · haber takvimi '+pendTag('N4-09');
+  const sub=document.querySelector('#scr-haberler p.sub'); if(sub) sub.innerHTML='Oturum saati, oturum performansı ve haber kapısı (EVENT_GATED_V1) gerçek · haber kaynakları '+pendTag('NEWS');
+  let cal=document.querySelector('#scr-haberler .newscal')||document.getElementById('nmNewsGate');
+  if(!cal) return;
+  if(cal.id!=='nmNewsGate'){ const d=document.createElement('div'); d.id='nmNewsGate'; d.className='panel'; cal.replaceWith(d); cal=d; }
+  const n=await fetchJSON('/api/news/summary');
+  if(!n){ cal.innerHTML='<h3>Haber kapısı</h3><p class="mut">VERİ YOK</p>'; return; }
+  const sel='<select id="nmNgMode" style="border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--panel2);color:var(--ink)">'+n.modes.map(m=>'<option'+(m===n.mode?' selected':'')+'>'+m+'</option>').join('')+'</select>';
+  const wins=(n.windows||[]).map(w=>'<tr><td>'+esc(w.topic)+'</td><td>'+when(w.event_time_ms)+'</td><td>'+when(w.wait_start_ms)+' → '+when(w.release_at_ms)+(w.end_is_assumed?' (süre varsayım)':'')+'</td><td>'+(w.active?'<span class="pill warn">AKTİF</span>':'—')+'</td><td class="mut">'+esc(w.source)+'</td></tr>').join('');
+  const chk=(n.recent_checks||[]).slice(0,15).map(r=>'<tr><td>'+when(r.at_ms)+'</td><td>'+esc(r.s)+' '+esc(r.side)+'</td><td>'+esc(r.src||'')+'</td><td>'+esc(r.policy_mode)+'</td><td>'+(r.block?'<span class="pill '+(r.effective?'bad':'warn')+'">'+esc(r.block)+(r.effective?'':' (gölge)')+'</span>':'—')+'</td><td class="mut">'+esc((r.reasons||[]).join(', '))+'</td></tr>').join('');
+  cal.innerHTML='<h3>Haber Kapısı · EVENT_GATED_V1 <span class="livetag">CANLI</span></h3>'+
+    '<p class="mut" style="font-size:12px">'+esc(n.note)+'</p>'+
+    '<div class="togglerow"><span>Mod</span><span>'+sel+' <button class="btn" onclick="nmNgSave()">Kaydet</button></span></div>'+
+    '<div class="togglerow"><span>Haber kaynağı</span><span class="mut">'+esc(n.news_source)+'</span></div>'+
+    (n.settings_error?'<div class="callout" style="color:var(--bad)">Ayar hatası: '+esc(n.settings_error)+' (varsayılan SHADOW uygulanıyor)</div>':'')+
+    '<h4 style="margin:12px 0 4px">Takvim bekleme pencereleri</h4>'+(wins?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Konu</th><th>Olay</th><th>Bekleme</th><th></th><th>Kaynak</th></tr></thead><tbody>'+wins+'</tbody></table></div>':'<p class="mut" style="font-size:12px">Bilinen takvim penceresi yok (kaynaklı saat eklenebilir; uydurma saat yazılmaz).</p>')+
+    '<details style="margin-top:8px"><summary class="mut" style="cursor:pointer;font-size:12px">Kaynaklı takvim penceresi ekle</summary>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><select id="nmNgTopic">'+((n.params&&n.params.scheduled_topics)||['fomc_decision','fomc_press','cpi','empsit']).map(t=>'<option>'+esc(t)+'</option>').join('')+'</select>'+
+    '<input id="nmNgStart" placeholder="başlangıç UTC 2026-01-28T19:00:00Z" style="width:230px"><input id="nmNgSrc" placeholder="kaynak bağlantısı (zorunlu)" style="width:260px">'+
+    '<button class="btn" onclick="nmNgAdd()">Ekle</button></div></details><div id="nmNgMsg" style="margin-top:6px"></div>'+
+    '<h4 style="margin:12px 0 4px">Son kapı denetimleri</h4>'+(chk?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Zaman</th><th>Giriş</th><th>Strateji</th><th>Politika</th><th>Engel</th><th>Gerekçe</th></tr></thead><tbody>'+chk+'</tbody></table></div>':'<p class="mut" style="font-size:12px">Henüz giriş denetimi yok.</p>');
+  window.NM_NEWS=n;
 };
+async function ngPost(body,what){
+  if(!confirm(what+' GERÇEKTEN kaydedilsin mi?')) return;
+  const r=await postJSON('/api/news/gate',{...body,confirm:true});
+  await renderNews(); const m=document.getElementById('nmNgMsg');
+  if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">'+what+' kaydedildi.</div>':'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>';
+}
+window.nmNgSave=()=>{ const m=document.getElementById('nmNgMode').value; ngPost({mode:m},'Haber kapısı modu ('+m+')'); };
+window.nmNgAdd=()=>{ const n=window.NM_NEWS||{}; const p=JSON.parse(JSON.stringify(n.params||{}));
+  p.scheduled_overrides=(p.scheduled_overrides||[]).concat([{topic:document.getElementById('nmNgTopic').value,start_utc:document.getElementById('nmNgStart').value.trim(),
+    end_utc:null,known_from_utc:new Date().toISOString().replace(/\.\d+Z$/,'Z'),source_url:document.getElementById('nmNgSrc').value.trim()}]);
+  ngPost({params:p},'Takvim penceresi'); };
 
 /* Bildirimler: sağlık tabanlı uyarılar gerçek; kanal/olay tercihleri BEKLİYOR (N7-01 + REP-005) */
 window.renderBildirimler=function(){
@@ -262,7 +348,7 @@ window.ayarConnectionsReal=async function(){
   body.querySelectorAll('.panel').forEach(p=>{
     const h=p.querySelector('h3'); if(!h) return; const t=h.textContent;
     const map={'Bulut':['N7-02','Bulut senkronu (GitHub) N7-02 ile gelecek.'],'Telegram':['N7-01','Telegram bildirimi N7-01 ile gelecek.'],
-      'Haber':['N4-09 / NEWS','Haber kaynakları haber ajanıyla gelecek.'],'Rapor E-postası':['N7-01','E-posta raporu N7-01 ile gelecek.']};
+      'Haber':['NEWS (Haber Actor)','Haber kaynakları (resmî RSS/duyuru) Haber Actor ile gelecek; haber kapısı (N4-09) gerçek: Haberler ekranı.'],'Rapor E-postası':['N7-01','E-posta raporu N7-01 ile gelecek.']};
     Object.keys(map).forEach(k=>{ if(t.indexOf(k)===0) p.outerHTML=pendingPanel(t,map[k][0],map[k][1]); });
   });
   const form=document.createElement('div');
@@ -303,13 +389,18 @@ window.renderBtManuelReal=async function(){
 };
 
 /* ---------------- Kontrol: faz bekleyen düğümler ---------------- */
-const NODE_PH={'haber-ajan':['/api/news/summary','N4-09 / NEWS'],'mail-tg':['/api/reports','N7-01'],
-  'local-cloud':['/api/cloud/status','N7-02'],'bilimsel-dogrula':['/api/tuning/status','N5-03 / AUTO'],
+const NODE_PH={'mail-tg':['/api/reports','N7-01'],
+  'local-cloud':['/api/cloud/status','N7-02'],
   'raporlama':['/api/reports','N7-01'],'piyasa-rejimi':[null,'REG'],'istatistik-kut':[null,'RES (katalog gerçek)']};
 window.kontrolRealEval=function(id,d){
   const ph=NODE_PH[id];
   if(ph && (ph[0]===null ? (id==='piyasa-rejimi') : NM_PENDING[ph[0]]))
     return {state:'PENDING',rows:[['Durum','BEKLİYOR · '+ph[1]],['Not','Bu bileşen N-Memobot\'ta henüz yok; sahte durum gösterilmez.']]};
+  if(id==='haber-ajan'){ const n=d.news; if(!n) return {state:'UNKNOWN',rows:[['Durum','/api/news/summary ulaşılamadı']]};
+    const act=(n.windows||[]).filter(w=>w.active);
+    return {state:/^YOK/.test(n.news_source||'')?'WARN':'OK',rows:[['Kapı modu',n.mode+' · '+n.scenario],['Haber kaynağı',n.news_source],
+      ['Aktif bekleme penceresi',act.length?act.map(w=>w.topic).join(', '):'yok'],['Son denetimler',n.checks+' (engel olacak: '+n.would_block+')'],
+      ['Not','kaynaklar (RSS/duyuru) Haber Actor ile · NEWS fazı']]}; }
   const ev=O.kontrolRealEval(id,d);
   if(id==='istatistik-kut'&&ev.state!=='UNKNOWN') ev.rows.push(['Faz','canlı model çalıştırma RES fazında']);
   return ev;
@@ -360,6 +451,7 @@ function riskRealHtml(){
   h+='<div class="panel"><h3>ÇALIŞMA MODLARI <span class="livetag">CANLI</span></h3>'+
     (M?inRow('Manuel teyit','açıkken strateji niyetleri onay bekler (varsayılan kapalı)',boolIn('nmM_operator_confirm',mm.operator_confirm))+
       inRow('Bot dışı pozisyon politikası','REPORT: yalnız raporla · CLOSE: kapat',selIn('nmM_external_policy',mm.external_policy,(M.choices&&M.choices.external_policy)||['REPORT','CLOSE']))+
+      inRow('Çok bacaklı yürütme (S17/S19)','kapalı (varsayılan) = GÖLGE: kararlar kaydedilir, emir gitmez · açık = grup emri Risk\'ten geçer',boolIn('nmM_multileg_enabled',mm.multileg_enabled))+
       '<button class="btn" onclick="nmSaveModes()">Modları kaydet (gerçek)</button><div id="nmMMsg" style="margin-top:8px"></div>':'<p class="mut">VERİ YOK</p>')+'</div>';
   const hc=n=>R.h&&R.h.checks?R.h.checks.find(c=>c.name===n):null;
   const st=c=>c?'<span class="pill '+({OK:'ok',WARN:'warn',FAIL:'bad'}[c.state]||'off')+'">'+esc(c.state)+'</span> <span class="mut" style="font-size:11px">'+esc(c.detail)+'</span>':'<span class="pill off">UNKNOWN</span>';
@@ -394,16 +486,16 @@ async function saveTo(url,body,msgId,what){
 }
 window.nmSaveGuards=()=>{ const s={}; GUARD_FIELDS.forEach(([k])=>{ const x=v('nmG_'+k); if(x!==undefined) s[k]=x; }); saveTo('/api/risk/entry-guards',{settings:s},'nmGMsg','Giriş korumaları'); };
 window.nmSaveTrail=()=>{ const g={}; ['enabled','activation_r','atr_mult','atr_period'].forEach(k=>{ const x=v('nmT_'+k); if(x!==undefined) g[k]=x; }); saveTo('/api/trailing',{general:g},'nmTMsg','Takip stopu'); };
-window.nmSaveModes=()=>saveTo('/api/modes',{modes:{operator_confirm:v('nmM_operator_confirm'),external_policy:v('nmM_external_policy')}},'nmMMsg','Çalışma modları');
+window.nmSaveModes=()=>saveTo('/api/modes',{modes:{operator_confirm:v('nmM_operator_confirm'),external_policy:v('nmM_external_policy'),multileg_enabled:v('nmM_multileg_enabled')}},'nmMMsg','Çalışma modları');
 
 /* ---------------- Ana Sayfa: ajan şeridi gerçek ---------------- */
 window.renderAgents=async function(){
   const row=document.getElementById('agentRow'); if(!row) return;
-  const [h,risk,st,co]=await Promise.all([fetchJSON('/api/health'),getRiskPanelReal(),fetchJSON('/api/strategies'),fetchJSON('/api/coordinator')]);
+  const [h,risk,st,co,nw]=await Promise.all([fetchJSON('/api/health'),getRiskPanelReal(),fetchJSON('/api/strategies'),fetchJSON('/api/coordinator'),fetchJSON('/api/news/summary')]);
   const c=n=>h&&h.checks?h.checks.find(x=>x.name===n):null;
   const col=s=>({OK:'var(--good)',WARN:'var(--warn)',FAIL:'var(--bad)'}[s]||'var(--mut)');
   const ag=[['Veri',(c('WebSocket bağlantıları')||{}).state,(c('WebSocket bağlantıları')||{}).detail],
-    ['Haber','PENDING','BEKLİYOR · N4-09'],
+    ['Haber',nw?(nw.mode==='OFF'?null:(/^YOK/.test(nw.news_source||'')?'WARN':'OK')):null,nw?('kapı '+nw.mode+(/^YOK/.test(nw.news_source||'')?' · kaynak yok':'')):'veri yok'],
     ['Strateji',st?(st.settings_load_error?'FAIL':(st.host&&st.host.running?'OK':'WARN')):null,st?(st.host&&st.host.running?'çalışıyor':'strateji çalışmıyor'):'veri yok'],
     ['Risk',risk&&risk.state==='OK'?((risk.entry_block_reasons||[]).length?'WARN':'OK'):null,risk?((risk.entry_block_reasons||[]).join(', ')||'giriş serbest'):'veri yok'],
     ['Yürütme',(c('işlem mutabakatı')||{}).state,(c('işlem mutabakatı')||{}).detail],

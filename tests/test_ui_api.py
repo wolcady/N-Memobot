@@ -195,3 +195,26 @@ def test_data_screen_and_backup(api, tmp_path):
     c, r = post(api, "/api/backup/run", {})
     assert c == 200 and r["status"] == "TAMAM" and r["copied"] >= 1
     assert get(api, "/api/backup/status")["files"] >= 1
+
+
+def test_news_gate_groups_and_tuning_endpoints(api, tmp_path):
+    n = get(api, "/api/news/summary")
+    assert n["mode"] == "SHADOW" and n["news_source"].startswith("YOK") and "ON" in n["modes"]
+    assert post(api, "/api/news/gate", {"mode": "ON"})[0] == 400                      # confirm zorunlu
+    assert post(api, "/api/news/gate", {"mode": "ON", "confirm": True}, local=False)[0] == 403
+    assert post(api, "/api/news/gate", {"params": {"scheduled_overrides": [{"topic": "cpi", "start_utc": "2026-01-01T00:00:00Z"}]},
+                                        "confirm": True})[0] == 400                    # kaynaksız saat yazılmaz
+    code, r = post(api, "/api/news/gate", {"mode": "ON", "confirm": True})
+    assert code == 200 and json.loads((tmp_path / "settings" / "news_gate.json").read_text())["mode"] == "ON"
+    w = get(api, "/api/news/window-perf")
+    assert set(w) >= {"INSIDE", "OUTSIDE", "UNKNOWN"} and w["UNKNOWN"]["trades"] >= 0
+    g = get(api, "/api/groups")
+    assert g["multileg_enabled"] is False and g["execution_groups"] == []
+    t = get(api, "/api/tuning/status")
+    assert t["pending"] == [] and t["job"]["state"] == "IDLE" and t["maturity_thresholds"]["max_pbo"] == 0.2
+    assert post(api, "/api/tuning/approve", {"strategy": "S20_SUPERTREND", "version": 1, "confirm": True})[0] == 404
+    assert post(api, "/api/tuning/run", {"strategy": "S20_SUPERTREND", "start": "2025-01-01", "oos": "2024-01-01",
+                                         "end": "2025-06-01", "trials": 10})[0] == 400
+    st = get(api, "/api/strategies")
+    s17 = next(i for i in st["items"] if i["strategy_id"] == "S17_COINTEGRATION_PAIRS")
+    assert "taşınmadı" not in (s17["unavailable_reason"] or "")

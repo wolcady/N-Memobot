@@ -1,10 +1,10 @@
 {
  "meta": {
-  "generated_utc": "2026-12-25T11:28:36+00:00",
+  "generated_utc": "2026-12-25T15:50:40+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 380,
-   "BEKLİYOR": 34
+   "GERÇEK": 405,
+   "BEKLİYOR": 27
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -591,7 +591,7 @@
    "kind": "panel",
    "label": "connections › Haber Kaynakları",
    "status": "BEKLİYOR",
-   "phase": "N4-09 / NEWS",
+   "phase": "NEWS (Haber Actor)",
    "source": null
   },
   {
@@ -730,22 +730,94 @@
    "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
   },
   {
-   "id": "backtest-auto/panel/Otomatik Backtest",
+   "id": "backtest-auto/button/Başlat (düşük öncelik)",
+   "screen": "backtest-auto",
+   "kind": "button",
+   "label": "Başlat (düşük öncelik)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/input/nmOpA",
+   "screen": "backtest-auto",
+   "kind": "input",
+   "label": "nmOpA",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/input/nmOpB",
+   "screen": "backtest-auto",
+   "kind": "input",
+   "label": "nmOpB",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/input/nmOpN",
+   "screen": "backtest-auto",
+   "kind": "input",
+   "label": "nmOpN",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/input/nmOpO",
+   "screen": "backtest-auto",
+   "kind": "input",
+   "label": "nmOpO",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/input/nmOpS",
+   "screen": "backtest-auto",
+   "kind": "input",
+   "label": "nmOpS",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/panel/Onay bekleyen sürümler (#)",
    "screen": "backtest-auto",
    "kind": "panel",
-   "label": "Otomatik Backtest",
-   "status": "BEKLİYOR",
-   "phase": "N5-03/04 + AUTO",
-   "source": null
+   "label": "Onay bekleyen sürümler (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/panel/Sürüm geçmişi",
+   "screen": "backtest-auto",
+   "kind": "panel",
+   "label": "Sürüm geçmişi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/panel/Yeni optimizasyon",
+   "screen": "backtest-auto",
+   "kind": "panel",
+   "label": "Yeni optimizasyon",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
   },
   {
    "id": "backtest-auto/screen",
    "screen": "backtest-auto",
    "kind": "screen",
    "label": "backtest-auto",
-   "status": "BEKLİYOR",
-   "phase": "N5-03/04 + AUTO",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
   },
   {
    "id": "backtest-dash/button/+ Yeni Backtest",
@@ -1013,6 +1085,15 @@
    "screen": "backtest-manuel",
    "kind": "input",
    "label": "undefined · S#_COINTEGRATION_PAIRS",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_CROSS_SECTIONAL_MOMENTUM",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_CROSS_SECTIONAL_MOMENTUM",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/backtest/config, POST /api/backtest/run"
@@ -1492,7 +1573,16 @@
    "label": "Beklenti",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades (oturum performansı); takvim N4-09"
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
+  },
+  {
+   "id": "haberler/button/Ekle",
+   "screen": "haberler",
+   "kind": "button",
+   "label": "Ekle",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
   },
   {
    "id": "haberler/button/Giriş",
@@ -1501,7 +1591,16 @@
    "label": "Giriş",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades (oturum performansı); takvim N4-09"
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
+  },
+  {
+   "id": "haberler/button/Kaydet",
+   "screen": "haberler",
+   "kind": "button",
+   "label": "Kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
   },
   {
    "id": "haberler/button/Kazanma %",
@@ -1510,7 +1609,7 @@
    "label": "Kazanma %",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades (oturum performansı); takvim N4-09"
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
   },
   {
    "id": "haberler/button/Net P&L",
@@ -1519,7 +1618,7 @@
    "label": "Net P&L",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades (oturum performansı); takvim N4-09"
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
   },
   {
    "id": "haberler/button/Çıkış",
@@ -1528,7 +1627,7 @@
    "label": "Çıkış",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades (oturum performansı); takvim N4-09"
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
   },
   {
    "id": "haberler/button/İşlem",
@@ -1537,16 +1636,52 @@
    "label": "İşlem",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades (oturum performansı); takvim N4-09"
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
   },
   {
-   "id": "haberler/panel/Haber & Ekonomik Takvim",
+   "id": "haberler/input/nmNgMode",
+   "screen": "haberler",
+   "kind": "input",
+   "label": "nmNgMode",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
+  },
+  {
+   "id": "haberler/input/nmNgSrc",
+   "screen": "haberler",
+   "kind": "input",
+   "label": "nmNgSrc",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
+  },
+  {
+   "id": "haberler/input/nmNgStart",
+   "screen": "haberler",
+   "kind": "input",
+   "label": "nmNgStart",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
+  },
+  {
+   "id": "haberler/input/nmNgTopic",
+   "screen": "haberler",
+   "kind": "input",
+   "label": "nmNgTopic",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
+  },
+  {
+   "id": "haberler/panel/Haber Kapısı · EVENT_GATED_V#",
    "screen": "haberler",
    "kind": "panel",
-   "label": "Haber & Ekonomik Takvim",
-   "status": "BEKLİYOR",
-   "phase": "N4-09 / NEWS",
-   "source": null
+   "label": "Haber Kapısı · EVENT_GATED_V#",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
   },
   {
    "id": "haberler/panel/Oturum Performansı",
@@ -1555,7 +1690,7 @@
    "label": "Oturum Performansı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades (oturum performansı); takvim N4-09"
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
   },
   {
    "id": "haberler/panel/Oturum Saati",
@@ -1564,7 +1699,25 @@
    "label": "Oturum Saati",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades (oturum performansı); takvim N4-09"
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
+  },
+  {
+   "id": "haberler/panel/Son kapı denetimleri",
+   "screen": "haberler",
+   "kind": "panel",
+   "label": "Son kapı denetimleri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
+  },
+  {
+   "id": "haberler/panel/Takvim bekleme pencereleri",
+   "screen": "haberler",
+   "kind": "panel",
+   "label": "Takvim bekleme pencereleri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
   },
   {
    "id": "haberler/screen",
@@ -1573,7 +1726,7 @@
    "label": "haberler",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades (oturum performansı); takvim N4-09"
+   "source": "/api/trades (oturum performansı), /api/news/summary, POST /api/news/gate"
   },
   {
    "id": "islemler/button/BTC",
@@ -1762,7 +1915,7 @@
    "label": "Aç",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Açık Pozisyon Takibi",
@@ -1771,7 +1924,7 @@
    "label": "Açık Pozisyon Takibi",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Backtest / Quant Lab",
@@ -1780,16 +1933,16 @@
    "label": "Backtest / Quant Lab",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Bilimsel Doğrulama / Aktivasyon",
    "screen": "kontrol",
    "kind": "button",
    "label": "Bilimsel Doğrulama / Aktivasyon",
-   "status": "BEKLİYOR",
-   "phase": "N5-03 / AUTO",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Binance Veri Akışı",
@@ -1798,16 +1951,16 @@
    "label": "Binance Veri Akışı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Haber Ajanı",
    "screen": "kontrol",
    "kind": "button",
    "label": "Haber Ajanı",
-   "status": "BEKLİYOR",
-   "phase": "N4-09 / NEWS",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Kapat",
@@ -1816,7 +1969,7 @@
    "label": "Kapat",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Karar Motoru (Orkestratör)",
@@ -1825,7 +1978,7 @@
    "label": "Karar Motoru (Orkestratör)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Local / Cloud Router",
@@ -1852,7 +2005,7 @@
    "label": "Ortak Veri Havuzu",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Piyasa Rejimi Tespiti",
@@ -1879,7 +2032,7 @@
    "label": "Risk Motoru",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Sinyal Puanlama / Bekleyen",
@@ -1888,7 +2041,7 @@
    "label": "Sinyal Puanlama / Bekleyen",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Strateji Motoru",
@@ -1897,7 +2050,7 @@
    "label": "Strateji Motoru",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Top#Coin Tarayıcı",
@@ -1906,7 +2059,7 @@
    "label": "Top#Coin Tarayıcı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Veri Doğrulama",
@@ -1915,7 +2068,7 @@
    "label": "Veri Doğrulama",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Watchlist / Aday Coinler",
@@ -1924,7 +2077,7 @@
    "label": "Watchlist / Aday Coinler",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Yenile",
@@ -1933,7 +2086,7 @@
    "label": "Yenile",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Yürütme Ajanı",
@@ -1942,7 +2095,7 @@
    "label": "Yürütme Ajanı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Zorunlu Risk Kapıları",
@@ -1951,7 +2104,7 @@
    "label": "Zorunlu Risk Kapıları",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/düğüm detayı › ✕",
@@ -1960,7 +2113,7 @@
    "label": "düğüm detayı › ✕",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Çıkış & Mutabakat",
@@ -1969,7 +2122,7 @@
    "label": "Çıkış & Mutabakat",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/İstatistik Kütüphanesi",
@@ -1978,7 +2131,7 @@
    "label": "İstatistik Kütüphanesi",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/İşlem Defteri (Ortak)",
@@ -1987,7 +2140,7 @@
    "label": "İşlem Defteri (Ortak)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/■ Botu Durdur",
@@ -1996,7 +2149,7 @@
    "label": "■ Botu Durdur",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/card/DÜĞÜM",
@@ -2005,7 +2158,7 @@
    "label": "DÜĞÜM",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/card/HATA",
@@ -2014,7 +2167,7 @@
    "label": "HATA",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/card/ONLINE",
@@ -2023,7 +2176,7 @@
    "label": "ONLINE",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/card/UYARI / MANUEL",
@@ -2032,7 +2185,7 @@
    "label": "UYARI / MANUEL",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/input/kontrolShutdownTok",
@@ -2041,7 +2194,7 @@
    "label": "kontrolShutdownTok",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/panel/ACİL KONTROLLER",
@@ -2050,7 +2203,7 @@
    "label": "ACİL KONTROLLER",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/panel/GERÇEK ZAMANLI OLAYLAR",
@@ -2059,7 +2212,7 @@
    "label": "GERÇEK ZAMANLI OLAYLAR",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/panel/Kontrol",
@@ -2068,7 +2221,7 @@
    "label": "Kontrol",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/panel/ÇALIŞAN GÖREVLER",
@@ -2077,7 +2230,7 @@
    "label": "ÇALIŞAN GÖREVLER",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/screen",
@@ -2086,7 +2239,7 @@
    "label": "kontrol",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "pano/button/‹",
@@ -2183,9 +2336,9 @@
    "screen": "pano",
    "kind": "indicator",
    "label": "Haber",
-   "status": "BEKLİYOR",
-   "phase": "N4-09",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
   },
   {
    "id": "pano/indicator/Orkestratör",
@@ -2687,9 +2840,9 @@
    "screen": "perf-timing",
    "kind": "panel",
    "label": "Haber Penceresi İçi / Dışı",
-   "status": "BEKLİYOR",
-   "phase": "N4-09 / NEWS",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/news/window-perf"
   },
   {
    "id": "perf-timing/panel/Oturuma Göre Sonuç",
@@ -2698,7 +2851,7 @@
    "label": "Oturuma Göre Sonuç",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades, /api/news/window-perf"
   },
   {
    "id": "perf-timing/panel/Saatlik Performans",
@@ -2707,7 +2860,7 @@
    "label": "Saatlik Performans",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades, /api/news/window-perf"
   },
   {
    "id": "perf-timing/panel/Timing",
@@ -2716,7 +2869,7 @@
    "label": "Timing",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades, /api/news/window-perf"
   },
   {
    "id": "perf-timing/screen",
@@ -2725,7 +2878,7 @@
    "label": "perf-timing",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/trades"
+   "source": "/api/trades, /api/news/window-perf"
   },
   {
    "id": "ql-factors/panel/Quant Lab · Faktörler",
@@ -2860,7 +3013,7 @@
    "label": "Giriş korumalarını kaydet (gerçek)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/button/Limitleri düzenle → Ayarlar › Protection",
@@ -2869,7 +3022,7 @@
    "label": "Limitleri düzenle → Ayarlar › Protection",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/button/Modları kaydet (gerçek)",
@@ -2878,7 +3031,7 @@
    "label": "Modları kaydet (gerçek)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/button/Takip stopunu kaydet (gerçek)",
@@ -2887,7 +3040,7 @@
    "label": "Takip stopunu kaydet (gerçek)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/card/Açık pozisyon",
@@ -2896,7 +3049,7 @@
    "label": "Açık pozisyon",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/card/Gerçek giriş durumu",
@@ -2905,7 +3058,7 @@
    "label": "Gerçek giriş durumu",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/card/Gerçek kayıp / maruziyet",
@@ -2914,7 +3067,7 @@
    "label": "Gerçek kayıp / maruziyet",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/card/Stop riski",
@@ -2923,7 +3076,7 @@
    "label": "Stop riski",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_daily_stop_limit",
@@ -2932,7 +3085,7 @@
    "label": "nmG_daily_stop_limit",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_enabled",
@@ -2941,7 +3094,7 @@
    "label": "nmG_enabled",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_low_profit_block_h",
@@ -2950,7 +3103,7 @@
    "label": "nmG_low_profit_block_h",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_low_profit_lookback",
@@ -2959,7 +3112,7 @@
    "label": "nmG_low_profit_lookback",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_max_daily_symbol_loss_usdt",
@@ -2968,7 +3121,7 @@
    "label": "nmG_max_daily_symbol_loss_usdt",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_scope",
@@ -2977,7 +3130,7 @@
    "label": "nmG_scope",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_stops_in_row",
@@ -2986,7 +3139,7 @@
    "label": "nmG_stops_in_row",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_stops_in_row_cooldown_min",
@@ -2995,7 +3148,7 @@
    "label": "nmG_stops_in_row_cooldown_min",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_symbol_daily_loss_enabled",
@@ -3004,7 +3157,7 @@
    "label": "nmG_symbol_daily_loss_enabled",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmM_external_policy",
@@ -3013,7 +3166,16 @@
    "label": "nmM_external_policy",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmM_multileg_enabled",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmM_multileg_enabled",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmM_operator_confirm",
@@ -3022,7 +3184,7 @@
    "label": "nmM_operator_confirm",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmT_activation_r",
@@ -3031,7 +3193,7 @@
    "label": "nmT_activation_r",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmT_atr_mult",
@@ -3040,7 +3202,7 @@
    "label": "nmT_atr_mult",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmT_atr_period",
@@ -3049,7 +3211,7 @@
    "label": "nmT_atr_period",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmT_enabled",
@@ -3058,7 +3220,7 @@
    "label": "nmT_enabled",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/panel/Genişletilmiş risk politikası (haftalık/aylık limit, VaR/ES, korelasyo",
@@ -3076,7 +3238,7 @@
    "label": "GİRİŞ KORUMALARI",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/panel/ORTAK TAKİP EDEN STOP (genel)",
@@ -3085,7 +3247,7 @@
    "label": "ORTAK TAKİP EDEN STOP (genel)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/panel/POLİTİKA KAYIT GEÇMİŞİ",
@@ -3094,7 +3256,7 @@
    "label": "POLİTİKA KAYIT GEÇMİŞİ",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/panel/RİSK LİMİTLERİ",
@@ -3103,7 +3265,7 @@
    "label": "RİSK LİMİTLERİ",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/panel/ZORUNLU RİSK KAPILARI · KAPATILAMAZ",
@@ -3112,7 +3274,7 @@
    "label": "ZORUNLU RİSK KAPILARI · KAPATILAMAZ",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/panel/ÇALIŞMA MODLARI",
@@ -3121,7 +3283,7 @@
    "label": "ÇALIŞMA MODLARI",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/screen",
@@ -3130,7 +3292,7 @@
    "label": "risk",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes"
+   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "season/button/▦ Chart Library",

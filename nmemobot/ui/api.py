@@ -44,10 +44,8 @@ RESEARCH = {"S11", "S17", "S19"}       # çok bacaklı / ayrı servis: toplu "ak
 
 # Henüz yazılmamış fazlara ait uçlar: 501 + pending_phase (UI 'BEKLİYOR · faz' gösterir; sahte değer yok)
 PENDING = {
-    "/api/news/summary": ("N4-09 / NEWS", "Haber ajanı henüz N-Memobot'ta yok"),
-    "/api/news/sources": ("N4-09 / NEWS", "Haber kaynakları henüz N-Memobot'ta yok"),
+    "/api/news/sources": ("NEWS (Haber Actor)", "Haber kaynakları (resmî RSS/duyuru) Haber Actor'ü ile gelecek; kapı (N4-09) gerçek"),
     "/api/cloud/status": ("N7-02", "Bulut senkronu (GitHub) henüz N-Memobot'ta yok"),
-    "/api/tuning/status": ("N5-03 / AUTO", "Otomatik ayar kapıları henüz yok"),
     "/api/reports": ("N7-01", "Günlük rapor / e-posta henüz N-Memobot'ta yok"),
     "/api/reports/send": ("N7-01", "Rapor gönderimi henüz yok"),
     "/api/reports/email/test": ("N7-01", "E-posta henüz yok"),
@@ -641,11 +639,11 @@ class Api:
         return last
 
     def _strategy_item(self, sid, cfg, sigs, trades, run) -> dict:
-        from nmemobot.strategies.host import PORTED, TIMEFRAMES
+        from nmemobot.strategies.host import GROUP_SIDS, PORTED, TIMEFRAMES
         short = sid[:3]
         allowed = self.cfg.get("strategies_allowed")
         why = None
-        if sid not in PORTED:
+        if sid not in PORTED and sid not in GROUP_SIDS:
             why = "henüz taşınmadı (N4 kalan: S11 ayrı süreç / S17-S19 çok bacaklı servis)"
         elif not self.cfg["orders_enabled"] or not self.cfg["strategies_enabled"]:
             why = "stratejiler config'te kapalı (orders.execution.strategies_enabled)"
@@ -674,12 +672,15 @@ class Api:
                 "higher_timeframe_filter": (cfg.get("opt_filters") or {}).get("htf") if isinstance(cfg.get("opt_filters"), dict) else None}
 
     def strategies(self, q):
-        from nmemobot.strategies.host import PORTED
+        from nmemobot.strategies.host import GROUP_SIDS, PORTED
         ss, err, p = self._sset()
         st = self._json(self.d / "status" / "strategies.json") or {}
         run = st.get("runners") or [] if (self._age_s(self.d / "status" / "strategies.json") or 1e9) < STALE_STATUS_S else []
         sigs, trades = self._signals(), self.closed_trades()
-        ids = sorted(set(ss["strategies"]) | set(PORTED))
+        ids = sorted(set(ss["strategies"]) | set(PORTED) | set(GROUP_SIDS))
+        gst = self._json(self.d / "status" / "groups.json") or {}
+        for sid, v in (gst.get("services") or {}).items():          # S17/S19 GroupHost: tek "runner" satırı
+            run = run + [{"strategy_id": sid, "symbol": f"{v.get('universe')} coin", "last_bar_open_ms": v.get("last_decision_t")}]
         return {"items": [self._strategy_item(sid, ss["strategies"].get(sid) or {}, sigs, trades, run) for sid in ids],
                 "settings_version": ss.get("version") or (int(p.stat().st_mtime) if p.exists() else None),
                 "settings_load_error": err, "adaptive_regime": None,
@@ -706,15 +707,16 @@ class Api:
 
     # ---- backtest
     def bt_config(self, q):
-        from nmemobot.strategies.host import PORTED
+        from nmemobot.strategies.host import GROUP_SIDS, PORTED
         cat = self._catalog_dir()
         syms = sorted({p.name.split("-")[0] for p in (cat / "data" / "bar").glob("*")}) if cat and (cat / "data" / "bar").exists() else []
         ss, _, _ = self._sset()
         return {"exchange": "Binance USD-M", "label": "N5 · Nautilus BacktestEngine (canlıyla aynı kod)",
                 "symbols": syms, "universe_verified": bool(syms), "max_symbols": 30,
                 "catalog": str(cat) if cat else None,
-                "strategies": [{"strategy_id": s, "name": s, "available": s in PORTED,
-                                "unavailable_reason": None if s in PORTED else "henüz taşınmadı"} for s in sorted(set(PORTED) | set(ss["strategies"]))],
+                "strategies": [{"strategy_id": s, "name": s, "available": s in PORTED or s in GROUP_SIDS,
+                                "unavailable_reason": None if s in PORTED or s in GROUP_SIDS else "henüz taşınmadı"}
+                               for s in sorted(set(PORTED) | set(GROUP_SIDS) | set(ss["strategies"]))],
                 "limits": {"earliest": "2020-01-01", "max_range_days": 1100, "capital": [100, 10_000_000],
                            "fee_bps": [0, 20], "slippage_bps": [0, 0]},
                 "defaults_from_config": {"capital": 5000, "fee_bps": 5, "slippage_bps": 0},
@@ -1234,6 +1236,146 @@ class Api:
         self._audit({"action": "backtest_run", "job": job, "local": local})
         return 202, {"ok": True, "id": rid}
 
+    # ================================================================== N4-06 S17/S19 grupları
+    def groups(self, q):
+        ex, _ = self.execution()
+        st = self._json(self.d / "status" / "groups.json")
+        return {"host": st, "host_age_s": self._age_s(self.d / "status" / "groups.json"),
+                "execution_groups": (ex or {}).get("groups") or [], "multileg_enabled": bool(self._modes().get("multileg_enabled")),
+                "shadow_tail": self._tail(self.d / "strategy" / "groups_shadow.jsonl", 50),
+                "note": "multileg_enabled=false: GÖLGE (borsaya emir gitmez). Açma/kapama: Risk › Çalışma modları"}
+
+    # ================================================================== N4-09 haber kapısı
+    def news_summary(self, q):
+        from nmemobot.news import gate as G
+        cfg, err = G.read(self.d / "settings" / "news_gate.json")
+        st = self._json(self.d / "status" / "news_gate.json") or {}
+        logs = []
+        for f in sorted((self.d / "news").glob("gate_*.jsonl"))[-2:] if (self.d / "news").exists() else []:
+            logs += self._tail(f, 200)
+        logs = logs[-100:]
+        blocked = [r for r in logs if r.get("block")]
+        ng = G.NewsGate(self.d)
+        wins, unknown = ng.policy.scheduled(G.NewsStore.load(ng.state_path), "BTCUSDT", now_ms())
+        return {"mode": cfg["mode"], "scenario": cfg["scenario"], "settings_error": err,
+                "params": cfg.get("params") or {}, "overrides": (cfg.get("params") or {}).get("scheduled_overrides") or [],
+                "news_source": st.get("news_source") or ("VAR" if (self.d / "news" / "state.json").exists()
+                                                         else "YOK (Haber Actor'ü çalışmıyor: kapsam UNKNOWN)"),
+                "windows": [{k: w.get(k) for k in ("topic", "event_time_ms", "wait_start_ms", "release_at_ms", "active",
+                                                   "source", "end_is_assumed")} for w in wins],
+                "time_unknown": unknown, "recent_checks": list(reversed(logs[-30:])),
+                "would_block": len(blocked), "checks": len(logs), "status_at_ms": st.get("at_ms"),
+                "modes": list(G.MODES), "scenarios": list(__import__("nmemobot.news.policy", fromlist=["SCENARIOS"]).SCENARIOS),
+                "note": "SHADOW: kapı değerlendirir ve kaydeder, kararı ETKİLEMEZ. ON: engel Risk'e NEWS_WAIT olarak gider."}
+
+    def news_gate_save(self, b, local):
+        from nmemobot.news import gate as G
+        if b.get("confirm") is not True:
+            raise ApiError(400, "confirm:true gerekli")
+        ch = {k: b[k] for k in ("mode", "scenario", "params") if k in b}
+        try:
+            cfg = G.save(self.d / "settings" / "news_gate.json", ch, "KULLANICI:ui")
+        except ValueError as e:
+            raise ApiError(400, str(e)) from None
+        self._audit({"action": "news_gate", "changes": ch, "local": local})
+        return {"ok": True, "mode": cfg["mode"], "note": "bot bir sonraki giriş denetiminde uygular"}
+
+    def news_window_perf(self, q):
+        """Kapanmış işlemler, girişteki haber kapısı kararına göre: pencere İÇİ (politika WAIT/HALTED) / DIŞI."""
+        dec = {}
+        for r in self.ledger():
+            if r.get("t") == "risk_decision" and r.get("news_gate"):
+                dec.setdefault(str(r.get("s")), []).append((iso_ms(r.get("at")), r["news_gate"]))
+        groups = {"INSIDE": [], "OUTSIDE": [], "UNKNOWN": []}
+        for t in self.closed_trades():
+            cand = [g for at, g in dec.get(t["symbol"], []) if at is not None and t.get("entry_ms") and at <= t["entry_ms"] + 5000]
+            g = cand[-1] if cand else None
+            k = "UNKNOWN" if not g or g.get("gate") in ("OFF", "SKIP", "ERROR", None) else \
+                "INSIDE" if g.get("policy_mode") in ("WAIT", "HALTED") else "OUTSIDE"
+            if t.get("realized_usdt") is not None:
+                groups[k].append(t["realized_usdt"])
+
+        def agg(v):
+            return {"trades": len(v), "net_usdt": round(sum(v), 4) if v else None,
+                    "win_rate": round(sum(1 for x in v if x > 0) / len(v), 4) if v else None}
+        return {k: agg(v) for k, v in groups.items()} | {
+            "note": "girişte kapı kaydı yoksa UNKNOWN (sıfır sayılmaz); İÇİ = gölgede engel olacak girişler"}
+
+    # ================================================================== N5-03 / N5-05 otomatik backtest + sürümler
+    def _tuner(self):
+        from nmemobot.optimize.tuner import Tuner
+        return Tuner(self.d)
+
+    def tuning_status(self, q):
+        from nmemobot.optimize import gates as G
+        tu = self._tuner()
+        latest = {}
+        for f in sorted((self.d / "tuning").glob("latest_*.json")) if (self.d / "tuning").exists() else []:
+            r = self._json(f) or {}
+            latest[r.get("strategy") or f.stem[7:]] = {
+                "created_utc": r.get("created_utc"), "window": r.get("window"), "n_trials": r.get("n_trials"),
+                "n_completed": r.get("n_completed"), "importances": r.get("importances"), "pbo": r.get("pbo"),
+                "best": [{k: b.get(k) for k in ("rank", "params", "objective", "metrics", "verdict")} |
+                         {"dsr": (b.get("dsr") or {}).get("dsr"), "consistency": (b.get("fold_consistency") or {}).get("consistency")}
+                         for b in (r.get("best") or [])],
+                "baseline": r.get("baseline"), "holdout": r.get("holdout"), "gates": r.get("gates"),
+                "maturity": r.get("maturity"), "file": r.get("file")}
+        job = self._json(self.d / "tuning" / "_ui_status.json") or {"state": "IDLE"}
+        return {**tu.status_view(), "gate_limits": G.LIMITS, "latest": latest, "job": job,
+                "history": tu.history_view()}
+
+    def tuning_run(self, b, local):
+        st = (self._json(self.d / "tuning" / "_ui_status.json") or {}).get("state")
+        if st in ("QUEUED", "RUNNING") and getattr(self, "opt_proc", None) is not None and self.opt_proc.poll() is None:
+            raise ApiError(409, "bir optimizasyon zaten çalışıyor")
+        errs = []
+        for k in ("start", "oos", "end"):
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(b.get(k) or "")):
+                errs.append(f"{k} YYYY-AA-GG olmalı")
+        if not errs and not (b["start"] < b["oos"] < b["end"]):
+            errs.append("başlangıç < OOS < bitiş olmalı (OOS aramada kullanılmaz)")
+        n = int(b.get("trials") or 0)
+        if not 2 <= n <= 2000:
+            errs.append("deneme 2-2000")
+        if not b.get("strategy"):
+            errs.append("strateji gerekli")
+        if errs:
+            raise ApiError(400, "; ".join(errs), errors=errs)
+        d = self.d / "tuning"
+        d.mkdir(parents=True, exist_ok=True)
+        job = {"strategy": b["strategy"], "start": b["start"], "oos": b["oos"], "end": b["end"], "trials": n,
+               "catalog_dir": str(self._catalog_dir()), "settings_dir": str(self.d / "settings"),
+               "data_dir": str(self.d), "archive_dir": self.cfg.get("archive_dir"),
+               "balance_usdt": float(b.get("capital") or 5000), "funding": b.get("include_funding", True)}
+        jf = d / "_ui_job.json"
+        jf.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+        (d / "_ui_status.json").write_text(json.dumps({"state": "QUEUED", "strategy": b["strategy"], "message": "kuyrukta"}),
+                                           encoding="utf-8")
+        kw = {"creationflags": 0x00004000} if sys.platform == "win32" else {}
+        self.opt_proc = subprocess.Popen([self.cfg["python"], "-m", "nmemobot.ui.opt_job", str(jf)],
+                                         cwd=self.cfg.get("repo_root") or None, **kw)
+        self._audit({"action": "tuning_run", "job": job, "local": local})
+        return 202, {"ok": True}
+
+    def _tuning_decide(self, b, local, what):
+        tu = self._tuner()
+        fn = {"approve": tu.approve, "reject": tu.reject, "rollback": tu.rollback}[what]
+        code, r = fn(str(b.get("strategy") or ""), int(b.get("version") or 0), confirm=b.get("confirm") is True)
+        self._audit({"action": f"tuning_{what}", "strategy": b.get("strategy"), "version": b.get("version"),
+                     "code": code, "local": local})
+        if code != 200:
+            raise ApiError(code, r.get("error") or "hata")
+        return r
+
+    def tuning_approve(self, b, local):
+        return self._tuning_decide(b, local, "approve")
+
+    def tuning_reject(self, b, local):
+        return self._tuning_decide(b, local, "reject")
+
+    def tuning_rollback(self, b, local):
+        return self._tuning_decide(b, local, "rollback")
+
 
 GET_ROUTES = {
     "/api/app": Api.app, "/api/trades": Api.trades, "/api/trades/decision": Api.decision,
@@ -1243,7 +1385,9 @@ GET_ROUTES = {
     "/api/binance/status": Api.binance_status, "/api/strategies": Api.strategies,
     "/api/backtest/config": Api.bt_config, "/api/backtest/status": Api.bt_status, "/api/backtest/list": Api.bt_list,
     "/api/backtest/result": Api.bt_result, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
-    "/api/modes": Api.modes, "/api/system": Api.system,
+    "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
+    "/api/news/summary": Api.news_summary, "/api/news/window-perf": Api.news_window_perf,
+    "/api/tuning/status": Api.tuning_status,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }
 POST_ROUTES = {
@@ -1252,5 +1396,7 @@ POST_ROUTES = {
     "/api/risk/limits": Api.limits_save, "/api/control/shutdown": Api.shutdown,
     "/api/strategies/bulk": Api.strategies_bulk, "/api/risk/entry-guards": Api.guards_save,
     "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,
+    "/api/news/gate": Api.news_gate_save, "/api/tuning/run": Api.tuning_run, "/api/tuning/approve": Api.tuning_approve,
+    "/api/tuning/reject": Api.tuning_reject, "/api/tuning/rollback": Api.tuning_rollback,
     "/api/binance/save": Api.binance_save, "/api/backup/run": Api.backup_run,
 }
