@@ -244,6 +244,37 @@ def maybe_backup(st: dict, py: str, clock=time.time) -> None:
         log(f"yedek başlatılamadı: {e}")
 
 
+NOTIFY_PID = os.path.join(CONTROL, "bildirim.pid")
+
+
+def ensure_notifier(py: str) -> None:
+    """N7-01/N7-04: bildirim süreci (python -m nmemobot bildirim) ayakta mı; değilse düşük öncelikte başlat.
+    Bot kilitlense de çalışır (yalnız dosya okur).  Ayar kapalıyken de çalışır ama hiçbir şey göndermez."""
+    try:
+        with open(NOTIFY_PID, encoding="utf-8") as fh:
+            pid = int(fh.read().strip() or 0)
+    except (OSError, ValueError):
+        pid = 0
+    if pid:
+        try:
+            import psutil
+            if "nmemobot" in " ".join(psutil.Process(pid).cmdline()) and "bildirim" in " ".join(psutil.Process(pid).cmdline()):
+                return
+        except Exception:  # noqa: BLE001 - yok / erişilemiyor: yeniden başlat
+            pass
+    flags = 0x00004000 if sys.platform == "win32" else 0
+    try:
+        os.makedirs(CONTROL, exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as out:
+            p = subprocess.Popen([py, "-m", "nmemobot", "bildirim"], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT,
+                                 creationflags=flags)
+        with open(NOTIFY_PID, "w", encoding="utf-8") as fh:
+            fh.write(str(p.pid))
+        log(f"bildirim süreci başlatıldı (pid {p.pid})")
+    except OSError as e:
+        log(f"bildirim süreci başlatılamadı: {e}")
+
+
 # ------------------------------------------------------------------ bot süreci
 class Bot:
     def __init__(self, py: str, cmd=None):
@@ -446,7 +477,7 @@ def run(py: str | None = None, cmd=None, sleep=time.sleep, max_cycles=None, bot_
         log("bot başlatılıyor" + (" (yeni sürüm, sağlık kontrolü)" if verifying else ""))
         clear_flag()
         bot.start()
-        backup = kw.pop("backup", lambda: maybe_backup(st, py))
+        backup = kw.pop("backup", lambda: (maybe_backup(st, py), ensure_notifier(py)))
         why, rc = supervise_once(bot, st, py, verifying=verifying, kw_backup=backup, **kw)
         if why == "VERIFIED":
             pv = st.pop("pending_verify")

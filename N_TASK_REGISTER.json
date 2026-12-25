@@ -537,8 +537,9 @@
     "id": "N7-01",
     "task": "Telegram uyarıları",
     "kind": "TAŞI",
-    "status": "BEKLİYOR",
-    "note": "Geçici olarak yok (kullanıcı, 24.12.2026)."
+    "status": "YAZILDI (test)",
+    "note": "notify/ (Telegram, ayrı süreç 'bildirim', bekçi ayakta tutar); defter/bekçi olayları; kategoriler; UI Bildirimler; varsayılan KAPALI",
+    "branch": "n4-bulut"
    },
    {
     "id": "N7-02",
@@ -557,7 +558,9 @@
     "id": "N7-04",
     "task": "Bot yanıt vermiyor uyarısı (sağlık dosyası/bekçi) -> Telegram, açık pozisyon + stop durumuyla",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "YAZILDI (test)",
+    "branch": "n4-bulut",
+    "note": "notify/service._health: feed.json > 120 sn -> uyarı + son pozisyon/stop; düzelince bildirim; stopsuz pozisyon uyarısı"
    }
   ],
   "N8": [

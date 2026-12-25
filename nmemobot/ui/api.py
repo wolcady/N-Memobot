@@ -48,7 +48,6 @@ PENDING = {
     "/api/reports": ("N7-01", "Günlük rapor / e-posta henüz N-Memobot'ta yok"),
     "/api/reports/send": ("N7-01", "Rapor gönderimi henüz yok"),
     "/api/reports/email/test": ("N7-01", "E-posta henüz yok"),
-    "/api/notify": ("N7-01", "Telegram bildirimi henüz N-Memobot'ta yok"),
 }
 
 
@@ -1437,6 +1436,41 @@ class Api:
         self._audit({"action": "cloud_sync", "local": local})
         return 202, {"ok": True, "note": "senkron başladı; durum birkaç saniye içinde güncellenir"}
 
+    # ================================================================== N7-01 Telegram
+    def notifier(self):
+        from nmemobot.notify.service import NotifyService
+        kw = {"backend": self.cfg["cloud_backend"], "reason": None} if self.cfg.get("cloud_backend") else {}
+        return NotifyService(self.d, transport=self.cfg.get("telegram_transport"), secrets_dir=self.cfg.get("secrets_dir"), **kw)
+
+    def notify_view(self, q):
+        v = self.notifier().view()
+        pid = self.d / "control" / "bildirim.pid"
+        return {**v, "process": {"pid_file": pid.exists(), "note": "bekçi başlatır (python -m nmemobot bildirim)"}}
+
+    def _nres(self, code, r, action, local, extra=None):
+        self._audit({"action": action, "code": code, "local": local, **(extra or {})})
+        if code != 200:
+            raise ApiError(code, r.get("error") or "hata")
+        return r
+
+    def notify_settings(self, b, local):
+        code, r = self.notifier().update_settings(b)
+        return self._nres(code, r, "notify_settings", local, {"body": {k: b.get(k) for k in ("enabled", "chat_id", "categories")}})
+
+    def notify_token(self, b, local):
+        if not local:
+            raise ApiError(403, "token yalnız bu bilgisayardan (127.0.0.1) girilir")
+        code, r = self.notifier().save_token(b.get("token"))
+        return self._nres(code, r, "notify_token", local)
+
+    def notify_test(self, b, local):
+        code, r = self.notifier().test()
+        return self._nres(code, r, "notify_test", local)
+
+    def notify_chats(self, b, local):
+        code, r = self.notifier().find_chats()
+        return self._nres(code, r, "notify_chats", local)
+
 
 GET_ROUTES = {
     "/api/app": Api.app, "/api/trades": Api.trades, "/api/trades/decision": Api.decision,
@@ -1449,6 +1483,7 @@ GET_ROUTES = {
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
     "/api/news/summary": Api.news_summary, "/api/news/window-perf": Api.news_window_perf,
     "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status,
+    "/api/notify": Api.notify_view,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }
 POST_ROUTES = {
@@ -1461,5 +1496,7 @@ POST_ROUTES = {
     "/api/tuning/reject": Api.tuning_reject, "/api/tuning/rollback": Api.tuning_rollback,
     "/api/cloud/settings": Api.cloud_settings, "/api/cloud/token": Api.cloud_token, "/api/cloud/key": Api.cloud_key,
     "/api/cloud/plan": Api.cloud_plan, "/api/cloud/sync": Api.cloud_sync,
+    "/api/notify/settings": Api.notify_settings, "/api/notify/token": Api.notify_token, "/api/notify/test": Api.notify_test,
+    "/api/notify/chats": Api.notify_chats,
     "/api/binance/save": Api.binance_save, "/api/backup/run": Api.backup_run,
 }

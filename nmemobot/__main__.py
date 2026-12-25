@@ -429,6 +429,13 @@ def cmd_demo_test(args) -> int:
     return 0
 
 
+def cmd_bildirim(args) -> int:
+    """N7-01/N7-04 bildirim süreci (bekçi başlatır).  Yalnız dosya okur, Telegram'a gönderir; komut okumaz."""
+    from nmemobot.notify.service import main
+    s = _settings(args)
+    return main(str(s.paths.data_dir), str(s.paths.secrets_dir))
+
+
 def cmd_optimize(args) -> int:
     """N5-03: Otomatik Backtest (Optuna) + kabul kapıları + §9.3 olgunluk.  Hiçbir ayar yazmaz (N5-05 onayı)."""
     from nmemobot import backtest as B
@@ -609,6 +616,7 @@ def main(argv=None) -> int:
     bp.add_argument("--katalog", default="")
     bp.add_argument("--puanlari-kaydet", action="store_true", help="koordinatör puan defterini canlıya yaz")
     bp.set_defaults(fn=cmd_backtest)
+    sub.add_parser("bildirim", help="N7 Telegram bildirim süreci (bekçi başlatır)").set_defaults(fn=cmd_bildirim)
     op = sub.add_parser("optimize", help="N5-03 Otomatik Backtest (Optuna) + kapılar")
     op.add_argument("--strateji", required=True)
     op.add_argument("--baslangic", required=True)

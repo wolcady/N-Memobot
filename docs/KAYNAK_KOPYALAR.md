@@ -31,3 +31,5 @@ Kaynak repo: `wolcady/Memobot` (yalnız okunur). Her satır: hedef ← kaynak @ 
 | `nmemobot/cloud/job.py` | `tools/cloud_optimize.py` (akış) | mqtp @ 4513deb | Motor nmemobot.optimize; funding arşivden, pencere funding kapsamına çekilir; girdiler Actions değişkeni |
 | `nmemobot/cloud/sync.py` | `memobot/cloud_sync.py` | mqtp @ 4513deb | Artifact nm-opt-<SID>; sonuç tuner'a; plan+girdiler NM_PLAN/NM_INPUTS değişkenleri |
 | `.github/workflows/bulut-backtest.yml` | `.github/workflows/otomatik-backtest.yml` | mqtp @ 4513deb | Birleştirme işi yok; hash'li kilit; strateji başına şifreli artifact |
+| `nmemobot/notify/telegram.py` | `notify/telegram.py` | mqtp @ 4513deb | sendPhoto çıkarıldı |
+| `nmemobot/notify/service.py` | `notify/service.py` + `notify/messages.py` (kurallar) | mqtp @ 4513deb | Ayrı süreç (bekçi başlatır); kaynak defter/bekçi/sağlık dosyaları; N7-04 bot yanıt vermiyor eklendi |

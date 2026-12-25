@@ -27,7 +27,7 @@ SOURCES = {   # ekran -> gerçek veri kaynağı (uçlar)
     "backtest-manuel": "/api/backtest/config, POST /api/backtest/run",
     "backtest-auto": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback", "risk": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)",
     "kontrol": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown",
-    "bildirimler": "/api/health", "ayarlar": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*",
+    "bildirimler": "/api/health, /api/notify, POST /api/notify/*", "ayarlar": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*",
     "topbar": "/api/app, /api/health, /api/system, /api/risk/limits",
 }
 

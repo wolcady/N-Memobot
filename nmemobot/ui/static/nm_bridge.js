@@ -206,14 +206,34 @@ window.nmNgAdd=()=>{ const n=window.NM_NEWS||{}; const p=JSON.parse(JSON.stringi
   ngPost({params:p},'Takvim penceresi'); };
 
 /* Bildirimler: sağlık tabanlı uyarılar gerçek; kanal/olay tercihleri BEKLİYOR (N7-01 + REP-005) */
-window.renderBildirimler=function(){
+window.renderBildirimler=async function(){
   const sec=document.getElementById('scr-bildirimler'); if(!sec) return;
-  sec.innerHTML='<h2 style="font-size:22px;margin:0">Bildirimler</h2><p class="mut" style="font-size:12.5px;margin:4px 0 16px">Sağlık tabanlı uyarılar gerçek · gönderim kanalları sonraki fazda</p>'+
+  sec.innerHTML='<h2 style="font-size:22px;margin:0">Bildirimler</h2><p class="mut" style="font-size:12.5px;margin:4px 0 16px">Sağlık tabanlı uyarılar ve Telegram gönderimi gerçek</p>'+
     '<div class="panel" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Gerçek Uyarılar · Sağlık Tabanlı <span class="livetag">CANLI</span></h3><div id="bildHealthReal"><p class="mut" style="font-size:12.5px">Yükleniyor…</p></div></div>'+
-    pendingPanel('Telegram / Chrome kanalları, olay ve içerik tercihleri','N7-01 + REP-005',
-      'Gönderim motoru (Telegram) N7-01, onay adayı/drift uyarıları REP-005 ile gelecek. Yukarıdaki liste "şimdi olsa bildirim giderdi" öngörüsüdür.');
+    '<div class="panel" id="nmTg" style="margin-bottom:14px"><h3>Telegram kanalı, olay tercihleri <span class="livetag">CANLI</span></h3><p class="mut">Yükleniyor…</p></div>'+
+    pendingPanel('Onay adayı / drift uyarıları','REP-005','Strateji sapma (drift) ve onay adayı uyarıları REP-005 ile gelecek.');
   if(typeof renderBildHealthReal==='function') renderBildHealthReal();
+  const n=await fetchJSON('/api/notify'), box=document.getElementById('nmTg'); if(!box) return;
+  if(!n){ box.innerHTML='<h3>Telegram</h3><p class="mut">VERİ YOK</p>'; return; }
+  const st=n.settings||{}, cats=st.categories||{};
+  box.innerHTML='<h3>Telegram kanalı, olay tercihleri <span class="livetag">CANLI</span></h3>'+
+    '<p class="mut" style="font-size:11.5px">Yalnız gönderim (bot komut okumaz). Bildirim süreci bekçiyle çalışır; bot kilitlense de "bot yanıt vermiyor" uyarısı gelir. Token yalnız bu bilgisayardan girilir, DPAPI ile saklanır.</p>'+
+    '<div class="togglerow"><span>Bot token</span><span>'+(n.token.stored?'<span class="pill ok">KAYITLI · '+esc(n.token.masked)+'</span>':'<span class="pill off">YOK</span>')+' <input id="nmTgTok" type="password" autocomplete="off" placeholder="123456:ABC…" style="width:170px"> <button class="btn ghost" onclick="nmTgTok()">Kaydet</button></span></div>'+
+    '<div class="togglerow"><span>Sohbet</span><span>'+(st.chat_id?esc(st.chat_label||'')+' ('+esc(st.chat_id)+')':'seçilmedi')+' <button class="btn ghost" onclick="nmTgChats()">Sohbet bul</button></span></div><div id="nmTgChats"></div>'+
+    '<div class="togglerow"><span>Gönderim</span><span><select id="nmTgOn"><option value="true"'+(st.enabled?' selected':'')+'>açık</option><option value="false"'+(st.enabled?'':' selected')+'>kapalı</option></select></span></div>'+
+    Object.entries(n.categories||{}).map(([k,l])=>'<div class="togglerow"><span>'+esc(l)+'</span><span><input type="checkbox" class="nmTgCat" data-k="'+k+'"'+(cats[k]?' checked':'')+'></span></div>').join('')+
+    '<div style="margin-top:8px"><button class="btn" onclick="nmTgSave()">Tercihleri kaydet</button> <button class="btn ghost" onclick="nmTgTest()">Test mesajı</button></div>'+
+    '<p class="mut" style="font-size:11px;margin-top:6px">Gönderilen: '+esc(n.sent)+' · kuyruk: '+((n.queue||[]).length)+(n.last_error?' · son hata: '+esc(n.last_error):'')+'</p><div id="nmTgMsg"></div>';
 };
+async function tgPost(url,body,what){ const r=await postJSON(url,body); const m=document.getElementById('nmTgMsg');
+  if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">'+what+': tamam</div>':'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>'; return r; }
+window.nmTgTok=async()=>{ const t=document.getElementById('nmTgTok'); const v=t.value; t.value=''; if(!confirm('Telegram token bu bilgisayara şifreli kaydedilsin mi?')) return; await tgPost('/api/notify/token',{token:v},'Token'); renderBildirimler(); };
+window.nmTgChats=async()=>{ const r=await tgPost('/api/notify/chats',{},'Sohbet arama'); const o=document.getElementById('nmTgChats'); if(!o||!r.ok) return;
+  const cs=r.data.chats||[]; o.innerHTML=cs.length?cs.map(c=>'<div class="togglerow"><span>'+esc(c.label)+' · '+esc(c.type)+'</span><span><button class="btn ghost" onclick="nmTgPick('+c.chat_id+',\''+esc(String(c.label||'')).replace(/'/g,'')+'\')">Seç</button></span></div>').join(''):'<p class="mut" style="font-size:12px">'+esc(r.data.note)+'</p>'; };
+window.nmTgPick=async(id,l)=>{ await tgPost('/api/notify/settings',{chat_id:id,chat_label:l},'Sohbet'); renderBildirimler(); };
+window.nmTgSave=async()=>{ const cats={}; document.querySelectorAll('.nmTgCat').forEach(c=>cats[c.dataset.k]=c.checked);
+  if(!confirm('Bildirim tercihleri kaydedilsin mi?')) return; await tgPost('/api/notify/settings',{enabled:document.getElementById('nmTgOn').value==='true',categories:cats},'Tercihler'); };
+window.nmTgTest=()=>tgPost('/api/notify/test',{},'Test mesajı');
 
 /* Ayarlar: Backup / Appearance / Sistem tercihleri — UI-15 kapsamı onaylandı (25.12.2026), gerçek */
 const LS={get(k,d){ try{ const v=localStorage.getItem('nm_'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
@@ -347,7 +367,7 @@ window.ayarConnectionsReal=async function(){
   const body=document.getElementById('ayarConnBody'); if(!body) return;
   body.querySelectorAll('.panel').forEach(p=>{
     const h=p.querySelector('h3'); if(!h) return; const t=h.textContent;
-    const map={'Telegram':['N7-01','Telegram bildirimi N7-01 ile gelecek.'],
+    const map={
       'Haber':['NEWS (Haber Actor)','Haber kaynakları (resmî RSS/duyuru) Haber Actor ile gelecek; haber kapısı (N4-09) gerçek: Haberler ekranı.'],'Rapor E-postası':['N7-01','E-posta raporu N7-01 ile gelecek.']};
     Object.keys(map).forEach(k=>{ if(t.indexOf(k)===0) p.outerHTML=pendingPanel(t,map[k][0],map[k][1]); });
   });
@@ -423,7 +443,7 @@ window.renderBtManuelReal=async function(){
 };
 
 /* ---------------- Kontrol: faz bekleyen düğümler ---------------- */
-const NODE_PH={'mail-tg':['/api/reports','N7-01'],
+const NODE_PH={'mail-tg':['/api/reports','N7-02 (e-posta; Telegram gerçek)'],
   'raporlama':['/api/reports','N7-01'],'piyasa-rejimi':[null,'REG'],'istatistik-kut':[null,'RES (katalog gerçek)']};
 window.kontrolRealEval=function(id,d){
   const ph=NODE_PH[id];

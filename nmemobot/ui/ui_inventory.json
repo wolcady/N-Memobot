@@ -1,10 +1,10 @@
 {
  "meta": {
-  "generated_utc": "2026-12-25T16:33:08+00:00",
+  "generated_utc": "2026-12-25T16:42:39+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 420,
-   "BEKLİYOR": 25
+   "GERÇEK": 429,
+   "BEKLİYOR": 24
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -725,9 +725,9 @@
    "screen": "ayarlar",
    "kind": "panel",
    "label": "connections › Telegram Bildirimi",
-   "status": "BEKLİYOR",
-   "phase": "N7-01",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/killswitch › Ayarlar",
@@ -1414,13 +1414,76 @@
    "source": "/api/backtest/config, POST /api/backtest/run"
   },
   {
+   "id": "bildirimler/button/Kaydet",
+   "screen": "bildirimler",
+   "kind": "button",
+   "label": "Kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/button/Sohbet bul",
+   "screen": "bildirimler",
+   "kind": "button",
+   "label": "Sohbet bul",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/button/Tercihleri kaydet",
+   "screen": "bildirimler",
+   "kind": "button",
+   "label": "Tercihleri kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/button/Test mesajı",
+   "screen": "bildirimler",
+   "kind": "button",
+   "label": "Test mesajı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, POST /api/notify/*"
+  },
+  {
    "id": "bildirimler/button/Yenile",
    "screen": "bildirimler",
    "kind": "button",
    "label": "Yenile",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health"
+   "source": "/api/health, /api/notify, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/input/checkbox",
+   "screen": "bildirimler",
+   "kind": "input",
+   "label": "checkbox",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/input/nmTgOn",
+   "screen": "bildirimler",
+   "kind": "input",
+   "label": "nmTgOn",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/input/nmTgTok",
+   "screen": "bildirimler",
+   "kind": "input",
+   "label": "nmTgTok",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, POST /api/notify/*"
   },
   {
    "id": "bildirimler/panel/Bildirimler",
@@ -1429,7 +1492,7 @@
    "label": "Bildirimler",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health"
+   "source": "/api/health, /api/notify, POST /api/notify/*"
   },
   {
    "id": "bildirimler/panel/Gerçek Uyarılar · Sağlık Tabanlı",
@@ -1438,16 +1501,25 @@
    "label": "Gerçek Uyarılar · Sağlık Tabanlı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health"
+   "source": "/api/health, /api/notify, POST /api/notify/*"
   },
   {
-   "id": "bildirimler/panel/Telegram / Chrome kanalları, olay ve içerik tercihleri",
+   "id": "bildirimler/panel/Onay adayı / drift uyarıları",
    "screen": "bildirimler",
    "kind": "panel",
-   "label": "Telegram / Chrome kanalları, olay ve içerik tercihleri",
+   "label": "Onay adayı / drift uyarıları",
    "status": "BEKLİYOR",
-   "phase": "N7-01 + REP-005",
+   "phase": "REP-005",
    "source": null
+  },
+  {
+   "id": "bildirimler/panel/Telegram kanalı, olay tercihleri",
+   "screen": "bildirimler",
+   "kind": "panel",
+   "label": "Telegram kanalı, olay tercihleri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, POST /api/notify/*"
   },
   {
    "id": "bildirimler/screen",
@@ -1456,7 +1528,7 @@
    "label": "bildirimler",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health"
+   "source": "/api/health, /api/notify, POST /api/notify/*"
   },
   {
    "id": "dash-timing/button/▦ Chart Library",
@@ -2112,7 +2184,7 @@
    "kind": "button",
    "label": "Mail / Telegram",
    "status": "BEKLİYOR",
-   "phase": "N7-01",
+   "phase": "N7-02 (e-posta; Telegram gerçek)",
    "source": null
   },
   {
