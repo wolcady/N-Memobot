@@ -22,7 +22,13 @@ from nautilus_trader.model.identifiers import InstrumentId
 
 from nmemobot.strategies.tf import IV, XBar
 
-PORTED = {"S20_SUPERTREND": "nmemobot.strategies.s20_supertrend:S20Supertrend"}
+PORTED = {"S20_SUPERTREND": "nmemobot.strategies.s20_supertrend:S20Supertrend",
+          **{sid: f"nmemobot.strategies.suite_strategies:{cls}" for sid, cls in (
+              ("S01_ALPHATREND", "S01AlphaTrend"), ("S02_EMA_TREND", "S02EmaTrend"), ("S03_FVG", "S03Fvg"),
+              ("S04_DONCHIAN", "S04Donchian"), ("S05_RANGE_MEANREV", "S05MeanRev"), ("S06_VWAP_RECLAIM", "S06Vwap"),
+              ("S07_SQUEEZE", "S07Squeeze"), ("S08_FUNDING_OI", "S08FundingOi"), ("S09_PREV_DAY_FAIL", "S09PrevDay"),
+              ("S10_CVD_DIVERGENCE", "S10Cvd"))}}
+TIMEFRAMES = ("15m", "30m", "1h", "2h", "4h")      # hepsi doğrulanmış 15m mumlardan (eski tf.Agg; mum sentezlenmez)
 
 
 def load_class(path: str):
@@ -35,7 +41,10 @@ def bar_to_xbar(bar: Bar) -> XBar:
     """Binance kline ts_event = kapanış (açılış + 15 dk - 1 ms ya da + 15 dk): açılış = (ts - 1 ms) kovası."""
     ts_ms = bar.ts_event // 1_000_000
     open_ms = (ts_ms - 1) // IV * IV
-    return XBar(open_ms, IV, float(bar.open), float(bar.high), float(bar.low), float(bar.close), float(bar.volume))
+    q = getattr(bar, "quote_volume", None)                 # BinanceBar: USDT hacmi ve taker alış (S06 VWAP, S10 CVD)
+    tbb = getattr(bar, "taker_buy_base_volume", None)
+    return XBar(open_ms, IV, float(bar.open), float(bar.high), float(bar.low), float(bar.close), float(bar.volume),
+                None if q is None else float(q), None if tbb is None else float(tbb))
 
 
 def import_settings(path: Path, legacy: str | None) -> str | None:
@@ -96,24 +105,27 @@ class StrategyHost(Actor):
             if sid not in PORTED:
                 self.log.warning(f"[STRATEJİ] {sid} aktif ama henüz taşınmadı (N4): çalışmıyor")
                 continue
-            if cfg.get("timeframe", "15m") != "15m":
-                self.log.warning(f"[STRATEJİ] {sid}: yalnız 15m destekleniyor (gelen {cfg.get('timeframe')})")
+            tf = cfg.get("timeframe", "15m")
+            if tf not in TIMEFRAMES:
+                self.log.warning(f"[STRATEJİ] {sid}: zaman dilimi {tf} desteklenmiyor (15m tabanlı: {TIMEFRAMES})")
                 continue
             for sym in cfg.get("symbols") or []:
-                want[(sid, sym)] = cfg.get("params") or {}
+                want[(sid, sym)] = (cfg.get("params") or {}, tf)
         for key in [k for k in self.runners if k not in want]:
             self.runners.pop(key)
             self.log.info(f"[STRATEJİ] durdu: {key[0]} {key[1]}")
-        for key, params in want.items():
-            if key in self.runners and getattr(self.runners[key], "_params_src", None) == params:
+        for key, (params, tf) in want.items():
+            if key in self.runners and getattr(self.runners[key], "_params_src", None) == (params, tf):
                 continue
             sid, sym = key
             iid = InstrumentId.from_str(f"{sym}-PERP.BINANCE")
             if self.cache.instrument(iid) is None:
                 self.log.warning(f"[STRATEJİ] {sid} {sym}: instrument yok (listelenmemiş?) — atlandı")
                 continue
-            r = load_class(PORTED[sid])(sym, params, "15m")
-            r._params_src = params
+            from nmemobot.strategies.tf import Agg
+            r = load_class(PORTED[sid])(sym, params, tf)
+            r._params_src = (params, tf)
+            r._agg = Agg(tf)
             self.runners[key] = r
             self.last_open.pop(key, None)
             bt = BarType.from_str(f"{sym}-PERP.BINANCE-15-MINUTE-LAST-EXTERNAL")
@@ -144,11 +156,15 @@ class StrategyHost(Actor):
             if last is not None and xb.open_ms != last + IV:
                 self.log.warning(f"[STRATEJİ] {sid} {sym}: mum boşluğu ({last} -> {xb.open_ms}), strateji sıfırlandı")
                 r.reset()
+                r._agg.reset()
             self.last_open[key] = xb.open_ms
+            tb = r._agg.add(XBar(xb.open_ms, IV, xb.o, xb.h, xb.l, xb.c, xb.v, xb.q, xb.tbb))   # üst zaman dilimi
+            if tb is None:
+                continue
             r.tick = float(self.cache.instrument(bar.bar_type.instrument_id).price_increment)
-            out = r.on_bar(xb, {"pos": self._pos_ctx(sym, sid)})
+            out = r.on_bar(tb, {"pos": self._pos_ctx(sym, sid), "t": tb.close_ms, "market": None})
             if live:
-                self._act(sid, sym, out, xb)
+                self._act(sid, sym, out, tb)
 
     def _pos_ctx(self, sym: str, sid: str) -> dict | None:
         iid = InstrumentId.from_str(f"{sym}-PERP.BINANCE")

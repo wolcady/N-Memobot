@@ -288,7 +288,8 @@
     "id": "N4-05",
     "task": "S01–S10",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (eşlik %100)",
+    "note": "S01-S10 suite_strategies.py aynen TAŞI; eski koddan 4000 mumluk altın çıktıyla birebir (tests/fixtures/s01_s10_golden.json); StrategyHost 15m/30m/1h/2h/4h (eski tf.Agg, 15m'den), BinanceBar quote/taker hacmi. KALAN: S08 funding/OI geçmiş bağlamı (şimdilik market=None -> S08 FUNDING/OI eksik kodlarıyla işlem açmaz; OI için >= oi_min_days birikim gerekir)"
    },
    {
     "id": "N4-06",

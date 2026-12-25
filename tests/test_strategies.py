@@ -1,4 +1,6 @@
 """N4 eşlik testi: taşınan strateji, eski botun koduyla aynı girdide aynı çıktıyı üretir (hedef %100)."""
+import sys
+sys.path.insert(0, __import__("os").path.dirname(__file__))
 import json
 from pathlib import Path
 
@@ -79,7 +81,8 @@ def test_s20_end_to_end_through_risk_on_nautilus(tmp_path):
     ledger = [json.loads(x) for f in (tmp_path / "ledger").glob("*.jsonl") for x in f.read_text().splitlines()]
     kinds = [r["t"] for r in ledger]
     subs = [r for r in ledger if r["t"] == "entry_submitted"]
-    assert subs and all(r["src"] == "S20_SUPERTREND" and r["tp"] == "None" for r in subs)   # hedefsiz, korumalı
+    assert {r["src"] for r in subs} <= {"S20_SUPERTREND", "S01_ALPHATREND"}
+    assert all(r["tp"] == "None" for r in subs if r["src"] == "S20_SUPERTREND")              # S20 hedefsiz
     assert kinds.count("stop_update") > 5                                                    # takip stopu
     sides = {r["side"] for r in subs}
     assert sides == {"LONG", "SHORT"}                                         # iki yön (stop sonrası ters sinyal)
@@ -87,3 +90,17 @@ def test_s20_end_to_end_through_risk_on_nautilus(tmp_path):
     assert any(r["why"] == "TRAILING_STOP" for r in closed)                    # Supertrend çizgisi takip stopu
     assert len(subs) >= 3 and "position_closed" in kinds
     assert (tmp_path / "strategy" / "signals.jsonl").exists()
+
+
+def test_s01_s10_parity_100pct_with_old_bot():
+    from nmemobot.strategies.suite_strategies import CLASSES
+    from nmemobot.strategies.tf import XBar as XB
+    from parity_sim import simulate
+    fx = json.loads((Path(__file__).parent / "fixtures" / "s01_s10_golden.json").read_text())
+    bad = {}
+    for sid, exp in fx["expected"].items():
+        got = json.loads(json.dumps(simulate(CLASSES[sid], XB, fx["bars"])))
+        same = sum(1 for a, b in zip(got, exp) if a == b)
+        if same != len(exp):
+            bad[sid] = round(same / len(exp) * 100, 3)
+    assert not bad, f"eşlik bozuk: {bad}"
