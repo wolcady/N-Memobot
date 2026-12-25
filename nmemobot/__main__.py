@@ -195,6 +195,13 @@ def cmd_gecmis(args) -> int:
 
     s = _settings(args)
     _below_normal()
+    if args.islem == "evren-arsivi":                    # N5-06: listeden çıkmışlar dahil tarihsel ilk 100
+        from nmemobot.universe_hist import build
+        arch = Path(s.paths.archive_dir) if s.paths.archive_dir else s.paths.data_dir / "archive"
+        end = args.bitis or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        r = build(str(arch), H.day_ms(args.baslangic), H.day_ms(end))
+        print(_json.dumps(r, ensure_ascii=False, indent=1))
+        return 0 if r["snapshots"] else 1
     dest, cat_dir, syms, ivs = _history_targets(args, s)
     if s.paths.archive_dir is None:
         print(f"[UYARI] paths.archive_dir ayarlı değil; {dest.parent} kullanılıyor (config.local.yaml: G:\\BotArchive\\N-Memobot)")
@@ -439,13 +446,19 @@ def cmd_optimize(args) -> int:
     except Exception:  # noqa: BLE001
         lim = None
     spec = B.BacktestSpec(catalog_dir=cat, start=args.baslangic, end=args.bitis, settings_dir=str(sdir),
-                          strategies=[args.strateji], balance_usdt=args.bakiye, funding=funding)
+                          strategies=[args.strateji], balance_usdt=args.bakiye, funding=funding,
+                          universe_data_dir=str(s.paths.data_dir), universe_archive_dir=str(
+                              Path(s.paths.archive_dir) if s.paths.archive_dir else s.paths.data_dir / "archive"))
     res = optimize(spec, args.strateji, args.oos, n_trials=args.deneme, timeout_s=args.sure or None, risk_limits=lim,
                    out_dir=str(s.paths.data_dir / "tuning"),
                    on_trial=lambda i, n: print(f"  deneme {i}/{n}", flush=True) if i == 1 or i % 5 == 0 or i == n else None)
     g, m = res["gates"], res["maturity"]["candidate"]
     print(f"Kabul kapıları: {g['status']} {g['reasons']}")
     print(f"§9.3 olgunluk (aday): {m['status']} — " + ", ".join(f"{c['name']}={c['status']}" for c in m["checks"]))
+    from nmemobot.optimize.tuner import Tuner
+    rec = Tuner(s.paths.data_dir).process(res)
+    if rec.get("version"):
+        print(f"Yeni sürüm v{rec['version']} ONAY BEKLİYOR (UI: Otomatik Backtest -> canlıya al)")
     print(f"Rapor: {res.get('file')}  (ayar yazılmadı; uygulama 'canlıya al' onayıyla)")
     return 0
 
@@ -464,7 +477,9 @@ def cmd_backtest(args) -> int:
     funding = B.fetch_funding(syms, args.baslangic, args.bitis)
     rep = B.run(B.BacktestSpec(catalog_dir=cat, start=args.baslangic, end=args.bitis, settings_dir=str(sdir),
                                strategies=strats, symbols=syms_arg, balance_usdt=args.bakiye,
-                               out_dir=str(s.paths.data_dir / "reports" / "backtest"), funding=funding))
+                               out_dir=str(s.paths.data_dir / "reports" / "backtest"), funding=funding,
+                               universe_data_dir=str(s.paths.data_dir), universe_archive_dir=str(
+                                   Path(s.paths.archive_dir) if s.paths.archive_dir else s.paths.data_dir / "archive")))
     if rep.get("error"):
         print(f"[HATA] {rep['error']}; atlanan: {rep.get('skipped')}")
         return 2
@@ -538,7 +553,7 @@ def main(argv=None) -> int:
     sub.add_parser("anahtar-sil").set_defaults(fn=cmd_anahtar_sil)
     sub.add_parser("yedekle").set_defaults(fn=cmd_yedekle)
     gp = sub.add_parser("gecmis", help="Binance Public Data indir / kataloğa yaz (N1-05)")
-    gp.add_argument("islem", choices=["indir", "katalog"])
+    gp.add_argument("islem", choices=["indir", "katalog", "evren-arsivi"])
     gp.add_argument("--semboller", default="evren", help="evren (varsayılan) ya da BTCUSDT,ETHUSDT")
     gp.add_argument("--araliklar", default="15m,1h,4h")
     gp.add_argument("--baslangic", default="2024-01-01", help="YYYY-MM-DD (dahil)")

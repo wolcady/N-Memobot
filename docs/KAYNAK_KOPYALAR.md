@@ -25,3 +25,5 @@ Kaynak repo: `wolcady/Memobot` (yalnız okunur). Her satır: hedef ← kaynak @ 
 | `nmemobot/news/policy.py` | `strategy_agent/policy.py` (+ `news_agent/constants.py` affects) | mqtp @ 4513deb | Ayarlar sözlük (eski strategy.policy varsayılanları); mantık aynı |
 | `nmemobot/optimize/{space,perf,validate,study,gates}.py` | `optimizer/*.py` | mqtp @ 4513deb | Import yolları; gates max_pbo 0,2 (§9.3) + maturity(); study fANOVA yoksa PED-ANOVA (sklearn yok) |
 | `nmemobot/optimize/runner.py` | `optimizer/runner.py` (akış) | mqtp @ 4513deb | Motor: nmemobot.backtest.run (Nautilus, tek motor); IS/OOS bölme; ayar yazılmaz |
+| `nmemobot/optimize/tuner.py` | `memobot/tuner.py` | mqtp @ 4513deb | Backtest-ayarı katmanı yok (aday kayıtta bekler); approve strategy_settings.json'a yazar; rollback eklendi; Telegram N7'de |
+| `nmemobot/universe_hist.py` (Membership.on / members_fn / coverage) | `memobot/market.py` universe_on + `backtest/opt004.py` members_fn, universe_coverage | mqtp @ 4513deb | İki kaynak (canlı arşiv + Binance public 1d'den yeniden kurulan, listeden çıkmışlar dahil — YENİ) |

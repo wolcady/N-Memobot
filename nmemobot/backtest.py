@@ -37,6 +37,9 @@ class BacktestSpec:
     out_dir: str | None = None
     funding: dict | None = None                   # {SEMBOL: [(fundingTime_ms, oran)]}; yoksa puanlar UNRATED
     notes: list[str] = field(default_factory=list)
+    universe_data_dir: str | None = None          # N5-06: canlı evren arşivi (data/universe_archive)
+    universe_archive_dir: str | None = None       # N5-06: yeniden kurulan arşiv (<archive>/universe_hist)
+    universe_strict: bool = False                 # arşiv dönemi kapsamıyorsa S17/S19 bugünkü listeye DÜŞMEZ
 
 
 def _decimals(step: str) -> int:
@@ -179,13 +182,19 @@ def run(spec: BacktestSpec) -> dict:
                                                                             "maint_amount": 0}]})))
     eng.add_strategy(ex)
     eng.add_actor(StrategyHost(StrategyHostConfig(data_dir=str(work), market_context=False)))
+    from nmemobot.universe_hist import Membership
+    mem = Membership(spec.universe_data_dir, spec.universe_archive_dir)
+    ucov = mem.coverage(t0 // 1_000_000, t1 // 1_000_000, used)
+    use_mem = ucov["status"] in ("OK", "PARTIAL") or (spec.universe_strict and (spec.universe_data_dir or spec.universe_archive_dir))
     from nmemobot.strategies.host import GROUP_SIDS
     if set(sids) & set(GROUP_SIDS):                  # S17/S19: canlıyla aynı GroupHost + grup yürütmesi (15m -> tam saat)
         from nmemobot.execution.core import save_modes
         from nmemobot.strategies.group_host import GroupHost, GroupHostConfig
         save_modes(work / "settings" / "execution_modes.json", {"multileg_enabled": True}, "backtest")
         eng.add_actor(GroupHost(GroupHostConfig(data_dir=str(work), aggregate_15m=True, grace_s=0, warmup=False,
-                                                reload_s=3600)))
+                                                reload_s=3600,
+                                                members_data_dir=spec.universe_data_dir if use_mem else None,
+                                                members_archive_dir=spec.universe_archive_dir if use_mem else None)))
     ex._kernel_risk_engine = eng.kernel.risk_engine
     eng.run()
     rep = report(eng, work, spec, sids, used, skipped)
@@ -199,6 +208,9 @@ def run(spec: BacktestSpec) -> dict:
     rep["scores"] = {k: {kk: v.get(kk) for kk in ("status", "score", "confidence", "reasons")}
                      for k, v in build(closed, ss, funding=spec.funding).items() if k != "_meta"}
     rep["closed_trades"] = closed
+    rep["universe"] = {**ucov, "mode": "HISTORICAL_ARCHIVE" if use_mem else "TODAY_LIST_SURVIVORSHIP",
+                       "note": ucov["note"] + ("" if use_mem else "; arşiv yok: stratejilerin bugünkü sembolleri "
+                                                                    "kullanıldı (hayatta kalma yanlılığı VAR)")}
     if spec.out_dir:
         od = Path(spec.out_dir)
         od.mkdir(parents=True, exist_ok=True)

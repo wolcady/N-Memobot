@@ -36,6 +36,8 @@ class GroupHostConfig(ActorConfig, frozen=True):
     aggregate_15m: bool = False          # backtest: katalogda 15m var; canlıda Binance 1h mumu
     warmup: bool = True
     reload_s: int = 10                   # ayar/durum yoklaması (backtest: seyrek)
+    members_data_dir: str | None = None  # N5-06 backtest: tarihsel evren üyeliği (canlı arşiv)
+    members_archive_dir: str | None = None   # N5-06 backtest: yeniden kurulan arşiv (universe_hist)
 
 
 def bar_tuple(bar: Bar) -> tuple:
@@ -62,6 +64,10 @@ class GroupHost(Actor):
         self._mtime = None
         self.not_running: dict[str, str] = {}
         self.last_events: list[dict] = []
+        self.mfn = None
+        if config.members_data_dir or config.members_archive_dir:
+            from nmemobot.universe_hist import Membership
+            self.mfn = Membership(config.members_data_dir, config.members_archive_dir).members_fn()
 
     # ------------------------------------------------------------------ yaşam döngüsü
     def on_start(self) -> None:
@@ -235,11 +241,12 @@ class GroupHost(Actor):
                 if sid == ML.S17:
                     hit = None if live else (lambda o, s, leg: self._hit17(o, s, leg, t))
                     ev = svc.step(bars, syms, t, nxt, next_ok=lambda s: True, price_fn=lambda s: self._px(s, t),
-                                  hit_fn=hit)
+                                  hit_fn=hit, members_fn=self.mfn)
                 else:
                     if not live:
                         ev0 = self._shadow_hits19(svc, t)
-                    ev = svc.step(bars, syms, t, nxt, next_ok=lambda s: True, price_fn=lambda s: self._px(s, t))
+                    ev = svc.step(bars, syms, t, nxt, next_ok=lambda s: True, price_fn=lambda s: self._px(s, t),
+                                  members_fn=self.mfn)
                     if not live:
                         ev = ev0 + ev
             except Exception as e:  # noqa: BLE001 - tek strateji hatası diğerini ve tekli stratejileri durdurmaz
