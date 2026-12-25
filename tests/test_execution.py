@@ -229,3 +229,28 @@ def test_entry_guard_stops_in_row_blocks_new_entry(tmp_path):
     closed = [r for r in ledger if r["t"] == "position_closed"]
     assert closed and closed[0]["why"] == "INITIAL_STOP"
     assert out["e1"] is True and out["e2"] is False and "ENTRY_GUARD_STOPS_IN_ROW" in s.rejected[-1][1]
+
+
+def test_common_trailing_stop_moves_stop_on_mark(tmp_path):
+    """N3-04: ortak takip stopu (eski trailing-2): 0,5R sonrası ATR takibi mark fiyatıyla stopu sıkılaştırır."""
+    from nautilus_trader.adapters.binance.futures.types import BinanceFuturesMarkPriceUpdate
+    from nautilus_trader.model.objects import Price
+    inst = TestInstrumentProvider.btcusdt_perp_binance()
+
+    def feed_and_mark(s):
+        base = (s.clock.timestamp_ns() // 1_000_000) // 900_000 * 900_000
+        for i in range(40):                                   # ATR(14) için kapanmış 15m mumlar (aralık 100)
+            s.trail.feed("BTCUSDT", {"open_time_ms": base - (40 - i) * 900_000, "high": 50050.0, "low": 49950.0,
+                                     "close": 50000.0})
+        old = [o for o in s.cache.orders_open() if o.order_type == OrderType.STOP_MARKET][0].trigger_price
+        t = s.clock.timestamp_ns()
+        s.on_data(BinanceFuturesMarkPriceUpdate(inst.id, Price.from_str("50400.0"), Price.from_str("50400.0"),
+                                                Price.from_str("50400.0"), D("0.0001"), t + 10**12, t, t))
+        return float(old), s.trail_state["BTCUSDT"]["decision"]
+    acts = [(1, "e", lambda s: s.submit_entry(intent())), (5, "m", feed_and_mark)]
+    eng, s, out, ledger = run_engine(tmp_path, acts, [50000.0] * 30)
+    old, dec = out["m"]
+    assert old == 49500.0 and dec["kind"] == "ATR_TRAILING" and dec["proposal"] == 50325.0   # 50400 - 0,75 x ATR 100
+    assert any(r["t"] == "trail_start" and r["status"] == "WAITING_ACTIVATION" for r in ledger)
+    su = [r for r in ledger if r["t"] == "stop_update" and r["src"].startswith("TAKIP")]
+    assert su and float(su[0]["old"]) == 49500.0 and float(su[0]["new"]) == 50325.0

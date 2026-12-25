@@ -225,7 +225,7 @@ class S11Host(Actor):
                 continue
             self.msgbus.publish(topic="nm.strategy", msg={"kind": "entry", "symbol": s, "intent": {
                 "symbol": s, "side": c["direction"], "ref_price": repr(entry), "stop_price": repr(stop),
-                "take_profit": None, "source": SID,
+                "take_profit": None, "source": SID, "timeframe": "1m",
                 "reason": f"tahmin {c['prediction']:.5f}, sıra {c['rank']}/{c['of']}, σ10 {c.get('sigma10')}"}})
             sent.append(s)
         dec["not_forwarded"] = nf

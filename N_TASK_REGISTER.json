@@ -230,8 +230,8 @@
     "id": "N3-04",
     "task": "Takip eden stop 0,5R, ATR14×0,75",
     "kind": "TAŞI",
-    "status": "SIRADA",
-    "note": "ortak takip eden stop (risk_agent/trailing.py + trail_methods.py) — S11 ve hedefli stratejiler için tüm stratejiler açılmadan önce"
+    "status": "TAMAM (test)",
+    "note": "risk_agent/trailing.py + trail_methods.py aynen TAŞI (trailing-2: maliyet dahil başabaş, 0,5R sonrası ATR14x0,75, yalnız sıkılaşır, strateji başına DEFAULT/OFF/CUSTOM; data/settings/trailing_stop.json). ExecutionCore: açılışta takip başlar, mark fiyatıyla değerlendirilir, ATR stratejinin mum aralığından (15m'den kurulur); funding saati geçtiyse başabaş BİLİNMİYOR (uygulanmaz)"
    },
    {
     "id": "N3-05",

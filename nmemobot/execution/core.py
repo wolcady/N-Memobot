@@ -49,6 +49,7 @@ class EntryIntent:
     source: str                 # strateji / "MANUEL" / "ROUND_TRIP"
     reason: str = ""
     max_qty: Decimal | None = None   # isteğe bağlı üst sınır (yalnız küçültür; ör. ROUND_TRIP en küçük miktar)
+    timeframe: str = "15m"           # stratejinin mum aralığı (ortak takip stopunun ATR aralığı)
 
 
 class IntentRejected(Exception):
@@ -145,7 +146,8 @@ def request_roundtrip(control_dir: Path, symbol: str) -> Path:
 def intent_to_json(it: EntryIntent) -> dict:
     return {"symbol": it.symbol, "side": it.side, "ref_price": str(it.ref_price), "stop_price": str(it.stop_price),
             "take_profit": None if it.take_profit is None else str(it.take_profit),
-            "source": it.source, "reason": it.reason, "max_qty": None if it.max_qty is None else str(it.max_qty)}
+            "source": it.source, "reason": it.reason, "max_qty": None if it.max_qty is None else str(it.max_qty),
+            "timeframe": it.timeframe}
 
 
 def intent_from_json(d: dict) -> EntryIntent:
@@ -153,7 +155,8 @@ def intent_from_json(d: dict) -> EntryIntent:
         v = d.get(k)
         return None if v in (None, "") else Decimal(str(v))
     return EntryIntent(str(d["symbol"]).upper(), str(d["side"]).upper(), dec("ref_price"), dec("stop_price"),
-                       dec("take_profit"), str(d.get("source") or "MANUEL"), str(d.get("reason") or ""), dec("max_qty"))
+                       dec("take_profit"), str(d.get("source") or "MANUEL"), str(d.get("reason") or ""), dec("max_qty"),
+                       str(d.get("timeframe") or "15m"))
 
 
 def write_request(control_dir: Path, sub: str, name: str, payload: dict) -> Path:
@@ -262,6 +265,11 @@ class ExecutionCore(Strategy):
         self._planned_risk: dict[str, tuple[float, str]] = {}   # sembol -> (planlanan risk USDT, kaynak strateji)
         self._pending_reverse: dict[str, tuple[EntryIntent, int]] = {}
         self._trailed: set[str] = set()
+        from nmemobot.risk.trailing import TrailingEngine, TrailingSettings
+        self.trail = TrailingEngine(TrailingSettings(path=str(Path(config.data_dir) / "settings" / "trailing_stop.json")),
+                                    costs=None)
+        self.trail_state: dict[str, dict] = {}        # sembol -> takip durumu (ortak takip stopu, N3-04)
+        self._entry_meta: dict[str, tuple[str, str]] = {}   # sembol -> (kaynak strateji, mum aralığı)
         self.rejected: list[tuple[EntryIntent, str]] = []
         self.roundtrip: dict | None = None          # {"s", "phase": WAIT_PRICE|OPEN|HOLD|CLOSING, "t"}
         self.modes = dict(DEFAULT_MODES)
@@ -679,6 +687,7 @@ class ExecutionCore(Strategy):
                       sl_trigger_type=TriggerType.MARK_PRICE, time_in_force=TimeInForce.GTC,
                       entry_tags=[f"src:{it.source}"])
             self._planned_risk[it.symbol] = (float(dec.detail.get("planned_risk_usdt") or 0), it.source)
+            self._entry_meta[it.symbol] = (it.source, it.timeframe)
             if tp is not None:
                 kw.update(tp_order_type=OrderType.MARKET_IF_TOUCHED, tp_trigger_price=inst.make_price(tp),
                           tp_trigger_type=TriggerType.MARK_PRICE)
@@ -730,6 +739,98 @@ class ExecutionCore(Strategy):
         self.log.warning(f"[RİSK REDDİ] {event.client_order_id}: {event.reason}")
         self._ledger({"t": "order_denied", "order": str(event.client_order_id), "why": str(event.reason)})
 
+    # ---- N3-04 ortak takip eden stop (eski risk_agent/trailing.py, aynı kural)
+    def on_position_opened(self, event) -> None:
+        sym = event.instrument_id.symbol.value.removesuffix("-PERP")
+        src, tf = self._entry_meta.get(sym, (None, "15m"))
+        iid = event.instrument_id
+        stops = [o for o in self.cache.orders(instrument_id=iid) if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET
+                 and o.parent_order_id == event.opening_order_id] or \
+                [o for o in self.cache.orders_open(instrument_id=iid) if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET]
+        init_stop = float(stops[0].trigger_price) if stops else None
+        pos = self._trail_pos(event)
+        st = self.trail.start(pos, init_stop, self.clock.timestamp_ns() // 1_000_000, False, src, tf)
+        self.trail_state[sym] = st
+        self._ledger({"t": "trail_start", "s": sym, "src": src, "tf": tf, "status": st["status"],
+                      "initial_stop": init_stop, "params": {k: st["params"].get(k) for k in
+                                                            ("enabled", "activation_r", "atr_mult", "atr_period", "atr_timeframe")}})
+        if st["status"] in ("DISABLED", "ERROR_NO_INITIAL_STOP"):
+            return
+        from nautilus_trader.adapters.binance.futures.types import BinanceFuturesMarkPriceUpdate
+        from nautilus_trader.model.data import BarType, DataType
+        from nautilus_trader.model.identifiers import ClientId
+        bt = BarType.from_str(f"{sym}-PERP.BINANCE-15-MINUTE-LAST-EXTERNAL")
+        self.subscribe_bars(bt)
+        from nmemobot.strategies.tf import TF_MS
+        need = int(st["params"]["atr_period"]) * (TF_MS.get(st["params"]["atr_timeframe"], 900_000) // 900_000) + 40
+        now = self.clock.utc_now()
+        from datetime import timedelta
+        self.request_bars(bt, start=now - timedelta(minutes=15 * need), end=now, limit=min(1500, need))
+        self.subscribe_data(DataType(BinanceFuturesMarkPriceUpdate, metadata={"instrument_id": iid}),
+                            client_id=ClientId("BINANCE"))
+
+    def _trail_pos(self, p_or_event) -> dict:
+        iid = p_or_event.instrument_id
+        pos = self.cache.position(p_or_event.position_id) if hasattr(p_or_event, "position_id") else p_or_event
+        stops = [o for o in self.cache.orders_open(instrument_id=iid)
+                 if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET]
+        return {"side": 1 if pos.side.name == "LONG" else -1, "avg_entry": float(pos.avg_px_open),
+                "qty": float(pos.quantity), "entry_qty": float(pos.quantity),
+                "stop": float(stops[0].trigger_price) if stops else None, "opened_ms": pos.ts_opened // 1_000_000,
+                "trigger_source": "MARK_PRICE"}
+
+    def _trail_costs(self, pos) -> dict:
+        """Başabaş maliyeti: giriş komisyonu (USDT, Nautilus doluşu), çıkış ücreti ve kayma (Risk maliyet modeli),
+        funding: açılıştan beri funding saati (00/08/16 UTC) geçmediyse 0 (bilinen), geçtiyse BİLİNMİYOR -> başabaş
+        uygulanmaz (eski kural: bilinmeyen sıfır sayılmaz)."""
+        from nmemobot.risk.trailing import cost_inputs
+        fee = None
+        fee_status = "UNKNOWN"
+        comm = pos.commissions()
+        if comm and all(str(m.currency) == "USDT" for m in comm):
+            fee, fee_status = sum(float(m.as_decimal()) for m in comm), "OK"
+        elif comm:
+            fee_status = "NON_USDT"
+        opened = pos.ts_opened // 1_000_000
+        now = self.clock.timestamp_ns() // 1_000_000
+        eight_h = 8 * 3_600_000
+        crossed = (now // eight_h) > (opened // eight_h)
+        funding, f_status = (0.0, "OK") if not crossed else (None, "UNKNOWN_AFTER_FUNDING_TIME")
+        return cost_inputs(fee, fee_status, funding, f_status, 0.0005, 0.0005, fee_rate_source="Risk maliyet modeli (5 bps)")
+
+    def on_data(self, data) -> None:
+        from nautilus_trader.adapters.binance.futures.types import BinanceFuturesMarkPriceUpdate
+        if not isinstance(data, BinanceFuturesMarkPriceUpdate):
+            return
+        sym = data.instrument_id.symbol.value.removesuffix("-PERP")
+        st = self.trail_state.get(sym)
+        if st is None:
+            return
+        poss = self.cache.positions_open(instrument_id=data.instrument_id, strategy_id=self.id)
+        if not poss:
+            return
+        pos = self._trail_pos(poss[0])
+        if pos["stop"] is None:
+            return
+        inst = self.cache.instrument(data.instrument_id)
+        st2, upd = self.trail.on_mark(st, pos, sym, float(data.mark), data.ts_event // 1_000_000,
+                                      self._trail_costs(poss[0]), float(inst.price_increment) if inst else None)
+        self.trail_state[sym] = st2
+        if upd is not None and upd.get("new_stop") is not None:
+            if self.update_stop(sym, Decimal(str(upd["new_stop"])), f"TAKIP:{upd.get('kind')}"):
+                self._trailed.add(sym)
+
+    def on_bar(self, bar) -> None:
+        sym = bar.bar_type.instrument_id.symbol.value.removesuffix("-PERP")
+        if sym in self.trail_state:
+            self.trail.feed(sym, {"open_time_ms": (bar.ts_event // 1_000_000 - 1) // 900_000 * 900_000,
+                                  "high": float(bar.high), "low": float(bar.low), "close": float(bar.close)})
+
+    def on_historical_data(self, data) -> None:
+        from nautilus_trader.model.data import Bar
+        if isinstance(data, Bar):
+            self.on_bar(data)
+
     def close_reason(self, event) -> str:
         """Kapanış nedeni (giriş korumaları için, eski botun adlandırmasıyla)."""
         o = self.cache.order(event.closing_order_id) if event.closing_order_id else None
@@ -751,6 +852,8 @@ class ExecutionCore(Strategy):
         sym = event.instrument_id.symbol.value.removesuffix("-PERP")
         why = self.close_reason(event)
         self._trailed.discard(sym)
+        self.trail_state.pop(sym, None)
+        self._entry_meta.pop(sym, None)
         net = float(event.realized_pnl.as_decimal()) if event.realized_pnl is not None else None
         risk, src = self._planned_risk.pop(sym, (None, None))
         t_ms = self.clock.timestamp_ns() // 1_000_000

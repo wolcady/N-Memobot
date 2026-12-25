@@ -206,7 +206,8 @@ class StrategyHost(Actor):
             return {"symbol": sym, "side": plan["direction"], "ref_price": str(plan["entry_ref"]),
                     "stop_price": str(plan["stop"]), "take_profit": None if plan.get("target_price") is None
                     else str(plan["target_price"]), "source": sid,
-                    "reason": f"{plan.get('stop_rule', '')} @ {plan.get('tf_bar_open_ms')}"}
+                    "reason": f"{plan.get('stop_rule', '')} @ {plan.get('tf_bar_open_ms')}",
+                    "timeframe": plan.get("timeframe") or "15m"}
         msg = None
         if out.reverse and out.plan:
             msg = {"kind": "reverse", "symbol": sym, "intent": intent(out.plan), "reason": (out.exit or {}).get("reason")}
