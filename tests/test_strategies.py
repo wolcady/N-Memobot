@@ -193,3 +193,22 @@ def test_market_context_shape_for_s08():
     d = m.get("BTCUSDT")
     assert len(d["funding"]) == 40 and all("rate" in v and "recv_ms" in v for v in d["funding"].values())
     assert len(d["oi"]) == 500 and all(k % 900_000 == 0 for k in d["oi"])
+
+
+def test_optfilters_statlib_paths_import():
+    """optfilters SM06/SM02 yolları nmemobot.statlib'i kullanır (eskiden 'statlib.core' -> ImportError)."""
+    from collections import deque
+    from nmemobot.strategies.optfilters import Filter
+    f = Filter.__new__(Filter)
+    f.closes = deque([100 + i * 0.5 for i in range(40)], maxlen=40)
+    f.vols = deque([10.0] * 39 + [30.0], maxlen=40)
+    ok, v, _ = f._check("regression", {"window": 20, "r2_min": 0.5}, "LONG")
+    assert ok is True and v is not None
+    ok, v, _ = f._check("volume_z", {"window": 20, "z_min": 2.0}, "LONG")
+    assert ok is True
+    ok, v, _ = f._check("price_z", {"window": 20, "max_abs": 3.0}, "LONG")
+    assert ok is not None
+    f.htf_method, f.htf_closes, f.htf_dirs = "REGRESSION", deque([1.0 + i for i in range(10)], maxlen=10), []
+    f.htf_ema = type("E", (), {"v": None, "update": lambda self, c: None})()
+    f._htf_done((0, 1, 2, 0.5, 11.0, 1.0), None)
+    assert f.htf_dirs[-1] == (True, False)

@@ -374,7 +374,7 @@ class Filter:
             e, pe = self.htf_ema.v, self.htf_prev_ema
             d = None if e is None or pe is None else (c > e and e > pe, c < e and e < pe)
         elif m == "REGRESSION":
-            from statlib.core import slope_r2
+            from nmemobot.statlib.core import slope_r2
             n = self.htf_closes.maxlen
             r = slope_r2(list(self.htf_closes), n) if len(self.htf_closes) >= n else {}
             d = None if r.get("status") != "OK" or r.get("slope") is None else (r["slope"] > 0, r["slope"] < 0)
@@ -401,7 +401,7 @@ class Filter:
             c = self.closes[-1]
             return (None if v is None else (c > v if sg > 0 else c < v)), v, f"kapanış {'>' if sg > 0 else '<'} EMA{p['length']}"
         if fid == "regression":
-            from statlib.core import slope_r2
+            from nmemobot.statlib.core import slope_r2
             r = slope_r2(list(self.closes), int(p["window"]))
             if r.get("status") != "OK" or r.get("r2") is None:
                 return None, None, "SM06 hesaplanamadı"
@@ -418,13 +418,13 @@ class Filter:
             vs = list(self.vols)[-int(p["window"]):]
             if len(vs) < int(p["window"]) or any(v is None for v in vs):
                 return None, None, "hacim verisi eksik"
-            from statlib.core import zscore
+            from nmemobot.statlib.core import zscore
             r = zscore(vs, int(p["window"]))
             if r.get("status") != "OK":
                 return None, None, "SM02 hesaplanamadı"
             return r["z"] >= p["z_min"], r["z"], f"hacim z ≥ {p['z_min']}"
         if fid == "price_z":
-            from statlib.core import zscore
+            from nmemobot.statlib.core import zscore
             r = zscore(list(self.closes), int(p["window"]))
             if r.get("status") != "OK":
                 return None, None, "SM02 hesaplanamadı"

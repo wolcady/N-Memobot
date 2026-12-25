@@ -691,6 +691,6 @@
   "branch": "n6-ui (n2-yurutme'den; main'e kullanıcı onayıyla)",
   "inventory_counts": "GERÇEK 380 / BEKLİYOR 34 / KALDIRILDI 0 (25.12.2026)",
   "user_decisions_open": [],
-  "found_issue": "nmemobot/strategies/optfilters.py 'from statlib.core import' (nmemobot.statlib olmalı) — opt filtre kullanılırsa ImportError; ayrı düzeltme"
+  "found_issue": "DÜZELTİLDİ 25.12.2026 (n6-ui): optfilters.py 'from statlib.core' -> 'from nmemobot.statlib.core' (SM06 regresyon, SM02 hacim/fiyat z, HTF REGRESSION); test_optfilters_statlib_paths_import"
  }
 }
