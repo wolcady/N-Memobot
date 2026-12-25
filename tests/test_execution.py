@@ -254,3 +254,19 @@ def test_common_trailing_stop_moves_stop_on_mark(tmp_path):
     assert any(r["t"] == "trail_start" and r["status"] == "WAITING_ACTIVATION" for r in ledger)
     su = [r for r in ledger if r["t"] == "stop_update" and r["src"].startswith("TAKIP")]
     assert su and float(su[0]["old"]) == 49500.0 and float(su[0]["new"]) == 50325.0
+
+
+def test_status_snapshot_for_ui(tmp_path):
+    """N6 UI-01: yürütme anlık görüntüsü (UI okur) açık pozisyonu stop/hedef/kaynakla verir; kapanış kaydı zengin."""
+    prices = [50000.0] * 20 + [50000 - i * 5 for i in range(200)]
+    acts = [(1, "e", lambda s: s.submit_entry(intent())),
+            (3, "snap", lambda s: (s._on_control(None), json.loads(s.status_path.read_text(encoding="utf-8")))[1])]
+    eng, s, out, ledger = run_engine(tmp_path, acts, prices)
+    snap = out["snap"]
+    assert snap["environment"] == "BINANCE_DEMO" and snap["kill_switch"] is False and snap["equity"]
+    p = snap["positions"][0]
+    assert p["symbol"] == "BTCUSDT" and p["side"] == "LONG" and p["protected"] is True and p["stop"] and p["target"]
+    assert p["strategy_id"] == intent().source and snap["limits"]["risk_per_trade_pct"] == 0.25
+    assert {o["type"] for o in snap["orders"]} == {"STOP_MARKET", "MARKET_IF_TOUCHED"}
+    pc = next(r for r in ledger if r["t"] == "position_closed")
+    assert pc["qty"] == 0.042 and pc["initial_stop"] and pc["target"] and pc["fees_usdt"] is not None

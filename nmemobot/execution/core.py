@@ -250,6 +250,8 @@ class ExecutionCore(Strategy):
         super().__init__(config)
         self.control_dir = Path(config.data_dir) / "control"
         self.ledger_dir = Path(config.data_dir) / "ledger"
+        self.status_path = Path(config.data_dir) / "status" / "execution.json"   # N6 UI-01: anlık görüntü (UI okur)
+        self._entry_plan: dict[str, dict] = {}       # sembol -> giriş planı (stop/hedef/kaynak; UI + kapanış kaydı)
         from nmemobot.risk.engine import RiskState
         self.risk_limits_path = Path(config.data_dir) / "settings" / "risk_limits.json"
         self.modes_path = Path(config.data_dir) / "settings" / "execution_modes.json"
@@ -435,6 +437,69 @@ class ExecutionCore(Strategy):
                     (self.control_dir / CLOSE_DIR / f"{sym}.req").unlink()
                 except OSError:
                     pass
+        self._write_status()
+
+    # ---- N6 UI-01: yürütme anlık görüntüsü (data/status/execution.json; UI yalnız okur, emir yolu etkilenmez)
+    def status_snapshot(self) -> dict:
+        from nautilus_trader.model.identifiers import Venue
+        av = self.account_view()
+        bal = None
+        acct = self.portfolio.account(Venue("BINANCE"))
+        if acct is not None:
+            from nautilus_trader.model.currencies import USDT
+            b = acct.balance_total(USDT)
+            bal = float(b.as_decimal()) if b is not None else None
+        poss = []
+        for p in self.cache.positions_open():
+            sym = p.instrument_id.symbol.value.removesuffix("-PERP")
+            oo = self.cache.orders_open(instrument_id=p.instrument_id)
+            stops = [o for o in oo if o.is_reduce_only and o.order_type in (OrderType.STOP_MARKET, OrderType.TRAILING_STOP_MARKET)]
+            tps = [o for o in oo if o.is_reduce_only and o.order_type == OrderType.MARKET_IF_TOUCHED]
+            try:
+                up = self.portfolio.unrealized_pnl(p.instrument_id)
+                upnl = float(up.as_decimal()) if up is not None else None
+            except Exception:  # noqa: BLE001
+                upnl = None
+            plan = self._entry_plan.get(sym) or {}
+            ts = self.trail_state.get(sym) or {}
+            poss.append({"position_id": str(p.id), "symbol": sym, "side": p.side.name, "qty": float(p.quantity),
+                         "avg_px": float(p.avg_px_open), "unrealized_usdt": upnl,
+                         "stop": float(stops[0].trigger_price) if stops else None,
+                         "target": float(tps[0].trigger_price) if tps else (float(plan["tp"]) if plan.get("tp") else None),
+                         "initial_stop": plan.get("sl"), "opened_ms": p.ts_opened // 1_000_000,
+                         "strategy_id": plan.get("src") or (self._entry_meta.get(sym) or (None,))[0],
+                         "own": p.strategy_id == self.id, "protected": bool(stops),
+                         "planned_risk_usdt": (self._planned_risk.get(sym) or (None,))[0],
+                         "trail": {"status": ts.get("status"), "stage": ts.get("stage")} if ts else None})
+        orders = [{"id": str(o.client_order_id), "symbol": o.instrument_id.symbol.value.removesuffix("-PERP"),
+                   "type": o.order_type.name, "side": o.side.name, "qty": float(o.quantity),
+                   "trigger": float(o.trigger_price) if getattr(o, "trigger_price", None) is not None else None,
+                   "status": o.status.name, "reduce_only": bool(o.is_reduce_only)} for o in self.cache.orders_open()]
+        re = self._risk_engine()
+        pend = self.control_dir / PENDING_DIR
+        rs = self.risk_state
+        return {"at_ms": self.clock.timestamp_ns() // 1_000_000, "started_ms": self._started_ns // 1_000_000,
+                "environment": "BINANCE_DEMO", "trading_state": re.trading_state.name if re is not None else None,
+                "kill_switch": kill_switch_on(self.control_dir), "equity": av.equity, "balance": bal,
+                "positions": poss, "orders": orders, "limits": self.limits, "limits_info": self.limits_info,
+                "limits_error": self.limits_error, "modes": self.modes, "guards_enabled": bool(self.guards.enabled),
+                "risk_state": {"day_key": rs.day_key, "day_start": rs.day_start, "peak": rs.peak, "dd_lock": rs.dd_lock,
+                               "daily_lock_day": rs.daily_lock_day, "mode": rs.mode},
+                "pending_intents": sorted(x.stem for x in pend.glob("*.json")) if pend.exists() else [],
+                "roundtrip": (self.roundtrip or {}).get("phase"),
+                "brackets": "Demo leverageBracket" if getattr(self, "brackets_live", None) else "config varsayımı"}
+
+    def _write_status(self) -> None:
+        try:
+            snap = self.status_snapshot()
+            self.status_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.status_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(snap, ensure_ascii=False, default=str), encoding="utf-8")
+            os.replace(tmp, self.status_path)
+        except Exception as e:  # noqa: BLE001  (UI görüntüsü emir yolunu asla durdurmaz)
+            if not getattr(self, "_status_err_logged", False):
+                self._status_err_logged = True
+                self.log.warning(f"[UI] yürütme anlık görüntüsü yazılamadı: {e}")
 
     # ---- StrategyHost -> yürütme (msgbus "nm.strategy"); strateji emir vermez, niyet yayınlar
     def _on_strategy_msg(self, msg: dict) -> None:
@@ -697,6 +762,9 @@ class ExecutionCore(Strategy):
             if self.cache.quote_tick(iid) is None:
                 self.subscribe_quote_ticks(iid)             # N2-10: doluş anındaki mainnet fiyatı için
             self.submit_order_list(bracket)
+            self._entry_plan[it.symbol] = {"sl": float(sl), "tp": float(tp) if tp is not None else None,
+                                           "ref": float(it.ref_price), "src": it.source, "reason": it.reason,
+                                           "qty": float(qty), "at_ms": now_ms}
             self._ledger({"t": "entry_submitted", "s": it.symbol, "side": it.side, "qty": str(qty), "sl": str(sl),
                           "tp": str(tp), "ref": str(it.ref_price),
                           "src": it.source, "reason": it.reason,
@@ -856,6 +924,15 @@ class ExecutionCore(Strategy):
         self._entry_meta.pop(sym, None)
         net = float(event.realized_pnl.as_decimal()) if event.realized_pnl is not None else None
         risk, src = self._planned_risk.pop(sym, (None, None))
+        plan = self._entry_plan.pop(sym, None) or {}
+        fees = None
+        try:
+            pos = self.cache.position(event.position_id)
+            comm = pos.commissions() if pos is not None else []
+            if comm and all(str(m.currency) == "USDT" for m in comm):
+                fees = sum(float(m.as_decimal()) for m in comm)
+        except Exception:  # noqa: BLE001
+            fees = None
         t_ms = self.clock.timestamp_ns() // 1_000_000
         self.guards.on_close(sym, t_ms, why, net, strategy=src, key=str(event.position_id), risk_usdt=risk)
         self._ledger({"t": "position_closed", "s": event.instrument_id.symbol.value, "sym": sym, "why": why,
@@ -863,7 +940,9 @@ class ExecutionCore(Strategy):
                       "opened_ms": event.ts_opened // 1_000_000, "side": event.entry.name,
                       "notional_usdt": float(event.peak_qty) * float(event.avg_px_open),
                       "avg_px_open": float(event.avg_px_open), "avg_px_close": float(event.avg_px_close),
-                      "realized_pnl": str(event.realized_pnl), "duration_ns": event.duration_ns})
+                      "realized_pnl": str(event.realized_pnl), "duration_ns": event.duration_ns,
+                      "qty": float(event.peak_qty), "fees_usdt": fees, "initial_stop": plan.get("sl"),
+                      "target": plan.get("tp"), "entry_reason": plan.get("reason")})
 
     def _replay_guards(self) -> None:
         """Yeniden başlatmada giriş koruması sayaçları işlem defterinden yeniden kurulur (son 3 gün)."""

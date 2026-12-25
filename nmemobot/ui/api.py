@@ -1,0 +1,1141 @@
+"""N6 UI-01: UI-V2'nin beklediği /api/* uçları (eski Memobot şemalarıyla), N-Memobot dosyalarından.
+
+Kaynaklar (yalnız okunur, bot yazar): data/status/feed*.json (N1, parça başına), data/status/k1.json,
+data/status/execution.json (ExecutionCore anlık görüntüsü), data/status/strategies.json (StrategyHost),
+data/ledger/trades_YYYYMM.jsonl (işlem defteri), data/risk/state.json, data/settings/*.json, data/strategy/*.
+Yazma uçları yalnız botun ZATEN okuduğu kontrol/ayar dosyalarını yazar (kill.flag, close/*.req, risk/reset.json,
+risk_limits.json, strategy_settings.json, entry_guards.json, trailing_stop.json, execution_modes.json, durdur.flag);
+doğrulamalar mevcut modüllerden.  Emir göndermez, botun döngüsüne dokunmaz.
+
+Kurallar: veri yoksa None / available:false (sıfır uydurulmaz); henüz yazılmamış faza ait uç 501 + pending_phase;
+API anahtarı hiçbir uçtan dönmez (yalnız maskeli).
+"""
+from __future__ import annotations
+
+import hmac
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+ENV = "BINANCE_DEMO"
+STALE_STATUS_S = 60          # durum dosyası bundan eskiyse bot çalışmıyor sayılır (UNKNOWN; eski değer gösterilmez)
+STALE_EXEC_S = 20            # yürütme görüntüsü 2 sn'de bir yazılır
+
+STRAT_DESC = {
+    "S01": "ATR tabanlı trend takibi", "S02": "Hızlı/yavaş EMA kesişimi", "S03": "Fair value gap doldurma",
+    "S04": "Donchian kanal kırılımı", "S05": "Aralıkta ortalamaya dönüş", "S06": "VWAP üzerine geri alım",
+    "S07": "Volatilite sıkışması kırılımı", "S08": "Funding Rate & Open Interest ayrışması",
+    "S09": "Önceki gün seviyesi yanılgısı", "S10": "CVD (kümülatif hacim deltası) ayrışması",
+    "S11": "Çoklu-kripto öncü/gecikmeli ilişki", "S12": "Fibonacci trend pullback",
+    "S13": "Order block BOS yeniden test", "S14": "Arz/talep bölgesi yeniden test",
+    "S15": "Pivot destek/direnç kırılım-retest", "S16": "SMC likidite süpürme + MSS retest",
+    "S17": "Fiyat serileri eşbütünleşim (pairs)", "S18": "Gün içi momentum (çapraz zaman dilimi)",
+    "S19": "Kesitsel momentum (sembol sıralaması)", "S20": "SuperTrend kanal takibi", "S21": "Elliott dalga sayımı"}
+RESEARCH = {"S11", "S17", "S19"}       # çok bacaklı / ayrı servis: toplu "aktif et"e girmez (eski bot: araştırma)
+
+# Henüz yazılmamış fazlara ait uçlar: 501 + pending_phase (UI 'BEKLİYOR · faz' gösterir; sahte değer yok)
+PENDING = {
+    "/api/news/summary": ("N4-09 / NEWS", "Haber ajanı henüz N-Memobot'ta yok"),
+    "/api/news/sources": ("N4-09 / NEWS", "Haber kaynakları henüz N-Memobot'ta yok"),
+    "/api/cloud/status": ("N7-02", "Bulut senkronu (GitHub) henüz N-Memobot'ta yok"),
+    "/api/tuning/status": ("N5-03 / AUTO", "Otomatik ayar kapıları henüz yok"),
+    "/api/reports": ("N7-01", "Günlük rapor / e-posta henüz N-Memobot'ta yok"),
+    "/api/reports/send": ("N7-01", "Rapor gönderimi henüz yok"),
+    "/api/reports/email/test": ("N7-01", "E-posta henüz yok"),
+    "/api/notify": ("N7-01", "Telegram bildirimi henüz N-Memobot'ta yok"),
+}
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def iso_ms(s) -> int | None:
+    if not s:
+        return None
+    try:
+        return int(datetime.fromisoformat(str(s).replace("Z", "+00:00")).timestamp() * 1000)
+    except ValueError:
+        return None
+
+
+def _num(x):
+    if x is None or x == "None":
+        return None
+    try:
+        return float(str(x).split()[0])
+    except (ValueError, IndexError):
+        return None
+
+
+class ApiError(Exception):
+    def __init__(self, code: int, msg: str, **extra):
+        super().__init__(msg)
+        self.code, self.msg, self.extra = code, msg, extra
+
+
+class Api:
+    def __init__(self, data_dir, cfg: dict | None = None, clock=time.time):
+        self.d = Path(data_dir)
+        self.cfg = {"orders_enabled": False, "strategies_enabled": False, "strategies_allowed": None,
+                    "core_symbols": ["BTCUSDT", "ETHUSDT"], "data_environment": "MAINNET", "exec_environment": "DEMO",
+                    "shards": 1, "streams_per_symbol": 7, "secrets_dir": None, "archive_dir": None,
+                    "log_dir": None, "repo_root": None, "python": sys.executable, "klines_fetch": True, **(cfg or {})}
+        self.clock = clock
+        self._jcache: dict = {}
+        self._ledger: dict = {}
+        self._klines: dict = {}
+        self._lock = threading.Lock()
+        self.bt_proc = None
+
+    # ------------------------------------------------------------------ dosya okuma
+    def _json(self, p: Path):
+        try:
+            st = p.stat()
+        except OSError:
+            return None
+        key = str(p)
+        c = self._jcache.get(key)
+        if c and c[0] == (st.st_mtime_ns, st.st_size):
+            return c[1]
+        try:
+            v = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        self._jcache[key] = ((st.st_mtime_ns, st.st_size), v)
+        return v
+
+    def _age_s(self, p: Path) -> float | None:
+        try:
+            return self.clock() - p.stat().st_mtime
+        except OSError:
+            return None
+
+    def ledger(self) -> list[dict]:
+        """İşlem defterinin tüm kayıtları (dosya boyutuna göre artımlı okunur)."""
+        out = []
+        ld = self.d / "ledger"
+        files = sorted(ld.glob("trades_*.jsonl")) if ld.exists() else []
+        with self._lock:
+            for f in files:
+                c = self._ledger.get(f.name, (0, []))
+                try:
+                    size = f.stat().st_size
+                except OSError:
+                    continue
+                if size != c[0]:
+                    recs = list(c[1]) if size > c[0] else []
+                    start = c[0] if size > c[0] else 0
+                    with open(f, "rb") as fh:
+                        fh.seek(start)
+                        chunk = fh.read()
+                    text = chunk.decode("utf-8", errors="replace")
+                    last_nl = text.rfind("\n")
+                    if last_nl < 0:
+                        continue
+                    for ln in text[:last_nl].splitlines():
+                        try:
+                            recs.append(json.loads(ln))
+                        except ValueError:
+                            pass
+                    c = (start + len(text[:last_nl + 1].encode("utf-8")), recs)
+                    self._ledger[f.name] = c
+                out.extend(c[1])
+        return out
+
+    def feeds(self) -> list[dict]:
+        """Parça başına N1 durum dosyaları (feed_s*.json; tek süreçte feed.json).  Eskiler 'stale' işaretli."""
+        sd = self.d / "status"
+        files = sorted(sd.glob("feed_s*.json")) if sd.exists() else []
+        if not files and (sd / "feed.json").exists():
+            files = [sd / "feed.json"]
+        out = []
+        for f in files:
+            v = self._json(f)
+            if isinstance(v, dict):
+                out.append({**v, "_file": f.name, "_age_s": self._age_s(f),
+                            "_stale": (self._age_s(f) or 1e9) > STALE_STATUS_S})
+        return out
+
+    def execution(self) -> tuple[dict | None, str | None]:
+        p = self.d / "status" / "execution.json"
+        v = self._json(p)
+        if v is None:
+            return None, "yürütme durumu yok (emir yolu kapalı ya da bot çalışmıyor)"
+        age = self._age_s(p)
+        if age is None or age > STALE_EXEC_S:
+            return None, f"yürütme durumu eski ({int(age or 0)} sn): bot çalışmıyor olabilir"
+        return v, None
+
+    def bot_alive(self) -> bool:
+        f = self.feeds()
+        return bool(f) and not all(x["_stale"] for x in f)
+
+    # ------------------------------------------------------------------ yönlendirme
+    def handle(self, method: str, path: str, query: dict, body: dict | None, local: bool, remote_ok: bool):
+        """Döner (kod, nesne).  local: istek 127.0.0.1'den; remote_ok: izinli uzak (Tailscale)."""
+        try:
+            if path in PENDING:
+                ph, why = PENDING[path]
+                return 501, {"available": False, "pending_phase": ph, "error": f"BEKLİYOR ({ph}): {why}"}
+            if method == "GET":
+                fn = GET_ROUTES.get(path)
+                if fn is None and path.startswith("/api/strategies/"):
+                    return 200, self.strategy_detail(urllib.parse.unquote(path.split("/")[3]))
+                if fn is None:
+                    return 404, {"error": f"bilinmeyen uç: {path}"}
+                return 200, fn(self, query)
+            if method == "POST":
+                if not (local or remote_ok):
+                    return 403, {"error": "yazma yalnız bu bilgisayardan ya da izinli Tailscale adresinden"}
+                body = body or {}
+                fn = POST_ROUTES.get(path)
+                if fn is None and re.fullmatch(r"/api/strategies/[^/]+/(active|settings)", path):
+                    _, _, _, sid, what = path.split("/")
+                    sid = urllib.parse.unquote(sid)
+                    return 200, (self.strategy_active(sid, body) if what == "active" else self.strategy_settings(sid, body))
+                if fn is None:
+                    return 404, {"error": f"bilinmeyen uç: {path}"}
+                r = fn(self, body, local)
+                return (r[0], r[1]) if isinstance(r, tuple) else (200, r)
+            return 405, {"error": "yöntem desteklenmiyor"}
+        except ApiError as e:
+            return e.code, {"error": e.msg, **e.extra}
+
+    # ================================================================== OKUMA
+    def app(self, q):
+        alive = self.bot_alive()
+        return {"mode": ENV, "execution_mode": ENV, "label": "BINANCE DEMO · LIVE kilitli", "live_locked": True,
+                "symbols": self.cfg["core_symbols"], "engine": "nautilus_trader 1.231.0", "ui_phase": "N6",
+                "services": {"bot": "RUNNING" if alive else "UNKNOWN",
+                             "orders": "ENABLED" if self.cfg["orders_enabled"] else "DISABLED",
+                             "strategies": "ENABLED" if self.cfg["strategies_enabled"] else "DISABLED"},
+                "data_environment": self.cfg["data_environment"], "exec_environment": self.cfg["exec_environment"]}
+
+    # ---- işlemler
+    def closed_trades(self) -> list[dict]:
+        recs = self.ledger()
+        entries, fees_by_order = {}, {}
+        for r in recs:
+            if r.get("t") == "entry_submitted":
+                entries.setdefault(r.get("s"), []).append(r)
+            elif r.get("t") == "fill":
+                fees_by_order[r.get("order")] = (fees_by_order.get(r.get("order")) or 0.0) + (_num(r.get("commission")) or 0.0)
+        out = []
+        for r in recs:
+            if r.get("t") != "position_closed":
+                continue
+            sym = r.get("sym") or str(r.get("s", "")).removesuffix("-PERP")
+            opened = r.get("opened_ms")
+            ent = None
+            for e in reversed(entries.get(sym, [])):          # bu pozisyonu açan giriş (açılıştan önceki son giriş)
+                em = iso_ms(e.get("at"))
+                if em is not None and opened is not None and em <= opened + 5000:
+                    ent = e
+                    break
+            qty = r.get("qty")
+            if qty is None and r.get("notional_usdt") and r.get("avg_px_open"):
+                qty = round(r["notional_usdt"] / r["avg_px_open"], 8)
+            fees = r.get("fees_usdt")
+            entry_fee = fees_by_order.get((ent.get("orders") or [None])[0]) if ent else None
+            exit_fee = round(fees - entry_fee, 8) if fees is not None and entry_fee is not None else None
+            out.append({
+                "trade_id": r.get("pos") or f"{sym}-{r.get('at_ms')}", "symbol": sym,
+                "direction": "LONG" if r.get("side") in ("BUY", "LONG") else "SHORT",
+                "status": "CLOSED", "mode": ENV, "strategy_id": r.get("src") or (ent or {}).get("src"),
+                "entry_ms": opened, "exit_ms": r.get("at_ms"),
+                "entry_price": r.get("avg_px_open"), "exit_price": r.get("avg_px_close"),
+                "entry_qty": qty, "exit_qty": qty,
+                "stop": r.get("initial_stop") if r.get("initial_stop") is not None else _num((ent or {}).get("sl")),
+                "target": r.get("target") if r.get("target") is not None else _num((ent or {}).get("tp")),
+                "exit_reason": r.get("why"), "realized_usdt": r.get("net"), "unrealized_usdt": None,
+                "fees_usdt": fees, "entry_fees_usdt": entry_fee, "exit_fees_usdt": exit_fee,
+                "risk_usdt": r.get("risk_usdt"), "entry_reason": r.get("entry_reason") or (ent or {}).get("reason")})
+        return out
+
+    def trades(self, q):
+        status = (q.get("status") or "CLOSED").upper()
+        page = max(1, int(q.get("page") or 1))
+        size = max(1, min(1000, int(q.get("page_size") or 50)))
+        if status == "OPEN":
+            ex, why = self.execution()
+            if ex is None:
+                return {"available": False, "error": why, "trades": [], "summary": None}
+            tr = [{"trade_id": p["position_id"], "symbol": p["symbol"], "direction": p["side"], "status": "OPEN",
+                   "mode": ENV, "strategy_id": p.get("strategy_id"), "entry_ms": p.get("opened_ms"),
+                   "entry_price": p.get("avg_px"), "entry_qty": p.get("qty"), "stop": p.get("stop"),
+                   "target": p.get("target"), "unrealized_usdt": p.get("unrealized_usdt"), "realized_usdt": None,
+                   "protected": p.get("protected"), "own": p.get("own")} for p in ex.get("positions") or []]
+            return {"available": True, "trades": tr, "summary": {"open": len(tr)},
+                    "paging": {"page": 1, "pages": 1, "page_size": size, "total": len(tr)}}
+        all_ = sorted(self.closed_trades(), key=lambda t: t["exit_ms"] or 0, reverse=True)
+        sym = q.get("symbol")
+        if sym:
+            all_ = [t for t in all_ if t["symbol"] == sym.upper()]
+        pages = max(1, -(-len(all_) // size))
+        net = [t["realized_usdt"] for t in all_ if t["realized_usdt"] is not None]
+        return {"available": True, "trades": all_[(page - 1) * size: page * size],
+                "summary": {"completed": len(all_), "net_usdt": round(sum(net), 4) if net else None},
+                "paging": {"page": page, "pages": pages, "page_size": size, "total": len(all_)}}
+
+    def decision(self, q):
+        tid = q.get("trade_id")
+        t = next((x for x in self.closed_trades() if x["trade_id"] == tid), None)
+        if t is None:
+            return {"available": False, "summary": "İşlem defterinde bu işlem yok."}
+        recs = self.ledger()
+        rd = None
+        for r in recs:
+            if r.get("t") == "risk_decision" and r.get("s") == t["symbol"]:
+                m = iso_ms(r.get("at"))
+                if m is not None and t["entry_ms"] is not None and m <= t["entry_ms"] + 5000:
+                    rd = r
+        if rd is None:
+            return {"available": False, "summary": "Bu işlem için karar kaydı yok (giriş kaydı defterde bulunamadı)."}
+        parts = [f"{rd.get('src') or t['strategy_id'] or '—'} {rd.get('side')} niyeti → Risk {rd.get('decision')}"]
+        if rd.get("binding"):
+            parts.append(f"bağlayıcı sınır {rd['binding']}")
+        if rd.get("qty") is not None:
+            parts.append(f"miktar {rd['qty']}")
+        if rd.get("planned_risk_usdt") is not None:
+            parts.append(f"planlanan risk {round(float(rd['planned_risk_usdt']), 2)} USDT")
+        if rd.get("equity") is not None:
+            parts.append(f"özsermaye {round(float(rd['equity']), 2)} USDT")
+        s = "; ".join(parts) + "."
+        if t.get("stop") is not None:
+            s += f" Stop {t['stop']}" + (f", hedef {t['target']}." if t.get("target") is not None else ", hedef yok.")
+        if t.get("entry_reason"):
+            s += f" Strateji gerekçesi: {t['entry_reason']}."
+        if rd.get("reasons"):
+            s += f" Risk notları: {', '.join(map(str, rd['reasons']))}."
+        s += f" Kapanış: {t.get('exit_reason') or '—'}."
+        return {"available": True, "summary": s, "probability": None, "source": "data/ledger (risk_decision)"}
+
+    def candles(self, q):
+        sym = (q.get("symbol") or "").upper()
+        iv = q.get("interval") or "15m"
+        if not re.fullmatch(r"[A-Z0-9]{2,20}", sym) or iv not in ("1m", "5m", "15m", "1h", "4h", "1d"):
+            raise ApiError(400, "sembol/aralık geçersiz")
+        f, t = int(q.get("from_ms") or 0), int(q.get("to_ms") or now_ms())
+        key = (sym, iv, f // 60000, t // 60000)
+        if key in self._klines:
+            return self._klines[key]
+        if not self.cfg["klines_fetch"]:
+            return {"candles": [], "error": "mum kaynağı kapalı"}
+        url = "https://fapi.binance.com/fapi/v1/klines?" + urllib.parse.urlencode(
+            {"symbol": sym, "interval": iv, "startTime": f, "endTime": t, "limit": 1500})
+        try:
+            with urllib.request.urlopen(url, timeout=8) as r:
+                rows = json.loads(r.read().decode())
+        except Exception as e:  # noqa: BLE001
+            return {"candles": [], "error": f"Binance mum isteği başarısız: {type(e).__name__}"}
+        out = {"symbol": sym, "interval": iv, "source": "Binance USD-M (mainnet, herkese açık)",
+               "candles": [{"t": int(x[0]), "o": float(x[1]), "h": float(x[2]), "l": float(x[3]), "c": float(x[4]),
+                            "v": float(x[5])} for x in rows]}
+        if len(self._klines) > 200:
+            self._klines.clear()
+        self._klines[key] = out
+        return out
+
+    # ---- risk
+    def _limits(self):
+        from nmemobot.risk.limits import LimitsError, effective
+        try:
+            return effective(self.d / "settings" / "risk_limits.json") + (None,)
+        except LimitsError as e:
+            return None, {}, str(e)
+
+    def risk_panel(self, q):
+        from nmemobot.risk.limits import DEFAULTS, REDUCED
+        ex, why = self.execution()
+        lim, info, lerr = self._limits()
+        st = self._json(self.d / "risk" / "state.json") or {}
+        rs = (ex or {}).get("risk_state") or st
+        kf = self.d / "control" / "kill.flag"
+        ks = None
+        if kf.exists():
+            k = self._json(kf) or {}
+            ks = {"value": True, "by": k.get("by") or k.get("reason"), "note": k.get("note"), "at_ms": iso_ms(k.get("at"))}
+        eq = (ex or {}).get("equity")
+        dd = (rs.get("peak") - eq) / rs["peak"] * 100 if eq is not None and rs.get("peak") else None
+        daily = (rs.get("day_start") - eq) / rs["day_start"] * 100 if eq is not None and rs.get("day_start") else None
+        blocks = []
+        if not self.cfg["orders_enabled"]:
+            blocks.append("EMİR YOLU KAPALI (orders.enabled=false)")
+        if ks:
+            blocks.append("KILL_SWITCH")
+        if rs.get("dd_lock"):
+            blocks.append("DRAWDOWN_LOCK")
+        if rs.get("daily_lock_day"):
+            blocks.append("DAILY_LOSS_LIMIT")
+        if lerr or (ex or {}).get("limits_error"):
+            blocks.append("RİSK AYARI GEÇERSİZ")
+        if ex and ex.get("trading_state") == "HALTED":
+            blocks.append("RiskEngine HALTED")
+        if ex is None and self.cfg["orders_enabled"]:
+            blocks.append("YÜRÜTME DURUMU YOK")
+        poss = (ex or {}).get("positions") or []
+        guards = self._guards_view()
+        return {"state": "OK" if ex else "UNKNOWN", "state_note": why, "execution_mode": ENV,
+                "equity": eq, "balance": (ex or {}).get("balance"), "open_positions": len(poss) if ex else None,
+                "positions": poss, "daily_loss_pct": round(daily, 4) if daily is not None else None,
+                "drawdown_pct": round(dd, 4) if dd is not None else None, "risk_mode": rs.get("mode"),
+                "limit_settings": {"effective": lim, "config": DEFAULTS, "reduced": REDUCED, "info": info,
+                                   "error": lerr},
+                "config_ok": lerr is None, "entry_block_reasons": blocks, "kill_switch": ks,
+                "locks": {"drawdown_lock": rs.get("dd_lock"), "daily_lock_day": rs.get("daily_lock_day")},
+                "unprotected": [p["symbol"] for p in poss if not p.get("protected")],
+                "external": [p["symbol"] for p in poss if not p.get("own")],
+                "waiting_signals": [{"symbol": x.split("_", 1)[-1], "id": x} for x in (ex or {}).get("pending_intents") or []]
+                if ex else None,
+                "entry_guards": guards["settings"] if guards else None, "trading_state": (ex or {}).get("trading_state"),
+                "modes": (ex or {}).get("modes") or self._modes(), "orders": (ex or {}).get("orders")}
+
+    def risk_limits(self, q):
+        from nmemobot.risk.limits import FIELDS, PROFILE, read_profiles
+        env = (q.get("env") or ENV).upper()
+        envs = [{"env": ENV}, {"env": "LIVE"}]
+        base = {"env": env, "environments": envs, "active_env": ENV,
+                "fields": {k: {"label": v[0], "type": "int" if v[1] is int else "float", "min": v[2], "max": v[3],
+                               "unit": "x" if "leverage" == k else ("USDT" if "usdt" in k else
+                                                                       ("adet" if k == "max_positions" else
+                                                                        ("× özsermaye" if "_x_" in k else "%")))}
+                           for k, v in FIELDS.items()},
+                "groups": [{"title": "İşlem başı", "fields": ["risk_per_trade_pct", "max_margin_per_trade_usdt", "leverage"]},
+                           {"title": "Portföy", "fields": ["total_reserved_risk_pct", "max_gross_notional_x_equity",
+                                                           "max_positions"]},
+                           {"title": "Kayıp kilitleri", "fields": ["daily_loss_limit_pct", "drawdown_lock_pct"]}]}
+        if env == "LIVE":
+            return {**base, "locked": True, "effective": {}, "info": {}, "history": [],
+                    "note": "LIVE kilitli (N9/LIVE fazı); bu ortamda limit yok ve düzenlenemez"}
+        lim, info, lerr = self._limits()
+        hist = []
+        p = self.d / "settings" / "risk_limits.json"
+        if p.exists():
+            try:
+                hist = (read_profiles(p)["profiles"].get(PROFILE) or {}).get("history", [])[-50:]
+            except Exception:  # noqa: BLE001
+                hist = []
+        return {**base, "effective": lim or {}, "info": info, "error": lerr, "history": hist}
+
+    def metrics(self, q):
+        """WS kopma sayısı: Nautilus günlüğündeki yeniden bağlanma satırları (bugünkü dosyalar).  Günlük yoksa None."""
+        ld = Path(self.cfg["log_dir"]) if self.cfg.get("log_dir") else self.d / "logs"
+        files = sorted(ld.glob("nmemobot*.log"), key=lambda f: f.stat().st_mtime)[-8:] if ld.exists() else []
+        if not files:
+            return {"websocket": None, "note": "bot günlüğü bulunamadı"}
+        ws = []
+        for f in files:
+            n = 0
+            try:
+                with open(f, "rb") as fh:
+                    fh.seek(max(0, f.stat().st_size - 8 * 2**20))
+                    for ln in fh:
+                        if b"econnect" in ln:
+                            n += 1
+            except OSError:
+                continue
+            ws.append({"name": f.name, "disconnects": n})
+        feeds = self.feeds()
+        return {"websocket": ws, "source": "Nautilus günlüğü (yeniden bağlanma satırları, son 8 MB)",
+                "loop_lag_ms": [x.get("loop_lag_last_ms") for x in feeds],
+                "resources": [x.get("resources") for x in feeds]}
+
+    def health(self, q):
+        feeds = self.feeds()
+        live = [f for f in feeds if not f["_stale"]]
+        checks = []
+
+        def add(name, state, detail, value=None):
+            checks.append({"name": name, "state": state, "detail": detail, "value": value})
+        if not feeds:
+            add("bot süreci (durum dosyaları)", "UNKNOWN", "durum dosyası yok: bot hiç çalışmadı ya da data klasörü farklı")
+        else:
+            add("bot süreci (durum dosyaları)", "OK" if len(live) == len(feeds) else ("FAIL" if not live else "WARN"),
+                f"{len(live)}/{len(feeds)} parça güncel (≤{STALE_STATUS_S} sn)")
+        offs = [f.get("clock_offset_ms") for f in live if f.get("clock_offset_ms") is not None]
+        if offs:
+            mx = max(abs(x) for x in offs)
+            add("saat (Binance)", "OK" if mx < 500 else "WARN" if mx < 1000 else "FAIL",
+                f"Binance - yerel: {max(offs, key=abs):+.0f} ms", {"offset_ms": offs})
+        else:
+            add("saat (Binance)", "UNKNOWN", "ölçüm yok")
+        if live:
+            syms = {}
+            for f in live:
+                syms.update(f.get("symbols") or {})
+            stale = sorted(s for s, v in syms.items() if v.get("stale"))
+            nr = sorted(s for s, v in syms.items() if not v.get("last_bar_close"))
+            add("WebSocket bağlantıları", "OK" if not stale else ("FAIL" if len(stale) > len(syms) * 0.5 else "WARN"),
+                f"{len(syms)} coin abone, bayat akış {len(stale)}")
+            add("sembol verisi", "OK" if not nr and not stale else "WARN",
+                f"{len(syms) - len(nr)}/{len(syms)} coin kapanmış mum aldı", {"not_ready": nr[:30], "behind": stale[:30]})
+            rec = [f.get("recon_match_pct") for f in live if f.get("recon_match_pct") is not None]
+            if rec:
+                add("mum mutabakatı (REST↔WS)", "OK" if min(rec) >= 99.0 else "WARN", f"en düşük %{min(rec)}")
+        else:
+            for n in ("WebSocket bağlantıları", "sembol verisi"):
+                add(n, "UNKNOWN", "bot çalışmıyor (güncel durum dosyası yok)")
+        ex, why = self.execution()
+        if ex is None:
+            add("işlem mutabakatı", "UNKNOWN", why)
+        else:
+            poss = ex.get("positions") or []
+            unp = [p["symbol"] for p in poss if not p.get("protected")]
+            ext = [p["symbol"] for p in poss if not p.get("own")]
+            add("işlem mutabakatı", "FAIL" if unp else "WARN" if ext else "OK",
+                f"{len(poss)} açık pozisyon; korumasız {unp or 'yok'}; bot dışı {ext or 'yok'}")
+            add("risk ayarları", "FAIL" if ex.get("limits_error") else "OK", ex.get("limits_error") or "geçerli")
+        k1 = self._json(self.d / "status" / "k1.json")
+        if k1 and k1.get("last"):
+            p95 = k1["last"].get("p95_bps")
+            add("K1 mark farkı (mainnet↔Demo)", "OK" if p95 is not None and p95 < 10 else "WARN",
+                f"P95 {p95} bps · {k1['last'].get('n')}/{k1['last'].get('of')} coin", k1.get("last"))
+        states = [c["state"] for c in checks]
+        st = "FAIL" if "FAIL" in states else "WARN" if "WARN" in states else ("OK" if "OK" in states else "UNKNOWN")
+        return {"state": st, "checks": checks, "note": "N-Memobot durum dosyalarından (salt okunur)"}
+
+    def pipeline(self, q):
+        feeds = [f for f in self.feeds() if not f["_stale"]]
+        conns = {f"parça {f.get('_file')}": (f.get("universe") or {}).get("subscribed") for f in feeds}
+        n = sum(v or 0 for v in conns.values())
+        per = self.cfg["streams_per_symbol"]
+        de, oe = self.cfg["data_environment"], self.cfg["exec_environment"]
+        return {"subscriptions": {"connections": conns, "total_streams": n * per if feeds else None,
+                                  "unique_streams": n * per if feeds else None, "duplicate_streams": [],
+                                  "unique_symbol_interval": n, "note": f"coin × {per} akış (ayarlardan hesaplanan)"},
+                "environment": {"data_source_environment": de, "order_environment": oe,
+                                "cross_environment": de != oe, "label": f"Veri {de} · Emir {oe}",
+                                "order_env_coverage": None}}
+
+    def scan(self, q):
+        feeds = [f for f in self.feeds() if not f["_stale"]]
+        if not feeds:
+            return {"now_ms": now_ms(), "enabled": None, "count": 0, "scanned": [], "core": self.cfg["core_symbols"],
+                    "excluded": [], "last_error": "bot çalışmıyor (güncel durum dosyası yok)", "universe": None,
+                    "by_quality": {}}
+        rows, by_q, excl, errs = [], {}, [], []
+        u0 = {}
+        for f in feeds:
+            u = f.get("universe") or {}
+            u0 = u0 or u
+            if u.get("error"):
+                errs.append(str(u["error"]))
+            for x in u.get("qty_excluded") or []:
+                excl.append({"symbol": x.split(":")[0].replace("QTY_", ""), "reason": x})
+            for s, v in (f.get("symbols") or {}).items():
+                ql = "STALE" if v.get("stale") else ("OK" if v.get("last_bar_close") else "WARMUP")
+                by_q[ql] = by_q.get(ql, 0) + 1
+                rows.append({"symbol": s, "quality": ql, "mark": v.get("mark"), "funding_rate": v.get("funding_rate"),
+                             "basis_bps": v.get("basis_bps"), "shard": f.get("_file")})
+        rows.sort(key=lambda r: r["symbol"])
+        return {"now_ms": now_ms(), "enabled": True, "count": len(rows), "scanned": rows, "by_quality": by_q,
+                "core": self.cfg["core_symbols"], "excluded": excl, "connections": len(feeds),
+                "last_apply_ms": u0.get("fetched_ms"), "last_error": "; ".join(errs) or None,
+                "universe": {"state": u0.get("status"), "count": sum((f.get("universe") or {}).get("subscribed") or 0
+                                                                      for f in feeds)}}
+
+    def coordinator(self, q):
+        from nmemobot.strategies.coordinator import load_policy
+        pol, probs = load_policy(self.d / "settings" / "coordinator_policy.json")
+        book = self._json(self.d / "strategy" / "scores.json") or {}
+        scores = [{"key": k, "strategy_id": k.split("|")[0], "symbol": (k.split("|") + [None])[1],
+                   "status": v.get("status"), "score": v.get("score")} for k, v in book.items()
+                  if k != "_meta" and isinstance(v, dict)]
+        last = self._tail(self.d / "strategy" / "coordinator.jsonl", 20)
+        return {"now_ms": now_ms(), "mode": "decide_pure (N4-08)", "config_problems": probs or [],
+                "policy": pol if isinstance(pol, dict) else getattr(pol, "__dict__", str(pol)),
+                "scores": scores, "recent": last, "pending": []}
+
+    @staticmethod
+    def _tail(p: Path, n: int) -> list:
+        try:
+            with open(p, "rb") as fh:
+                start = max(0, p.stat().st_size - 256 * 1024)
+                fh.seek(start)
+                lines = fh.read().decode("utf-8", errors="replace").splitlines()[1 if start else 0:]
+        except OSError:
+            return []
+        out = []
+        for ln in lines[-n:]:
+            try:
+                out.append(json.loads(ln))
+            except ValueError:
+                pass
+        return out
+
+    LOG_TEXT = {"kill_switch": lambda r: f"kill switch {'AÇIK' if r.get('on') else 'kapalı'}",
+                "risk_decision": lambda r: f"{r.get('src')} {r.get('side')} → Risk {r.get('decision')} {r.get('reasons') or ''}",
+                "entry_submitted": lambda r: f"giriş gönderildi {r.get('side')} {r.get('qty')} stop {r.get('sl')} hedef {r.get('tp')}",
+                "position_closed": lambda r: f"pozisyon kapandı ({r.get('why')}) net {r.get('net')}",
+                "intent_rejected": lambda r: f"niyet reddi: {r.get('why')}",
+                "close_requested": lambda r: f"kapatma isteği ({r.get('reason')})",
+                "limits": lambda r: f"risk limitleri v{r.get('version')} yüklendi",
+                "risk_state": lambda r: f"risk durumu {r.get('code')}",
+                "stop_update": lambda r: f"stop {r.get('old')} → {r.get('new')} ({r.get('src')})",
+                "order_rejected": lambda r: f"emir reddi: {r.get('why')}"}
+    AGENT = {"risk_decision": "risk", "risk_state": "risk", "limits": "risk", "limits_error": "risk",
+             "risk_manual_reset": "risk", "kill_switch": "kontrol", "close_requested": "kontrol"}
+
+    def logs(self, q):
+        lim = max(1, min(500, int(q.get("limit") or 50)))
+        recs = [r for r in self.ledger() if r.get("t") not in ("fill",)][-lim:]
+        items = []
+        for r in reversed(recs):
+            t = r.get("t")
+            txt = self.LOG_TEXT.get(t, lambda r: json.dumps({k: v for k, v in r.items() if k not in ("at", "t")},
+                                                            ensure_ascii=False)[:160])(r)
+            items.append({"agent": self.AGENT.get(t, "yürütme"), "kind": t,
+                          "symbol": str(r.get("s") or r.get("sym") or "").removesuffix("-PERP") or None,
+                          "at_ms": iso_ms(r.get("at")), "text": txt})
+        counts = {}
+        for it in items:
+            counts[it["kind"]] = counts.get(it["kind"], 0) + 1
+        return {"items": items, "counts": counts, "total": len(items), "source": "data/ledger"}
+
+    def stats_models(self, q):
+        from nmemobot.statlib.engine import StatEngine
+        v = StatEngine(str(self.d)).view()
+        v["note"] = "Katalog gerçek (statlib taşındı); canlı model çalıştırma RES fazında (UI-13)"
+        return v
+
+    def binance_status(self, q):
+        info = {"stored": False, "masked": None}
+        sd = self.cfg.get("secrets_dir")
+        if sd:
+            from nmemobot.secret_store import SecretStore
+            try:
+                i = SecretStore(str(sd), backend=False, reason="yalnız okuma").info("DEMO")
+                info = {"stored": i["stored"], "masked": i["masked_key"], "saved_at_ms": i["saved_at_ms"],
+                        "backend": i["backend"]}
+            except Exception as e:  # noqa: BLE001
+                info = {"stored": None, "masked": None, "error": str(e)[:120]}
+        ex, why = self.execution()
+        return {"mode_label": "BINANCE DEMO", "live_locked": True,
+                "envs": {"TESTNET": {"credentials": info, "last_success_ms": (ex or {}).get("at_ms"),
+                                     "last_error": None if ex else why}}}
+
+    # ---- stratejiler
+    def _sset(self) -> tuple[dict, str | None, Path]:
+        p = self.d / "settings" / "strategy_settings.json"
+        if not p.exists():
+            return {"strategies": {}}, "strategy_settings.json yok (bot ilk açılışta eski bottan aktarır)", p
+        v = self._json(p)
+        if not isinstance(v, dict) or not isinstance(v.get("strategies"), dict):
+            return {"strategies": {}}, "strategy_settings.json okunamadı / biçim hatalı", p
+        return v, None, p
+
+    def _signals(self) -> dict:
+        last = {}
+        for r in self._tail(self.d / "strategy" / "signals.jsonl", 2000):
+            last.setdefault(r.get("sid"), []).append(r)
+        return last
+
+    def _strategy_item(self, sid, cfg, sigs, trades, run) -> dict:
+        from nmemobot.strategies.host import PORTED, TIMEFRAMES
+        short = sid[:3]
+        allowed = self.cfg.get("strategies_allowed")
+        why = None
+        if sid not in PORTED:
+            why = "henüz taşınmadı (N4 kalan: S11 ayrı süreç / S17-S19 çok bacaklı servis)"
+        elif not self.cfg["orders_enabled"] or not self.cfg["strategies_enabled"]:
+            why = "stratejiler config'te kapalı (orders.execution.strategies_enabled)"
+        elif allowed is not None and sid not in allowed:
+            why = "Demo izin listesinde değil (orders.execution.strategies_allowed)"
+        mine = [t for t in trades if t.get("strategy_id") == sid and t.get("realized_usdt") is not None]
+        net = sum(t["realized_usdt"] for t in mine)
+        rr = [t["realized_usdt"] / t["risk_usdt"] for t in mine if t.get("risk_usdt")]
+        conf = ({"status": "UNRATED", "note": "kapanmış işlem yok", "n": 0} if not mine else
+                {"status": "UNRATED", "note": f"{len(mine)} işlem (puanlama ≥ eşik ister, koordinatör puan defteri)",
+                 "n": len(mine), "total_net_pnl_usdt": round(net, 4),
+                 "avg_r": round(sum(rr) / len(rr), 4) if rr else None})
+        ss = sigs.get(sid) or []
+        lastsig = ss[-1] if ss else None
+        running = [r for r in run if r.get("strategy_id") == sid]
+        return {"strategy_id": sid, "name": f"{short} · {sid[4:].replace('_', ' ').title()}",
+                "description": STRAT_DESC.get(short, ""), "active": bool(cfg.get("active")),
+                "settings": {"timeframe": cfg.get("timeframe", "15m"), "symbols": cfg.get("symbols") or [],
+                             "hours": cfg.get("hours"), "params": cfg.get("params") or {}},
+                "params": cfg.get("params") or {}, "default_timeframe": "15m", "timeframes": list(TIMEFRAMES),
+                "timeframe_fixed": False, "research": short in RESEARCH,
+                "available": why is None, "unavailable_reason": why, "running": len(running),
+                "confidence": conf,
+                "last_signal": {"at_ms": lastsig.get("bar_open_ms"), "symbol": lastsig.get("s")} if lastsig else None,
+                "last_evaluation": {"at_ms": max((r.get("last_bar_open_ms") or 0) for r in running)} if running else None,
+                "higher_timeframe_filter": (cfg.get("opt_filters") or {}).get("htf") if isinstance(cfg.get("opt_filters"), dict) else None}
+
+    def strategies(self, q):
+        from nmemobot.strategies.host import PORTED
+        ss, err, p = self._sset()
+        st = self._json(self.d / "status" / "strategies.json") or {}
+        run = st.get("runners") or [] if (self._age_s(self.d / "status" / "strategies.json") or 1e9) < STALE_STATUS_S else []
+        sigs, trades = self._signals(), self.closed_trades()
+        ids = sorted(set(ss["strategies"]) | set(PORTED))
+        return {"items": [self._strategy_item(sid, ss["strategies"].get(sid) or {}, sigs, trades, run) for sid in ids],
+                "settings_version": ss.get("version") or (int(p.stat().st_mtime) if p.exists() else None),
+                "settings_load_error": err, "adaptive_regime": None,
+                "host": {"running": bool(run), "not_running": st.get("not_running") or {}}}
+
+    def strategy_detail(self, sid):
+        roster = self.strategies({})
+        it = next((x for x in roster["items"] if x["strategy_id"] == sid), None)
+        if it is None:
+            raise ApiError(404, f"bilinmeyen strateji: {sid}")
+        sigs = (self._signals().get(sid) or [])[-20:]
+        ex, _ = self.execution()
+        opens = {p["symbol"]: p for p in (ex or {}).get("positions") or [] if p.get("strategy_id") == sid}
+        hist = [r for r in self._tail(self.d / "settings" / "strategy_settings_history.jsonl", 500) if r.get("sid") == sid]
+        return {**it, "open_positions": opens,
+                "recent_signals": [{"symbol": s.get("s"), "direction": s.get("side") or s.get("direction") or s.get("kind"),
+                                    "status": s.get("action") or s.get("kind") or "sinyal", "at_ms": s.get("bar_open_ms")}
+                                   for s in reversed(sigs)],
+                "recent_evaluations": [], "recent_actions": [],
+                "diagnostics": {"status": "UNRATED", "unrated_reason": "aşama hunisi (T26) N-Memobot'ta henüz yok — RES fazı"},
+                "config_history": {"status": "OK", "records": [{"at_ms": r.get("at_ms"), "changed_fields": r.get("changes"),
+                                                                "by": r.get("by")} for r in reversed(hist)],
+                                   "reason": "arayüzden yapılan değişiklikler"}}
+
+    # ---- backtest
+    def bt_config(self, q):
+        from nmemobot.strategies.host import PORTED
+        cat = self._catalog_dir()
+        syms = sorted({p.name.split("-")[0] for p in (cat / "data" / "bar").glob("*")}) if cat and (cat / "data" / "bar").exists() else []
+        ss, _, _ = self._sset()
+        return {"exchange": "Binance USD-M", "label": "N5 · Nautilus BacktestEngine (canlıyla aynı kod)",
+                "symbols": syms, "universe_verified": bool(syms), "max_symbols": 30,
+                "catalog": str(cat) if cat else None,
+                "strategies": [{"strategy_id": s, "name": s, "available": s in PORTED,
+                                "unavailable_reason": None if s in PORTED else "henüz taşınmadı"} for s in sorted(set(PORTED) | set(ss["strategies"]))],
+                "limits": {"earliest": "2020-01-01", "max_range_days": 1100, "capital": [100, 10_000_000],
+                           "fee_bps": [0, 20], "slippage_bps": [0, 0]},
+                "defaults_from_config": {"capital": 5000, "fee_bps": 5, "slippage_bps": 0},
+                "unsupported": {"slippage_bps": "N5: kayma 1 tick sabit", "trailing_compare": "N5-03",
+                                "proof_desk": "VAL fazı"},
+                "disclaimer": "Geçmiş veriyle simülasyon; gelecekteki kârın göstergesi değildir. Kayma 1 tick varsayım."
+                              + ("" if syms else " Katalog boş: hedef PC'de 'gecmis indir' + 'gecmis katalog' gerekli.")}
+
+    def _catalog_dir(self):
+        a = self.cfg.get("archive_dir")
+        base = Path(a) if a else self.d / "archive"
+        return base / "catalog"
+
+    def _bt_dir(self) -> Path:
+        return self.d / "reports" / "backtest"
+
+    def bt_status(self, q):
+        v = self._json(self._bt_dir() / "_ui_status.json")
+        if not v:
+            return {"state": "IDLE", "progress": None, "message": "boşta"}
+        if v.get("state") in ("QUEUED", "LOADING_DATA", "RUNNING") and self.bt_proc is None and \
+                (self._age_s(self._bt_dir() / "_ui_status.json") or 0) > 6 * 3600:
+            return {**v, "state": "ERROR", "error": "iş yarıda kalmış (UI yeniden başlatıldı)"}
+        return v
+
+    def bt_list(self, q):
+        out = []
+        for f in sorted(self._bt_dir().glob("backtest_*.json")) if self._bt_dir().exists() else []:
+            if re.search(r"_trades_\d+\.jsonl", f.name):
+                continue
+            r = self._json(f)
+            if not isinstance(r, dict):
+                continue
+            out.append(self._bt_summary(f.stem, r))
+        return out
+
+    def _bt_summary(self, rid, r):
+        sp = r.get("spec") or {}
+        cap = sp.get("balance_usdt")
+        by = r.get("by_strategy") or {}
+        gw = sum(b.get("gross_win") or 0 for b in by.values())
+        gl = sum(b.get("gross_loss") or 0 for b in by.values())
+        m = {"trades": r.get("trades"), "net_pnl_usdt": r.get("net_usdt"),
+             "net_return_pct": round(r["net_usdt"] / cap * 100, 4) if cap and r.get("net_usdt") is not None else None,
+             "profit_factor": round(gw / gl, 4) if gl else None, "max_drawdown_pct": r.get("max_drawdown_pct_closed"),
+             "win_rate_pct": round(sum(b.get("wins") or 0 for b in by.values()) / r["trades"] * 100, 2) if r.get("trades") else None,
+             "avg_trade_usdt": round(r["net_usdt"] / r["trades"], 4) if r.get("trades") else None,
+             "expectancy_r": None, "fees_usdt": None, "funding_usdt": None, "funding_complete": bool(sp.get("funding")),
+             "slippage_effect_usdt": None}
+        try:
+            created = int(datetime.strptime(rid.split("_")[1], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).timestamp() * 1000)
+        except (IndexError, ValueError):
+            created = None
+        return {"id": rid, "created_ms": created, "capital": cap, "integrity_status": "OK" if not r.get("error") else "ERROR",
+                "params": {"symbols": r.get("symbols_used") or sp.get("symbols") or [], "strategies": r.get("strategies") or [],
+                           "start": sp.get("start"), "end": sp.get("end"), "capital": cap,
+                           "include_fees": True, "fee_bps": round(float(sp.get("taker_fee") or 0) * 1e4, 2),
+                           "include_slippage": False, "slippage_bps": 0, "include_funding": bool(sp.get("funding"))},
+                "portfolio": {**m, "metrics": m, "integrity": [{"ok": False, "detail": f"atlanan sembol: {s}"}
+                                                               for s in r.get("symbols_skipped") or []]}}
+
+    def bt_result(self, q):
+        rid = q.get("id") or ""
+        if not re.fullmatch(r"backtest_[0-9TZ]+", rid):
+            raise ApiError(400, "kimlik geçersiz")
+        r = self._json(self._bt_dir() / f"{rid}.json")
+        if not isinstance(r, dict):
+            raise ApiError(404, "sonuç yok")
+        s = self._bt_summary(rid, r)
+        singles = {sid: {"metrics": {"trades": b.get("trades"), "win_rate_pct": (b.get("win_rate") or 0) * 100 if b.get("win_rate") is not None else None,
+                                     "net_pnl_usdt": b.get("net"), "profit_factor": b.get("profit_factor"), "expectancy_r": None}}
+                   for sid, b in (r.get("by_strategy") or {}).items()}
+        return {**s, "singles": singles, "strategy_names": {}, "disclaimer": r.get("note"),
+                "assumptions": {"risk_rejections": r.get("risk_rejections"), "end_balance_usdt": r.get("end_balance_usdt")},
+                "not_included": ["kayma bps (1 tick sabit)", "trailing karşılaştırması (N5-03)", "Kanıt Masası (VAL)"],
+                "scores": r.get("scores")}
+
+    # ---- ayarlar (okuma)
+    def _guards_view(self):
+        from nmemobot.risk.guards import DEFAULTS, read_file
+        s, err = read_file(str(self.d / "settings" / "entry_guards.json"))
+        return {"settings": {**DEFAULTS, **(s or {})}, "error": err, "defaults": DEFAULTS,
+                "file": (self.d / "settings" / "entry_guards.json").exists()}
+
+    def entry_guards(self, q):
+        return self._guards_view()
+
+    def trailing(self, q):
+        from nmemobot.risk.trailing import GENERAL_FIELDS, TrailingSettings
+        ts = TrailingSettings(path=str(self.d / "settings" / "trailing_stop.json"))
+        return {**ts.snapshot(), "fields": GENERAL_FIELDS}
+
+    def _modes(self):
+        from nmemobot.execution.core import load_modes
+        try:
+            return load_modes(self.d / "settings" / "execution_modes.json")
+        except (ValueError, OSError) as e:
+            return {"error": str(e)}
+
+    def modes(self, q):
+        from nmemobot.execution.core import MODES
+        return {"modes": self._modes(), "choices": {k: list(v) for k, v in MODES.items()}}
+
+    # ================================================================== YAZMA
+    def _audit(self, rec: dict) -> None:
+        p = self.d / "ui" / "audit.jsonl"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"at_ms": now_ms(), **rec}, ensure_ascii=False) + "\n")
+
+    def kill_switch(self, b, local):
+        by, note = str(b.get("by") or "").strip(), str(b.get("note") or "").strip()
+        if not by or not note:
+            raise ApiError(400, "operatör adı ve not zorunlu")
+        cd = self.d / "control"
+        cd.mkdir(parents=True, exist_ok=True)
+        f = cd / "kill.flag"
+        if b.get("on"):
+            tmp = f.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "reason": f"KULLANICI:{by}",
+                                       "by": by, "note": note}, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, f)
+        elif f.exists():
+            f.unlink()
+        self._audit({"action": "kill_switch", "on": bool(b.get("on")), "by": by, "note": note, "local": local})
+        return {"ok": True, "kill_switch": f.exists()}
+
+    def close_position(self, b, local):
+        from nmemobot.execution.core import request_close
+        if b.get("confirm") is not True:
+            raise ApiError(400, "confirm:true gerekli")
+        pid, sym = b.get("position_id"), b.get("symbol")
+        if not sym:
+            ex, why = self.execution()
+            if ex is None:
+                raise ApiError(409, why)
+            p = next((x for x in ex.get("positions") or [] if x["position_id"] == pid), None)
+            if p is None:
+                raise ApiError(404, "açık pozisyon bulunamadı (kapanmış olabilir)")
+            sym = p["symbol"]
+        sym = str(sym).upper()
+        if sym not in ("ALL",) and not re.fullmatch(r"[A-Z0-9]{2,20}", sym):
+            raise ApiError(400, "sembol geçersiz")
+        f = request_close(self.d / "control", None if sym == "ALL" else sym)
+        self._audit({"action": "close", "symbol": sym, "position_id": pid, "local": local})
+        return {"ok": True, "request": f.name, "note": "bot 2 sn içinde uygular (reduce-only market)"}
+
+    def reset_lock(self, b, local):
+        from nmemobot.execution.core import write_request
+        if not local:
+            raise ApiError(403, "düşüş kilidi yalnız bu bilgisayardan açılır (127.0.0.1)")
+        if b.get("confirm") is not True or not str(b.get("note") or "").strip():
+            raise ApiError(400, "confirm:true ve inceleme notu zorunlu")
+        st = (self.execution()[0] or {}).get("risk_state") or self._json(self.d / "risk" / "state.json") or {}
+        if not st.get("dd_lock"):
+            raise ApiError(409, "etkin düşüş kilidi yok")
+        f = write_request(self.d / "control", "risk", "reset", {"by": "KULLANICI:ui", "note": b["note"]})
+        self._audit({"action": "reset_lock", "note": b["note"], "local": local})
+        return {"ok": True, "request": f.name}
+
+    def _limit_changes(self, b):
+        from nmemobot.risk.limits import FIELDS, LimitsError, validate
+        if (b.get("env") or ENV).upper() != ENV:
+            raise ApiError(409, "LIVE kilitli: yalnız BINANCE_DEMO limitleri düzenlenir", reason_code="LIVE_LOCKED")
+        lim, _, lerr = self._limits()
+        if lim is None:
+            raise ApiError(409, f"mevcut risk dosyası bozuk: {lerr}")
+        ch = {k: b[k] for k in FIELDS if k in b and b[k] is not None}
+        new = dict(lim)
+        try:
+            for k, v in ch.items():
+                new[k] = FIELDS[k][1](float(v)) if FIELDS[k][1] is int else float(v)
+        except (TypeError, ValueError):
+            raise ApiError(400, "sayı olmayan değer") from None
+        errs = validate(new)
+        if errs:
+            raise ApiError(400, "; ".join(errs), errors=errs)
+        changes = [{"field": k, "label": FIELDS[k][0], "old": lim[k], "new": new[k],
+                    "direction": "INCREASE" if new[k] > lim[k] else "DECREASE"} for k in ch if new[k] != lim[k]]
+        return ch, changes, LimitsError
+
+    def limits_preview(self, b, local):
+        _, changes, _ = self._limit_changes(b)
+        notes = ["Değişiklik bugünkü sayacı ya da tetiklenmiş kilidi sıfırlamaz.",
+                 "Bot yeni değeri 2 sn içinde kullanır; açık pozisyonlar etkilenmez."]
+        return {"changes": changes, "increase": any(c["direction"] == "INCREASE" for c in changes),
+                "effect": {"notes": notes}}
+
+    def limits_save(self, b, local):
+        from nmemobot.risk.limits import set_limits
+        ch, changes, LimitsError = self._limit_changes(b)
+        if not changes:
+            return {"ok": True, "changes": []}
+        inc = any(c["direction"] == "INCREASE" for c in changes)
+        if inc and (b.get("confirm") is not True or not str(b.get("note") or "").strip()):
+            raise ApiError(400, "artış için confirm:true ve not zorunlu")
+        try:
+            eff = set_limits(self.d / "settings" / "risk_limits.json", {c["field"]: c["new"] for c in changes},
+                             by="KULLANICI:ui" + ("" if local else ":uzak"), note=str(b.get("note") or ""))
+        except LimitsError as e:
+            raise ApiError(400, str(e)) from None
+        self._audit({"action": "limits", "changes": changes, "local": local})
+        return {"ok": True, "effective": eff, "changes": changes}
+
+    def _token_path(self) -> Path:
+        return self.d / ".durdur_token"
+
+    def ensure_token(self) -> Path:
+        p = self._token_path()
+        if not p.exists():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(secrets.token_urlsafe(18), encoding="utf-8")
+        return p
+
+    def shutdown(self, b, local):
+        tok = str(b.get("token") or "")
+        p = self._token_path()
+        if not p.exists() or not tok or not hmac.compare_digest(tok.strip(), p.read_text(encoding="utf-8").strip()):
+            raise ApiError(403, "durdurma anahtarı yanlış (data/.durdur_token)")
+        cd = self.d / "control"
+        cd.mkdir(parents=True, exist_ok=True)
+        (cd / "durdur.flag").write_text("KULLANICI", encoding="utf-8")
+        self._audit({"action": "shutdown", "local": local})
+        return {"ok": True, "note": "bot 2 sn içinde temiz kapanır; bekçi de kapanır (KULLANICI)"}
+
+    def _save_sset(self, ss: dict, p: Path, sid: str, changes: dict, by: str) -> None:
+        ss = dict(ss)
+        ss["version"] = int(ss.get("version") or 0) + 1
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(ss, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, p)
+        with open(p.parent / "strategy_settings_history.jsonl", "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"at_ms": now_ms(), "sid": sid, "changes": changes, "by": by,
+                                 "version": ss["version"]}, ensure_ascii=False) + "\n")
+        self._jcache.pop(str(p), None)
+
+    def strategy_active(self, sid, b):
+        ss, err, p = self._sset()
+        if err and p.exists():
+            raise ApiError(409, err)
+        if sid not in ss["strategies"]:
+            raise ApiError(404, f"ayar dosyasında yok: {sid}")
+        on = bool(b.get("active"))
+        ss = json.loads(json.dumps(ss))
+        old = bool(ss["strategies"][sid].get("active"))
+        ss["strategies"][sid]["active"] = on
+        self._save_sset(ss, p, sid, {"active": [old, on]}, "KULLANICI:ui")
+        return {"ok": True, "active": on, "note": "bot 10 sn içinde uygular (yalnız taşınmış + izin listesindekiler çalışır)"}
+
+    def strategies_bulk(self, b, local):
+        if b.get("confirm") is not True:
+            raise ApiError(400, "confirm:true gerekli")
+        ss, err, p = self._sset()
+        if err:
+            raise ApiError(409, err)
+        on = bool(b.get("active"))
+        ss = json.loads(json.dumps(ss))
+        changed = []
+        for sid, c in ss["strategies"].items():
+            if on and sid[:3] in RESEARCH:
+                continue
+            if bool(c.get("active")) != on:
+                c["active"] = on
+                changed.append(sid)
+        if changed:
+            self._save_sset(ss, p, "*", {"active": on, "strategies": changed}, "KULLANICI:ui")
+        return {"ok": True, "note": f"{len(changed)} strateji {'aktif' if on else 'pasif'}"}
+
+    def strategy_settings(self, sid, b):
+        from nmemobot.strategies.host import TIMEFRAMES
+        ss, err, p = self._sset()
+        if err and p.exists():
+            raise ApiError(409, err)
+        if sid not in ss["strategies"]:
+            raise ApiError(404, f"ayar dosyasında yok: {sid}")
+        ss = json.loads(json.dumps(ss))
+        cur = ss["strategies"][sid]
+        errs, ch = [], {}
+        if "timeframe" in b and b["timeframe"] != cur.get("timeframe", "15m"):
+            if b["timeframe"] not in TIMEFRAMES:
+                errs.append(f"zaman dilimi {b['timeframe']} desteklenmiyor ({', '.join(TIMEFRAMES)})")
+            else:
+                ch["timeframe"] = [cur.get("timeframe"), b["timeframe"]]
+                cur["timeframe"] = b["timeframe"]
+        if "symbols" in b:
+            syms = [str(s).strip().upper() for s in b["symbols"] or [] if str(s).strip()]
+            known = self._known_symbols()
+            bad = [s for s in syms if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", s) or (known and s not in known)]
+            if bad:
+                errs.append(f"bilinmeyen sembol: {', '.join(bad)}")
+            elif not syms:
+                errs.append("en az bir sembol gerekli")
+            elif syms != (cur.get("symbols") or []):
+                ch["symbols"] = [cur.get("symbols"), syms]
+                cur["symbols"] = syms
+        if "hours" in b and b["hours"] != cur.get("hours"):
+            if b["hours"] is not None and not isinstance(b["hours"], (list, dict)):
+                errs.append("saatler liste/nesne olmalı")
+            else:
+                ch["hours"] = [cur.get("hours"), b["hours"]]
+                cur["hours"] = b["hours"]
+        if "params" in b:
+            old = cur.get("params") or {}
+            new = dict(old)
+            for k, v in (b["params"] or {}).items():
+                if k not in old:
+                    errs.append(f"bilinmeyen parametre: {k}")
+                elif type(v) is not type(old[k]) and not (isinstance(v, (int, float)) and isinstance(old[k], (int, float))
+                                                          and not isinstance(v, bool) and not isinstance(old[k], bool)):
+                    errs.append(f"{k}: tür {type(old[k]).__name__} olmalı")
+                elif v != old[k]:
+                    new[k] = v
+            if new != old:
+                ch["params"] = {k: [old.get(k), new[k]] for k in new if new[k] != old.get(k)}
+                cur["params"] = new
+        if errs:
+            raise ApiError(400, "ayar doğrulanamadı", errors=errs)
+        if ch:
+            self._save_sset(ss, p, sid, ch, "KULLANICI:ui")
+        return {"ok": True, "effective": f"{len(ch)} alan değişti" if ch else "değişiklik yok", "changes": ch}
+
+    def _known_symbols(self) -> set:
+        v = self._json(self.d / "universe_archive" / "last_members.json") or {}
+        s = set(v.get("members") or [])
+        for f in self.feeds():
+            s |= set((f.get("symbols") or {}))
+        return s | set(self.cfg["core_symbols"]) if s else set()
+
+    def guards_save(self, b, local):
+        from nmemobot.risk.guards import DEFAULTS, validate
+        cur = self._guards_view()["settings"]
+        new = {**cur, **{k: v for k, v in (b.get("settings") or {}).items() if k in DEFAULTS}}
+        unknown = set((b.get("settings") or {})) - set(DEFAULTS)
+        errs = list(validate(new)) + ([f"bilinmeyen alan: {sorted(unknown)}"] if unknown else [])
+        if errs:
+            raise ApiError(400, "; ".join(errs), errors=errs)
+        p = self.d / "settings" / "entry_guards.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"settings": new, "updated_at_ms": now_ms(), "updated_by": "KULLANICI:ui"},
+                                  ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, p)
+        self._audit({"action": "entry_guards", "settings": new, "local": local})
+        return {"ok": True, "settings": new}
+
+    def trailing_save(self, b, local):
+        from nmemobot.risk.trailing import TrailingSettings
+        p = self.d / "settings" / "trailing_stop.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        ts = TrailingSettings(path=str(p))
+        ok, errs, _ = ts.update(general=b.get("general"), strategies=b.get("strategies"))
+        if not ok:
+            raise ApiError(400, "; ".join(errs), errors=errs)
+        self._audit({"action": "trailing", "body": b, "local": local})
+        return {"ok": True, **ts.snapshot()}
+
+    def modes_save(self, b, local):
+        from nmemobot.execution.core import save_modes
+        try:
+            m = save_modes(self.d / "settings" / "execution_modes.json", b.get("modes") or {}, by="KULLANICI:ui")
+        except ValueError as e:
+            raise ApiError(400, str(e)) from None
+        self._audit({"action": "modes", "modes": m, "local": local})
+        return {"ok": True, "modes": m}
+
+    def bt_run(self, b, local):
+        st = self.bt_status({})
+        if st.get("state") in ("QUEUED", "LOADING_DATA", "RUNNING"):
+            raise ApiError(409, "bir backtest zaten çalışıyor")
+        errs = []
+        syms, sids = b.get("symbols") or [], b.get("strategies") or []
+        if not syms:
+            errs.append("en az bir sembol")
+        if not sids:
+            errs.append("en az bir strateji")
+        for k in ("start", "end"):
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(b.get(k) or "")):
+                errs.append(f"{k} YYYY-AA-GG olmalı")
+        if not errs and b["start"] >= b["end"]:
+            errs.append("başlangıç bitişten önce olmalı")
+        if b.get("slippage_bps"):
+            errs.append("kayma bps desteklenmiyor (N5: 1 tick sabit) — 0 bırakın")
+        if b.get("trailing_compare") or b.get("proof_desk"):
+            errs.append("trailing karşılaştırması (N5-03) / Kanıt Masası (VAL) henüz yok")
+        if errs:
+            raise ApiError(400, "; ".join(errs), errors=errs)
+        cap = float(b.get("capital") or 5000)
+        fee = float(b.get("fee_bps") or 0) / 1e4 if b.get("include_fees", True) else 0.0
+        rid = f"ui_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+        job = {"id": rid, "catalog_dir": str(self._catalog_dir()), "start": b["start"], "end": b["end"],
+               "settings_dir": str(self.d / "settings"), "strategies": sids, "symbols": syms, "balance_usdt": cap,
+               "fee": fee, "funding": bool(b.get("include_funding")), "out_dir": str(self._bt_dir())}
+        self._bt_dir().mkdir(parents=True, exist_ok=True)
+        jf = self._bt_dir() / f"_{rid}.job.json"
+        jf.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+        (self._bt_dir() / "_ui_status.json").write_text(json.dumps({"id": rid, "state": "QUEUED", "progress": 0.0,
+                                                                     "message": "kuyrukta"}), encoding="utf-8")
+        kw = {}
+        if sys.platform == "win32":
+            kw["creationflags"] = 0x00004000          # BELOW_NORMAL_PRIORITY_CLASS (MQTP_DONANIM kural 1)
+        self.bt_proc = subprocess.Popen([self.cfg["python"], "-m", "nmemobot.ui.bt_job", str(jf)],
+                                        cwd=self.cfg.get("repo_root") or None, **kw)
+        self._audit({"action": "backtest_run", "job": job, "local": local})
+        return 202, {"ok": True, "id": rid}
+
+
+GET_ROUTES = {
+    "/api/app": Api.app, "/api/trades": Api.trades, "/api/trades/decision": Api.decision,
+    "/api/trades/candles": Api.candles, "/api/risk/panel": Api.risk_panel, "/api/risk/limits": Api.risk_limits,
+    "/api/metrics": Api.metrics, "/api/health": Api.health, "/api/data/pipeline": Api.pipeline, "/api/scan": Api.scan,
+    "/api/coordinator": Api.coordinator, "/api/logs": Api.logs, "/api/stats/models": Api.stats_models,
+    "/api/binance/status": Api.binance_status, "/api/strategies": Api.strategies,
+    "/api/backtest/config": Api.bt_config, "/api/backtest/status": Api.bt_status, "/api/backtest/list": Api.bt_list,
+    "/api/backtest/result": Api.bt_result, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
+    "/api/modes": Api.modes,
+}
+POST_ROUTES = {
+    "/api/control/kill-switch": Api.kill_switch, "/api/positions/close": Api.close_position,
+    "/api/risk/reset-lock": Api.reset_lock, "/api/risk/limits/preview": Api.limits_preview,
+    "/api/risk/limits": Api.limits_save, "/api/control/shutdown": Api.shutdown,
+    "/api/strategies/bulk": Api.strategies_bulk, "/api/risk/entry-guards": Api.guards_save,
+    "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,
+}

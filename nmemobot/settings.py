@@ -118,6 +118,16 @@ class Timeouts:
 
 
 @dataclass(frozen=True)
+class UiSettings:
+    """N6 UI-01: ayrı süreç ('nmemobot ui').  host 127.0.0.1 = yalnız bu bilgisayar; Tailscale için 0.0.0.0 ya da
+    Tailscale adresi (istek yine yalnız yerel + Tailscale ağından kabul edilir)."""
+    host: str = "127.0.0.1"
+    port: int = 8787
+    allow_remote_writes: bool = True     # kullanıcı 22.12.2026: telefondan tam kontrol (Tailscale)
+    remote_networks: tuple = ("100.64.0.0/10", "fd7a:115c:a1e0::/48")
+
+
+@dataclass(frozen=True)
 class Settings:
     trader_id: str
     paths: Paths
@@ -129,6 +139,7 @@ class Settings:
     timeouts: Timeouts
     sources: tuple[str, ...] = field(default_factory=tuple)
     execution: ExecutionSettings = field(default_factory=ExecutionSettings)
+    ui: UiSettings = field(default_factory=UiSettings)
 
 
 # ----------------------------------------------------------------------------- yükleme
@@ -376,6 +387,15 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
                         disconnection=_secs("disconnection"))
     _no_leftovers(t, "timeouts")
 
+    u = dict(_take(raw, "ui", "") or {}) if "ui" in raw else {}
+    raw.pop("ui", None)
+    ui = UiSettings(host=str(u.pop("host", "127.0.0.1")), port=_pos_int(u.pop("port", 8787), "ui.port"),
+                    allow_remote_writes=_bool(u.pop("allow_remote_writes", True), "ui.allow_remote_writes"),
+                    remote_networks=tuple(u.pop("remote_networks", None) or UiSettings.remote_networks))
+    if not 1024 <= ui.port <= 65535:
+        raise SettingsError("ui.port 1024..65535 olmalı")
+    _no_leftovers(u, "ui")
+
     _no_leftovers(raw, "")
     return Settings(trader_id=trader_id, paths=paths, binance=binance, orders_enabled=orders_enabled, execution=ex,
-                    market_data=md, market_extras=extras, logging=log, timeouts=timeouts, sources=sources)
+                    market_data=md, market_extras=extras, logging=log, timeouts=timeouts, sources=sources, ui=ui)

@@ -461,6 +461,12 @@ def cmd_backtest(args) -> int:
     return 0
 
 
+def cmd_ui(args) -> int:
+    """N6: UI-V2 sunucusu (ayrı süreç; bot döngüsüne dokunmaz).  Varsayılan http://127.0.0.1:8787/"""
+    from nmemobot.ui.server import main_from_settings
+    return main_from_settings(_settings(args))
+
+
 def cmd_calistir(args) -> int:
     from nmemobot.node import build_node, load_demo_credentials
 
@@ -560,6 +566,7 @@ def main(argv=None) -> int:
     bp.add_argument("--katalog", default="")
     bp.add_argument("--puanlari-kaydet", action="store_true", help="koordinatör puan defterini canlıya yaz")
     bp.set_defaults(fn=cmd_backtest)
+    sub.add_parser("ui", help="UI-V2 arayüzü (127.0.0.1:8787)").set_defaults(fn=cmd_ui)
     run = sub.add_parser("calistir")
     run.add_argument("--sure", type=int, default=0, help="saniye; verilirse sonra temiz kapanır")
     run.add_argument("--parca", type=int, default=0, help="çok süreç: parça numarası (0 = ana süreç)")

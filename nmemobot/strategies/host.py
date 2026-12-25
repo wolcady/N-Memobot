@@ -80,6 +80,7 @@ class StrategyHost(Actor):
         self.market = MarketContext()                          # S08 funding/OI bağlamı (arka planda)
         self.last_open: dict[tuple[str, str], int] = {}
         self._mtime = None
+        self.not_running: dict[str, str] = {}                  # N6 UI: aktif ama çalışmayan strateji -> gerekçe
 
     # ---- ayar
     def on_start(self) -> None:
@@ -90,7 +91,28 @@ class StrategyHost(Actor):
         except Exception as e:  # noqa: BLE001
             self.log.error(f"[STRATEJİ] ayar aktarılamadı: {e}")
         self._reload()
-        self.clock.set_timer("strategy_settings", timedelta(seconds=10), callback=lambda e: self._reload())
+        self.clock.set_timer("strategy_settings", timedelta(seconds=10), callback=lambda e: self._tick())
+
+    def _tick(self) -> None:
+        self._reload()
+        self._write_status()
+
+    def _write_status(self) -> None:
+        """N6 UI-07: data/status/strategies.json (çalışan strateji|sembol, son mum, çalışmayan aktiflerin gerekçesi)."""
+        try:
+            p = Path(self.config.data_dir) / "status" / "strategies.json"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            run = [{"strategy_id": sid, "symbol": sym, "timeframe": (getattr(r, "_params_src", None) or (None, None))[1],
+                    "last_bar_open_ms": self.last_open.get((sid, sym))} for (sid, sym), r in self.runners.items()]
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"at_ms": self.clock.timestamp_ns() // 1_000_000,
+                                       "allowed": list(self.config.allowed) if self.config.allowed is not None else None,
+                                       "ported": sorted(PORTED), "runners": run, "not_running": self.not_running},
+                                      ensure_ascii=False), encoding="utf-8")
+            import os
+            os.replace(tmp, p)
+        except Exception as e:  # noqa: BLE001
+            self.log.warning(f"[UI] strateji durumu yazılamadı: {e}")
 
     def on_stop(self) -> None:
         self.market.stop()
@@ -111,18 +133,22 @@ class StrategyHost(Actor):
             self.log.error(f"[STRATEJİ] ayar okunamadı, mevcut stratejiler aynen sürüyor: {e}")
             return
         want, cfgs = {}, {}
+        self.not_running = {}
         for sid, cfg in (d.get("strategies") or {}).items():
             if not cfg.get("active"):
                 continue
             if sid not in PORTED:
                 self.log.warning(f"[STRATEJİ] {sid} aktif ama henüz taşınmadı (N4): çalışmıyor")
+                self.not_running[sid] = "henüz taşınmadı (N4)"
                 continue
             if self.config.allowed is not None and sid not in self.config.allowed:
                 self.log.info(f"[STRATEJİ] {sid} aktif ama Demo izin listesinde değil (orders.execution.strategies_allowed)")
+                self.not_running[sid] = "Demo izin listesinde değil"
                 continue
             tf = cfg.get("timeframe", "15m")
             if tf not in TIMEFRAMES:
                 self.log.warning(f"[STRATEJİ] {sid}: zaman dilimi {tf} desteklenmiyor (15m tabanlı: {TIMEFRAMES})")
+                self.not_running[sid] = f"zaman dilimi {tf} desteklenmiyor"
                 continue
             for sym in cfg.get("symbols") or []:
                 want[(sid, sym)] = (cfg.get("params") or {}, tf)
