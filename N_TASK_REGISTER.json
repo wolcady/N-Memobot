@@ -7,7 +7,8 @@
   "K3": "S20 Supertrend (ATR 10 × 3)",
   "K4": "Başta Redis yok",
   "RAW_TICKS": "Kullanıcı 25.12.2026: ham tik diske yazılmaz (backtest mumla sorunsuzsa). Mum backtest'i Binance arşivi (klines; taker hacmi dahil -> CVD) ile tam; defter dengesizliği ve likidasyon arşivde birebir olmadığı için yalnız mum başı özetleri kaydediliyor (günde birkaç MB).",
-  "NEWS_GATE": "25.12.2026: haber ajanı yokken Risk NEWS_WAIT uygulamaz (news_ok=True); haber kapısı N4-09 EVENT_GATED_V1 ile bağlanır"
+  "NEWS_GATE": "25.12.2026: haber ajanı yokken Risk NEWS_WAIT uygulamaz (news_ok=True); haber kapısı N4-09 EVENT_GATED_V1 ile bağlanır",
+  "N1_LATENCY_GATE": "25.12.2026 kullanıcı: 'mum kapanışı -> karar < 3 sn' kabul ölçütünden çıkarıldı (Binance kapanış mesajı P95 ~3,2 sn, bizim payımız 2,4 ms). Kabul: paket -> karar P95 < 1 sn; Binance gecikmesi raporda bilgi."
  },
  "phases": {
   "N0": [

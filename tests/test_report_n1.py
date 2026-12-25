@@ -37,7 +37,7 @@ def test_report_fails_and_no_data():
     a = rep["acceptance"]
     assert a["olay döngüsü P95 < 500 ms"] == "KALDI" and a["canlı RAM <= 4 GB"] == "KALDI"
     assert a["çözülmemiş mum boşluğu 0"] == "KALDI" and a["kapsam >= 100 coin"] == "KALDI"
-    assert a["mum kapanışı -> karar P95 < 3 sn"] == "VERİ YOK"           # mum yok: geçti sayılmaz
+    assert a["paket -> karar P95 < 1 sn"] == "VERİ YOK" and "mum kapanışı -> karar P95 < 3 sn" not in a   # mum yok: geçti sayılmaz
     assert rep["overall"] == "KALDI"
 
 

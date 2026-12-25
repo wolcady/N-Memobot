@@ -203,7 +203,6 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
         return "GEÇTİ" if ok(val) else "KALDI"
 
     acceptance = {
-        "mum kapanışı -> karar P95 < 3 sn": verdict(m["close_to_dec_p95_ms"], lambda v: v < THRESH["close_to_dec_p95_ms"]),
         "paket -> karar P95 < 1 sn": verdict(m["pkt_to_dec_p95_ms"], lambda v: v < THRESH["pkt_to_dec_p95_ms"]),
         "çözülmemiş mum boşluğu 0": verdict(m["gaps_unresolved"], lambda v: v == 0),
         "olay döngüsü P95 < 500 ms": verdict(m["loop_lag_p95_ms"], lambda v: v < THRESH["loop_lag_p95_ms"]),
@@ -261,7 +260,7 @@ def format_report(rep: dict) -> str:
               f"  mum: {b['n']} (saat farkı bilinmeyen {b['n_offset_unknown']}); kapanış->karar P50/P95/maks "
               f"{b['close_to_dec']['p50_ms']}/{b['close_to_dec']['p95_ms']}/{b['close_to_dec']['max_ms']} ms; "
               f"paket->karar P95 {b['pkt_to_dec']['p95_ms']} ms; Binance kapanış mesajı gecikmesi P95 "
-              f"{b['binance_close_msg_delay']['p95_ms']} ms (bilgi, kabulü bozmaz)",
+              f"{b['binance_close_msg_delay']['p95_ms']} ms (Binance kaynaklı, bilgi; kullanıcı kararı 25.12.2026: kabul ölçütü bizim payımız)",
               f"  mum-aggTrade mutabakatı %{m['recon_match_pct']} (birebir %{m.get('recon_strict_pct')} "
               f"{rep['recon']['match']}/{rep['recon']['total']} + sınır kayması {rep['recon'].get('boundary_shift_pairs', 0)} çift); "
               f"aggTrade kimlik boşluğu {rep['agg_gaps']['events']} olay, {rep['agg_gaps']['missing_trades']} işlem",
