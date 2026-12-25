@@ -81,8 +81,8 @@ def round_price(p: Decimal, tick: Decimal, side_up: bool) -> Decimal:
     return q * tick
 
 
-MODES = {"operator_confirm": (False, True), "external_policy": ("REPORT", "CLOSE")}
-DEFAULT_MODES = {"operator_confirm": False, "external_policy": "REPORT"}
+MODES = {"operator_confirm": (False, True), "external_policy": ("REPORT", "CLOSE"), "multileg_enabled": (False, True)}
+DEFAULT_MODES = {"operator_confirm": False, "external_policy": "REPORT", "multileg_enabled": False}   # S17/S19 grupları: kapalı = gölge
 
 
 def load_modes(path: Path) -> dict:
@@ -242,7 +242,10 @@ class ExecutionCoreConfig(StrategyConfig, frozen=True):
     repo_tests_path: str = "config/demo_tests.yaml"
 
 
-class ExecutionCore(Strategy):
+from nmemobot.execution.groups import GroupMixin  # noqa: E402
+
+
+class ExecutionCore(GroupMixin, Strategy):
     """Emir kapısı.  Strateji mantığı içermez: niyet alır, Risk'ten geçirir, korumalı emir gönderir, kontrol
     dosyalarını (kill switch, elle kapatma) uygular, işlem defterini yazar."""
 
@@ -278,6 +281,7 @@ class ExecutionCore(Strategy):
         self._unprotected_since: dict[str, int] = {}
         self._external_seen: set[str] = set()
         self._started_ns = 0
+        self._group_init()                            # S17/S19 çok bacaklı gruplar (groups.py)
 
     # ---- yaşam döngüsü
     def _reload_limits(self) -> None:
@@ -429,6 +433,7 @@ class ExecutionCore(Strategy):
         self._process_manual()
         self._do_pending_reverse()
         self._roundtrip_step()
+        self._groups_tick()
         for sym in pending_close_requests(self.control_dir):
             try:
                 self.close_symbol(None if sym == "ALL" else sym, reason="ELLE")
@@ -485,6 +490,7 @@ class ExecutionCore(Strategy):
                 "limits_error": self.limits_error, "modes": self.modes, "guards_enabled": bool(self.guards.enabled),
                 "risk_state": {"day_key": rs.day_key, "day_start": rs.day_start, "peak": rs.peak, "dd_lock": rs.dd_lock,
                                "daily_lock_day": rs.daily_lock_day, "mode": rs.mode},
+                "groups": self.groups_view(),
                 "pending_intents": sorted(x.stem for x in pend.glob("*.json")) if pend.exists() else [],
                 "roundtrip": (self.roundtrip or {}).get("phase"),
                 "brackets": "Demo leverageBracket" if getattr(self, "brackets_live", None) else "config varsayımı"}
@@ -511,6 +517,12 @@ class ExecutionCore(Strategy):
                 self.update_stop(sym, Decimal(str(msg["stop"])), msg.get("src", "?"))
             elif kind == "exit":
                 self.close_symbol(sym, f"STRATEJI:{msg.get('reason')}")
+            elif kind == "group_entry":               # S17/S19 (GroupHost): tek Risk kararı, bacak başına stop
+                self.submit_group(msg["group"])
+            elif kind == "group_exit":
+                self.close_group(msg["group_id"], f"STRATEJI:{msg.get('reason')}")
+            elif kind == "group_leg_exit":
+                self.close_group_leg(msg["group_id"], sym, str(msg.get("reason")))
             elif kind == "reverse":                   # önce kapat, düz olunca ters niyet (Risk yeniden karar verir)
                 self._pending_reverse[sym] = (intent_from_json(msg["intent"]), self.clock.timestamp_ns())
                 self.close_symbol(sym, f"STRATEJI:{msg.get('reason')}")
@@ -802,13 +814,17 @@ class ExecutionCore(Strategy):
     def on_order_rejected(self, event) -> None:
         self.log.error(f"[EMİR REDDİ] {event.client_order_id}: {event.reason}")
         self._ledger({"t": "order_rejected", "order": str(event.client_order_id), "why": str(event.reason)})
+        self._group_leg_failed(str(event.client_order_id), str(event.reason))
 
     def on_order_denied(self, event) -> None:
         self.log.warning(f"[RİSK REDDİ] {event.client_order_id}: {event.reason}")
         self._ledger({"t": "order_denied", "order": str(event.client_order_id), "why": str(event.reason)})
+        self._group_leg_failed(str(event.client_order_id), str(event.reason))
 
     # ---- N3-04 ortak takip eden stop (eski risk_agent/trailing.py, aynı kural)
     def on_position_opened(self, event) -> None:
+        if self._group_leg_opened(event):            # grup bacağı: takip stopu grup düzeyinde (bacak başına yok)
+            return
         sym = event.instrument_id.symbol.value.removesuffix("-PERP")
         src, tf = self._entry_meta.get(sym, (None, "15m"))
         iid = event.instrument_id
@@ -942,7 +958,8 @@ class ExecutionCore(Strategy):
                       "avg_px_open": float(event.avg_px_open), "avg_px_close": float(event.avg_px_close),
                       "realized_pnl": str(event.realized_pnl), "duration_ns": event.duration_ns,
                       "qty": float(event.peak_qty), "fees_usdt": fees, "initial_stop": plan.get("sl"),
-                      "target": plan.get("tp"), "entry_reason": plan.get("reason")})
+                      "target": plan.get("tp"), "entry_reason": plan.get("reason"), "group_id": plan.get("group_id")})
+        self._group_leg_closed(sym, why)
 
     def _replay_guards(self) -> None:
         """Yeniden başlatmada giriş koruması sayaçları işlem defterinden yeniden kurulur (son 3 gün)."""

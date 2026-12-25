@@ -177,6 +177,13 @@ def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
                 config_path="nmemobot.strategies.s11_host:S11HostConfig",
                 config={"data_dir": str(settings.paths.data_dir)},
             ))
+        if {"S17_COINTEGRATION_PAIRS", "S19_CROSS_SECTIONAL_MOMENTUM"} & set(settings.execution.strategies_allowed):
+            actors.append(ImportableActorConfig(                  # çok bacaklı (varsayılan GÖLGE: multileg_enabled=false)
+                actor_path="nmemobot.strategies.group_host:GroupHost",
+                config_path="nmemobot.strategies.group_host:GroupHostConfig",
+                config={"data_dir": str(settings.paths.data_dir),
+                        "allowed": list(settings.execution.strategies_allowed)},
+            ))
     if settings.orders_enabled and shard == 0:                  # emir kapısı yalnız ana süreçte
         ex = settings.execution
         strategies.append(ImportableStrategyConfig(

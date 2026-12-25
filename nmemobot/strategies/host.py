@@ -35,6 +35,7 @@ PORTED = {"S20_SUPERTREND": "nmemobot.strategies.s20_supertrend:S20Supertrend",
           "S16_SMC_SWEEP_MSS_RETEST": "nmemobot.strategies.smc:S16SmartMoney",
           "S18_INTRADAY_MOMENTUM": "nmemobot.strategies.s17_19:S18IntradayMomentum",
           "S21_ELLIOTT_WAVE": "nmemobot.strategies.s21_elliott_wave:S21ElliottWave"}
+GROUP_SIDS = ("S17_COINTEGRATION_PAIRS", "S19_CROSS_SECTIONAL_MOMENTUM")   # GroupHost
 TIMEFRAMES = ("15m", "30m", "1h", "2h", "4h")      # hepsi doğrulanmış 15m mumlardan (eski tf.Agg; mum sentezlenmez)
 
 
@@ -136,6 +137,8 @@ class StrategyHost(Actor):
         self.not_running = {}
         for sid, cfg in (d.get("strategies") or {}).items():
             if not cfg.get("active"):
+                continue
+            if sid in GROUP_SIDS:                        # çok bacaklı: GroupHost (group_host.py) çalıştırır
                 continue
             if sid not in PORTED:
                 self.log.warning(f"[STRATEJİ] {sid} aktif ama henüz taşınmadı (N4): çalışmıyor")

@@ -100,11 +100,11 @@ def fetch_funding(symbols, start: str, end: str, rest=None) -> dict:
 
 
 def wanted(settings_dir: Path, strategies, symbols) -> tuple[list[str], list[str]]:
-    from nmemobot.strategies.host import PORTED
+    from nmemobot.strategies.host import GROUP_SIDS, PORTED
     d = json.loads((settings_dir / "strategy_settings.json").read_text(encoding="utf-8"))
     sids, syms = [], set()
     for sid, cfg in (d.get("strategies") or {}).items():
-        if sid not in PORTED or not cfg.get("active"):
+        if (sid not in PORTED and sid not in GROUP_SIDS) or not cfg.get("active"):
             continue
         if strategies and sid not in strategies:
             continue
@@ -173,12 +173,19 @@ def run(spec: BacktestSpec) -> dict:
         used.append(s)
     if not used:
         return {"error": "veri yok", "skipped": skipped, "strategies": sids}
-    ex = ExecutionCore(ExecutionCoreConfig(data_dir=str(work), repo_tests_path="__yok__.yaml",
+    ex = ExecutionCore(ExecutionCoreConfig(data_dir=str(work), repo_tests_path="__yok__.yaml", control_poll_s=60,
                                            brackets_json=json.dumps({"_source": "backtest: muhafazakâr varsayım",
                                                                      "*": [{"notional_cap": 1e12, "mmr": 0.05,
                                                                             "maint_amount": 0}]})))
     eng.add_strategy(ex)
     eng.add_actor(StrategyHost(StrategyHostConfig(data_dir=str(work), market_context=False)))
+    from nmemobot.strategies.host import GROUP_SIDS
+    if set(sids) & set(GROUP_SIDS):                  # S17/S19: canlıyla aynı GroupHost + grup yürütmesi (15m -> tam saat)
+        from nmemobot.execution.core import save_modes
+        from nmemobot.strategies.group_host import GroupHost, GroupHostConfig
+        save_modes(work / "settings" / "execution_modes.json", {"multileg_enabled": True}, "backtest")
+        eng.add_actor(GroupHost(GroupHostConfig(data_dir=str(work), aggregate_15m=True, grace_s=0, warmup=False,
+                                                reload_s=3600)))
     ex._kernel_risk_engine = eng.kernel.risk_engine
     eng.run()
     rep = report(eng, work, spec, sids, used, skipped)

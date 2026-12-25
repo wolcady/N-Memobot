@@ -240,3 +240,117 @@ def evaluate(*, symbol: str, side: str, entry: float, stop: float, acct: Account
         **base, "notional": notional, "margin": margin, "planned_risk_usdt": planned_risk,
         "planned_risk_pct_equity": planned_risk / eq * 100, "liquidation": liq,
         "note": "planlanan risk azami kayıp değildir: stop kayması ve boşluk aşabilir"})
+
+
+GROUP_CAP_CODES = {"risk_per_trade": "TOTAL_RISK_LIMIT", "total_reserved_risk": "TOTAL_RISK_LIMIT",
+                   "gross_notional": "GROSS_NOTIONAL_LIMIT", "leverage_margin": "LEVERAGE_LIMIT",
+                   "margin_per_trade": "MARGIN_PER_TRADE_LIMIT", "max_group_risk_usdt": "GROUP_RISK_LIMIT"}
+
+
+def evaluate_group(*, legs: list[dict], acct: AccountView, lim: dict, state: RiskState, filters: dict,
+                   brackets: dict, now_ms: int, costs: dict | None = None, existing_symbols: set[str] | None = None,
+                   news_block: dict | None = None, guard_blocks: dict | None = None, caps: dict | None = None,
+                   active_groups: int = 0) -> Decision:
+    """Çok bacaklı (PAIR / BASKET) giriş: tekli girişle AYNI kontroller ve aynı defter (Nautilus hesabı).
+    Kaynak: wolcady/Memobot risk_agent/manager.py reserve_group @ 4513deb (TAŞI).
+    Grup TEK işlem sayılır (işlem başı risk bütçesi grubun toplamı); bütçe aşılırsa tüm bacaklar AYNI oranda
+    küçültülür (hedge oranı korunur), istenen miktarın üstüne çıkılmaz.  caps (multileg ayarı) yalnız sıkılaştırır.
+    legs: [{symbol, side LONG|SHORT, qty, ref_price, stop}]; filters/brackets: sembol -> Filters / kademe listesi;
+    news_block: sembol -> kod (NEWS_WAIT/NEWS_HALTED/NEWS_DIRECTION_BLOCK); guard_blocks: sembol -> (kod, ...)."""
+    caps = caps or {}
+    reasons: list[str] = []
+    if state.dd_lock is not None:
+        reasons.append("DRAWDOWN_LOCK")
+    if state.daily_lock_day is not None and state.daily_lock_day == istanbul_day(now_ms):
+        reasons.append("DAILY_LOSS_LIMIT")
+    if reasons:
+        return Decision("HALT_NEW_ENTRIES", reasons, detail={"locks": {"dd": state.dd_lock, "daily": state.daily_lock_day}})
+    syms = [lg.get("symbol") for lg in legs]
+    eq = acct.equity
+    if len(legs) < 2 or len(set(syms)) != len(syms):
+        reasons.append("INVALID_CANDIDATE")
+    if eq is None or eq <= 0 or state.day_start is None:
+        reasons.append("ACCOUNT_STATE_UNKNOWN")
+    c, csrc = cost_model(costs or DEFAULT_COSTS)
+    if c is None:
+        reasons.append("COST_MODEL_UNAVAILABLE")
+    lev = int(lim["leverage"])
+    res = reserved(acct, c["cost_ratio"] if c else 0.0, lev)
+    if res["slots"] + len(legs) > lim["max_positions"]:
+        reasons.append("POSITION_LIMIT")
+    if caps.get("max_active_groups") is not None and active_groups >= int(caps["max_active_groups"]):
+        reasons.append("GROUP_LIMIT")
+    rows = []
+    for lg in legs:
+        sym, d = lg.get("symbol"), lg.get("side")
+        if (news_block or {}).get(sym):
+            reasons.append(f"{news_block[sym]}:{sym}")
+        entry, stop, q = lg.get("ref_price"), lg.get("stop"), lg.get("qty")
+        side = 1 if d == "LONG" else -1 if d == "SHORT" else 0
+        ok = all(isinstance(v, (int, float)) and v == v for v in (entry, stop, q))
+        if not side or not ok or not (entry > 0 and stop > 0 and q > 0) or (side == 1 and stop >= entry) or \
+                (side == -1 and stop <= entry):
+            reasons.append(f"STOP_INVALID:{sym}")
+            continue
+        if sym in (existing_symbols or set()):
+            reasons.append(f"DUPLICATE_OR_EXISTING_POSITION:{sym}")
+        if (guard_blocks or {}).get(sym):
+            reasons.append(f"ENTRY_GUARD_{guard_blocks[sym][0]}:{sym}")
+        flt = (filters or {}).get(sym)
+        if flt is None:
+            reasons.append(f"EXCHANGE_FILTER_REJECT:{sym}")
+            continue
+        rows.append({"sym": sym, "side": side, "entry": float(entry), "stop": float(stop), "q": float(q),
+                     "sd": abs(float(entry) - float(stop)) / float(entry), "flt": flt})
+    base = {"equity": eq, "reserved_before": res, "limits": lim, "legs": syms, "group_caps": caps, "mode": state.mode,
+            "cost_source": csrc}
+    if reasons:
+        return Decision("REJECT", sorted(set(reasons)), detail=base)
+    cr = c["cost_ratio"]
+    rpt, trr = lim["risk_per_trade_pct"], lim["total_reserved_risk_pct"]
+    if state.mode == "REDUCED":
+        rpt, trr = min(rpt, REDUCED["risk_per_trade_pct"]), min(trr, REDUCED["total_reserved_risk_pct"])
+    risk = sum(r["q"] * r["entry"] * (r["sd"] + cr) for r in rows)
+    notional = sum(r["q"] * r["entry"] for r in rows)
+    room = {"risk_per_trade": eq * rpt / 100 / risk,
+            "total_reserved_risk": max(eq * trr / 100 - res["risk"], 0) / risk,
+            "gross_notional": max(eq * lim["max_gross_notional_x_equity"] - res["notional"], 0) / notional,
+            "leverage_margin": max(eq - res["margin"], 0) * lev / notional}
+    if lim.get("max_margin_per_trade_usdt"):
+        room["margin_per_trade"] = float(lim["max_margin_per_trade_usdt"]) * lev / notional
+    if caps.get("max_group_risk_usdt"):
+        room["max_group_risk_usdt"] = float(caps["max_group_risk_usdt"]) / risk
+    binding = min(room, key=room.get)
+    k = min(1.0, room[binding])
+    code = GROUP_CAP_CODES[binding]
+    if k <= 0:
+        return Decision("REJECT", [code], detail={**base, "scale": room})
+    legs_out, bad = {}, []
+    for r in rows:
+        f = r["flt"]
+        qn = round_down(min(r["q"] * k, f.max_qty), f.step)
+        if qn is None or qn < f.min_qty or (f.min_notional is not None and qn * r["entry"] < f.min_notional):
+            bad.append(f"RISK_BUDGET_BELOW_MIN_QTY:{r['sym']}")
+            continue
+        ntl = qn * r["entry"]
+        brk = (brackets or {}).get(r["sym"])
+        b = bracket_for(brk, ntl) if brk else None
+        if b is None:
+            bad.append(f"LIQUIDATION_BUFFER_UNKNOWN:{r['sym']}")
+            continue
+        lp = liquidation_price(r["side"], qn, r["entry"], ntl / lev, float(b["mmr"]), float(b.get("maint_amount", 0)))
+        buf = None if lp is None else ((r["stop"] - lp) if r["side"] == 1 else (lp - r["stop"])) / r["entry"] * 100
+        if buf is None or buf < MIN_LIQ_BUFFER_PCT:
+            bad.append(f"LIQUIDATION_BUFFER_INSUFFICIENT:{r['sym']}")
+            continue
+        legs_out[r["sym"]] = {"qty": qn, "notional": ntl, "margin": ntl / lev,
+                              "reserved_risk": qn * r["entry"] * (r["sd"] + cr), "stop": r["stop"], "side": r["side"],
+                              "liquidation_buffer_pct": buf}
+    if bad:
+        return Decision("REJECT", sorted(set(bad)), detail={**base, "scale": k})
+    codes = ([] if k >= 1.0 else [code]) + (["DRAWDOWN_REDUCED_RISK"] if state.mode == "REDUCED" else [])
+    return Decision("APPROVE_REDUCED" if codes else "APPROVE", codes, 0.0, {
+        **base, "scale": k, "binding": binding, "leg_quantities": {s: v["qty"] for s, v in legs_out.items()},
+        "legs_detail": legs_out, "planned_risk_usdt": sum(v["reserved_risk"] for v in legs_out.values()),
+        "notional": sum(v["notional"] for v in legs_out.values()),
+        "note": "grup tek işlem sayılır; bacaklar aynı oranda küçültülür (hedge oranı korunur)"})
