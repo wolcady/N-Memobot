@@ -208,11 +208,33 @@ def cmd_gecmis(args) -> int:
     return 0 if not r["errors"] else 1
 
 
+def performance_cpus(buf: bytes) -> list[int]:
+    """GetLogicalProcessorInformationEx(RelationProcessorCore) çıktısından en yüksek verim sınıfındaki (P çekirdek)
+    mantıksal işlemciler (grup 0).  Hibrit olmayan işlemcide (tek sınıf) boş liste: kısıtlama gerekmez."""
+    import struct
+    cores, off = [], 0
+    while off + 8 <= len(buf):
+        rel, size = struct.unpack_from("<II", buf, off)
+        if size <= 0:
+            break
+        if rel == 0 and off + 42 <= len(buf):                    # RelationProcessorCore
+            eff = buf[off + 9]
+            mask, group = struct.unpack_from("<QH", buf, off + 32)
+            if group == 0:
+                cores.append((eff, mask))
+        off += size
+    classes = {e for e, _ in cores}
+    if len(classes) < 2:
+        return []
+    top = max(classes)
+    return sorted(i for e, m in cores if e == top for i in range(64) if m >> i & 1)
+
+
 def _live_performance() -> str:
-    """Canlı süreç verimlilik çekirdeğine/kısılmaya itilmesin (MQTP_DONANIM: ana döngü P çekirdeğinde kalmalı).
-    25.12.2026 hedef PC: olay döngüsü sürekli 500-900 ms geride; Windows 11 arka plandaki konsol sürecini EcoQoS ile
-    kısıp E çekirdeğine atabiliyor.  Güç kısıtlamasından çıkış (EXECUTION_SPEED) + ABOVE_NORMAL öncelik.
-    Tek iş parçacığı; 28 iş parçacıklı makinede ön plan kullanımını etkilemez."""
+    """Bu PC botlara ayrıldı (kullanıcı 25.12.2026: 'tüm çekirdekleri öne at, en verimli şekilde ayarla').
+    25.12.2026 hedef PC: olay döngüsü her dakika 500-900 ms geride; Windows 11 konsol sürecini EcoQoS ile kısıp
+    E çekirdeğine atabiliyor.  Canlı süreç: güç kısıtlaması kapalı + HIGH öncelik + P çekirdeklerine sabit
+    (i7-14700F: 8 P çekirdek / 16 mantıksal).  Ağır yan işler (yedek, geçmiş indirme) BELOW_NORMAL kalır."""
     if sys.platform != "win32":
         return "yok (Windows değil)"
     out = []
@@ -223,16 +245,27 @@ def _live_performance() -> str:
         class _PPTS(ctypes.Structure):
             _fields_ = [("Version", wintypes.ULONG), ("ControlMask", wintypes.ULONG), ("StateMask", wintypes.ULONG)]
 
-        st = _PPTS(1, 0x1, 0x0)       # PROCESS_POWER_THROTTLING_EXECUTION_SPEED: kontrol bizde, durum kapalı
         k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        st = _PPTS(1, 0x1, 0x0)       # PROCESS_POWER_THROTTLING_EXECUTION_SPEED: kontrol bizde, kısıtlama kapalı
         ok = k32.SetProcessInformation(k32.GetCurrentProcess(), 4, ctypes.byref(st), ctypes.sizeof(st))
         out.append("güç kısıtlaması kapalı" if ok else f"güç kısıtlaması değiştirilemedi ({ctypes.get_last_error()})")
+        n = wintypes.DWORD(0)
+        k32.GetLogicalProcessorInformationEx(0, None, ctypes.byref(n))
+        raw = ctypes.create_string_buffer(n.value)
+        if n.value and k32.GetLogicalProcessorInformationEx(0, raw, ctypes.byref(n)):
+            cpus = performance_cpus(raw.raw[:n.value])
+            if cpus:
+                import psutil
+                psutil.Process().cpu_affinity(cpus)
+                out.append(f"P çekirdekleri: {len(cpus)} mantıksal işlemci")
+            else:
+                out.append("hibrit değil: tüm çekirdekler")
     except Exception as e:  # noqa: BLE001
-        out.append(f"güç kısıtlaması: {e}")
+        out.append(f"çekirdek ayarı: {e}")
     try:
         import psutil
-        psutil.Process().nice(psutil.ABOVE_NORMAL_PRIORITY_CLASS)
-        out.append("öncelik ABOVE_NORMAL")
+        psutil.Process().nice(psutil.HIGH_PRIORITY_CLASS)
+        out.append("öncelik HIGH")
     except Exception as e:  # noqa: BLE001
         out.append(f"öncelik: {e}")
     return ", ".join(out)

@@ -399,3 +399,19 @@ def test_mark_subscription_has_client_id():
     src = inspect.getsource(market_data)
     assert src.count("BinanceFuturesMarkPriceUpdate, metadata") == 2
     assert src.count("client_id=BINANCE") >= 2
+
+
+def test_performance_cpus_picks_p_cores():
+    import struct
+    from nmemobot.__main__ import performance_cpus
+
+    def core(eff, mask):
+        b = bytearray(48)
+        struct.pack_into("<II", b, 0, 0, 48)
+        b[9] = eff
+        struct.pack_into("<H", b, 30, 1)
+        struct.pack_into("<QH", b, 32, mask, 0)
+        return bytes(b)
+    buf = core(1, 0b11) + core(1, 0b1100) + core(0, 0b10000) + core(0, 0b100000)   # 2 P (HT) + 2 E
+    assert performance_cpus(buf) == [0, 1, 2, 3]
+    assert performance_cpus(core(0, 1) + core(0, 2)) == []                        # hibrit değil
