@@ -702,6 +702,33 @@
     "status": "YAZILDI (test)",
     "branch": "n6-gunluk-risk",
     "note": "mod OFF varsayılan / SHADOW / ON; yalnız kullanıcı, gevşetme onay+not; prototipin 70 alanının karşılık listesi (47'si karşılıksız -> kaldırma adayı, kullanıcı kararı); BEKLİYOR 1 -> 0"
+   },
+   {
+    "id": "RISK-001",
+    "task": "Ledoit-Wolf, EWMA ve klasik kovaryans (gölge)",
+    "kind": "YENİ",
+    "status": "YAZILDI (test, gölge)",
+    "branch": "n7-kesinti-risk",
+    "tests": "tests/test_risk_shadow.py",
+    "note": "risk/shadow.py (statlib SM14-17/SM25 kullanılır, ikinci motor yok); varsayılan KAPALI (settings/risk_shadow.json, yalnız kullanıcı UI); açıkken UI süreci her 15m kapanışında data/risk/shadow_*; karar yolu OKUMAZ; eksik veri UNRATED; UI Risk › Risk gölge ölçümleri; 1 gün portföy σ + parametrik VaR95 tahminci başına"
+   },
+   {
+    "id": "RISK-004",
+    "task": "Monte Carlo ve block bootstrap sermaye riski (gölge)",
+    "kind": "YENİ",
+    "status": "YAZILDI (test, gölge)",
+    "branch": "n7-kesinti-risk",
+    "tests": "tests/test_risk_shadow.py",
+    "note": "risk/shadow.py (statlib SM14-17/SM25 kullanılır, ikinci motor yok); varsayılan KAPALI (settings/risk_shadow.json, yalnız kullanıcı UI); açıkken UI süreci her 15m kapanışında data/risk/shadow_*; karar yolu OKUMAZ; eksik veri UNRATED; UI Risk › Risk gölge ölçümleri; portföy 1 gün VaR/ES 95/99 (16 bar blok bootstrap + Ledoit-Wolf MC) + kapanmış işlem MC (iid/blok, düşüş p95, kayıp/iflas olasılığı, n>=30)"
+   },
+   {
+    "id": "RISK-006",
+    "task": "BTC/ETH beta, funding, tasfiye mesafesi ve stres (gölge)",
+    "kind": "YENİ",
+    "status": "YAZILDI (test, gölge)",
+    "branch": "n7-kesinti-risk",
+    "tests": "tests/test_risk_shadow.py",
+    "note": "risk/shadow.py (statlib SM14-17/SM25 kullanılır, ikinci motor yok); varsayılan KAPALI (settings/risk_shadow.json, yalnız kullanıcı UI); açıkken UI süreci her 15m kapanışında data/risk/shadow_*; karar yolu OKUMAZ; eksik veri UNRATED; UI Risk › Risk gölge ölçümleri; funding aralığı kayıtlardan; tasfiye fiyatı execution.json liq_px (Risk formülü, gerçek kademe; yoksa None); stres BTC ±%5/10/20 beta yayılımı + korelasyon-1 %10"
    }
   ]
  },

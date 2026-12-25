@@ -1,9 +1,9 @@
 {
  "meta": {
-  "generated_utc": "2026-12-25T23:14:06+00:00",
+  "generated_utc": "2026-12-25T23:22:04+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 533
+   "GERÇEK": 537
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -3780,6 +3780,15 @@
    "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
+   "id": "risk/button/Gölge ölçümü kaydet (gerçek)",
+   "screen": "risk",
+   "kind": "button",
+   "label": "Gölge ölçümü kaydet (gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
    "id": "risk/button/Limitleri düzenle → Ayarlar › Protection",
    "screen": "risk",
    "kind": "button",
@@ -3811,6 +3820,15 @@
    "screen": "risk",
    "kind": "button",
    "label": "Takip stopunu kaydet (gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/button/Şimdi hesapla",
+   "screen": "risk",
+   "kind": "button",
+   "label": "Şimdi hesapla",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
@@ -4095,6 +4113,15 @@
    "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
+   "id": "risk/input/nmS_enabled",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmS_enabled",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
    "id": "risk/input/nmT_activation_r",
    "screen": "risk",
    "kind": "input",
@@ -4162,6 +4189,15 @@
    "screen": "risk",
    "kind": "panel",
    "label": "POLİTİKA KAYIT GEÇMİŞİ",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/panel/RİSK GÖLGE ÖLÇÜMLERİ",
+   "screen": "risk",
+   "kind": "panel",
+   "label": "RİSK GÖLGE ÖLÇÜMLERİ",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"

@@ -1,0 +1,358 @@
+"""RISK gölge ölçümleri — RISK-001 kovaryans (klasik / EWMA / Ledoit-Wolf), RISK-004 Monte Carlo + block bootstrap
+sermaye riski, RISK-006 BTC/ETH beta, funding, tasfiye mesafesi, stres.
+
+KARAR YOLU OKUMAZ: emir, risk motoru ve genişletilmiş politika bu çıktıyı kullanmaz (ikinci risk motoru değil).
+Hesaplar statlib fonksiyonlarıyla yapılır (SM14-SM17, SM25); yeni istatistik motoru yok.
+Varsayılan KAPALI: data/settings/risk_shadow.json {"enabled": false} — yalnız kullanıcı (UI) açar/kapatır.
+Açıkken UI süreci her 15m kapanışından ~45 sn sonra koşar -> data/risk/shadow_latest.json + shadow_YYYYMM.jsonl.
+Eksik veri sıfır sayılmaz: yeterli mum / işlem / funding yoksa ilgili bölüm UNRATED (neden + eksik sembol).
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+
+from nmemobot.statlib import core as C
+from nmemobot.statlib import core2 as C2
+
+BAR_MS = 900_000
+BARS_DAY = 96
+N_BARS = 1500                 # ~15,6 gün 15m
+MIN_BARS = 400                # kovaryans/bootstrap için ortak mum alt sınırı (policy_ext.MIN_BARS_VAR ile aynı)
+MIN_TRADES = 30               # sermaye MC için kapanmış işlem alt sınırı
+EWMA_LAMBDA = 0.94
+SIMS = 2000
+BLOCK = 16                    # 4 saatlik blok (15m)
+CONF = (0.95, 0.99)
+BTC_SHOCKS = (-0.20, -0.10, -0.05, 0.05, 0.10)
+UNIFORM_ADVERSE = 0.10        # korelasyon 1 varsayımı: her pozisyon aleyhine %10
+SEED = 11
+
+
+# ------------------------------------------------------------------------------------------------ ayar
+def settings_path(d) -> Path:
+    return Path(d) / "settings" / "risk_shadow.json"
+
+
+def read_settings(d) -> dict:
+    try:
+        v = json.loads(settings_path(d).read_text(encoding="utf-8"))
+        return {"enabled": bool(v.get("enabled")), "by": v.get("by"), "updated_at_ms": v.get("updated_at_ms"),
+                "history": v.get("history") or []}
+    except (OSError, ValueError):
+        return {"enabled": False, "by": None, "updated_at_ms": None, "history": []}
+
+
+def save_settings(d, enabled: bool, by: str) -> dict:
+    cur = read_settings(d)
+    now = int(time.time() * 1000)
+    hist = (cur["history"] + [{"at_ms": now, "by": by, "enabled": bool(enabled)}])[-50:]
+    doc = {"enabled": bool(enabled), "by": by, "updated_at_ms": now, "history": hist}
+    p = settings_path(d)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, p)
+    return doc
+
+
+# ------------------------------------------------------------------------------------------------ hesaplar (saf)
+def aligned_returns(closes: dict[str, list[tuple[int, float]]], syms: list[str]) -> tuple[list[int], np.ndarray]:
+    """Ortak zaman damgalarında log getiri matrisi (T x N).  Boşluk doldurulmaz: ortak olmayan mum düşer."""
+    rets = {}
+    for s in syms:
+        xs = sorted((t, c) for t, c in closes.get(s) or [] if c and c > 0)
+        rets[s] = {xs[i][0]: math.log(xs[i][1] / xs[i - 1][1]) for i in range(1, len(xs))
+                   if xs[i][0] - xs[i - 1][0] == BAR_MS}            # ardışık olmayan çift getiri sayılmaz
+    common = sorted(set.intersection(*(set(rets[s]) for s in syms))) if syms else []
+    return common, np.array([[rets[s][t] for s in syms] for t in common], float).reshape(len(common), len(syms))
+
+
+def ewma_cov(R: np.ndarray, lam: float = EWMA_LAMBDA, seed_n: int = 50) -> np.ndarray:
+    """RiskMetrics çok değişkenli EWMA (SM14'ün matris hâli): S_t = lam S_{t-1} + (1-lam) r r'."""
+    S = np.cov(R[:seed_n], rowvar=False, ddof=1).reshape(R.shape[1], R.shape[1])
+    for r in R[seed_n:]:
+        S = lam * S + (1 - lam) * np.outer(r, r)
+    return S
+
+
+def covariances(R: np.ndarray, syms: list[str], w: np.ndarray, equity: float) -> dict:
+    """RISK-001: üç tahminci; her biri için 1 günlük portföy σ (% özsermaye) ve parametrik VaR95 (normal)."""
+    if R.shape[0] < MIN_BARS:
+        return {"status": "UNRATED", "why": f"ortak mum {R.shape[0]} < {MIN_BARS}"}
+    cl = C.covariance(R)
+    lw = C.ledoit_wolf(R)
+    mats = {"klasik": np.array(cl["cov"]) if cl["status"] == C.OK else None,
+            "ewma": ewma_cov(R),
+            "ledoit_wolf": np.array(lw["cov"]) if lw["status"] == C.OK else None}
+    out = {"status": "OK", "n": int(R.shape[0]), "symbols": syms, "shrinkage": lw.get("shrinkage"), "estimators": {}}
+    for k, S in mats.items():
+        if S is None:
+            out["estimators"][k] = {"status": "UNRATED"}
+            continue
+        sd = np.sqrt(np.clip(np.diag(S), 0, None))
+        corr = S / np.outer(sd, sd) if (sd > 0).all() else None
+        var_d = float(w @ S @ w) * BARS_DAY
+        sig = math.sqrt(max(var_d, 0.0))
+        out["estimators"][k] = {"status": "OK", "portfolio_sigma_1d_pct": sig / equity * 100,
+                                "var95_param_1d_pct": 1.6449 * sig / equity * 100,
+                                "vol_1d_pct": {s: float(v * math.sqrt(BARS_DAY) * 100) for s, v in zip(syms, sd)},
+                                "corr": corr.round(3).tolist() if corr is not None else None}
+    return out
+
+
+def _var_es(pnl: np.ndarray, conf: float) -> tuple[float, float]:
+    q = np.quantile(pnl, 1 - conf)
+    tail = pnl[pnl <= q]
+    return max(-float(q), 0.0), max(-float(tail.mean()) if tail.size else 0.0, 0.0)
+
+
+def portfolio_sim(R: np.ndarray, w: np.ndarray, equity: float, cov: np.ndarray | None) -> dict:
+    """RISK-004 (portföy): 1 günlük kâr/zarar dağılımı — block bootstrap (16 bar blok, satır = zaman, çapraz korelasyon
+    korunur) ve Ledoit-Wolf kovaryanslı çok değişkenli normal Monte Carlo.  VaR/ES % özsermaye."""
+    if R.shape[0] < MIN_BARS:
+        return {"status": "UNRATED", "why": f"ortak mum {R.shape[0]} < {MIN_BARS}"}
+    rng = np.random.default_rng(SEED)
+    T = R.shape[0]
+    nblk = -(-BARS_DAY // BLOCK)
+    starts = rng.integers(0, T - BLOCK + 1, size=(SIMS, nblk))
+    idx = (starts[:, :, None] + np.arange(BLOCK)).reshape(SIMS, -1)[:, :BARS_DAY]
+    cum = R[idx].sum(axis=1)                                  # SIMS x N, 1 günlük log getiri
+    boot = (np.expm1(cum) * w).sum(axis=1)
+    out = {"status": "OK", "sims": SIMS, "block_bars": BLOCK, "horizon": "1 gün (96 x 15m)", "bootstrap": {}, "monte_carlo": {}}
+    for c in CONF:
+        v, e = _var_es(boot, c)
+        out["bootstrap"][str(c)] = {"var_pct": v / equity * 100, "es_pct": e / equity * 100}
+    if cov is not None:
+        mu = R.mean(axis=0) * BARS_DAY
+        z = rng.multivariate_normal(mu, cov * BARS_DAY, size=SIMS, method="eigh")
+        mc = (np.expm1(z) * w).sum(axis=1)
+        for c in CONF:
+            v, e = _var_es(mc, c)
+            out["monte_carlo"][str(c)] = {"var_pct": v / equity * 100, "es_pct": e / equity * 100}
+    else:
+        out["monte_carlo"] = {"status": "UNRATED", "why": "Ledoit-Wolf kovaryansı yok"}
+    return out
+
+
+def capital_risk(pnls: list[float], equity: float) -> dict:
+    """RISK-004 (sermaye): kapanmış işlem sonuçlarının yeniden örneklenmesi (SM25) — iid ve 5'li blok bootstrap.
+    Ufuk = son işlem sayısı kadar yeni işlem.  Geçmişin yeniden örneklenmesidir, tahmin değildir."""
+    x = [float(p) for p in pnls if isinstance(p, (int, float)) and math.isfinite(p)]
+    if len(x) < MIN_TRADES:
+        return {"status": "UNRATED", "why": f"kapanmış işlem {len(x)} < {MIN_TRADES}", "n": len(x)}
+    if not equity or equity <= 0:
+        return {"status": "UNRATED", "why": "özsermaye bilinmiyor", "n": len(x)}
+    out = {"status": "OK", "n": len(x), "methods": {}}
+    for m in ("iid", "block"):
+        r = C2.monte_carlo(x, simulation_count=SIMS, method=m, block_length=5, starting_equity=equity, random_seed=SEED)
+        out["methods"][m] = {k: r.get(k) for k in ("max_drawdown_pct", "prob_loss_above_threshold", "prob_ruin",
+                                                    "ending_equity_percentiles", "max_losing_streak")} if r["status"] == C.OK \
+            else {"status": r["status"]}
+    out["note"] = "kayıp eşiği %10, iflas eşiği %50 (özsermaye); geçmişin yeniden örneklenmesi"
+    return out
+
+
+def betas(R: np.ndarray, syms: list[str], w: np.ndarray, equity: float) -> dict:
+    """RISK-006: her sembolün BTC ve ETH'ye OLS betası (SM17) + beta ağırlıklı portföy maruziyeti (% özsermaye)."""
+    out = {"status": "OK", "symbols": {}, "portfolio": {}}
+    for mkt in ("BTCUSDT", "ETHUSDT"):
+        if mkt not in syms:
+            out["portfolio"][mkt] = {"status": "UNRATED", "why": f"{mkt} mumu yok"}
+            continue
+        j = syms.index(mkt)
+        tot, ok = 0.0, True
+        for i, s in enumerate(syms):
+            b = C.beta(R[:, i], R[:, j])
+            out["symbols"].setdefault(s, {})[mkt] = {k: b.get(k) for k in ("beta", "r2", "n")} if b["status"] == C.OK \
+                else {"status": b["status"]}
+            if w[i] != 0:
+                if b["status"] != C.OK:
+                    ok = False
+                else:
+                    tot += w[i] * b["beta"]
+        out["portfolio"][mkt] = {"beta_exposure_usdt": tot, "beta_exposure_pct": tot / equity * 100} if ok \
+            else {"status": "UNRATED", "why": "bir pozisyonun betası hesaplanamadı"}
+    return out
+
+
+def funding(positions: list[dict], fund: dict[str, list[dict]], equity: float) -> dict:
+    """RISK-006: son funding oranıyla günlük taşıma maliyeti (+ ödeme, - alma).  Aralık funding kayıtlarından ölçülür
+    (4 sa / 8 sa); kayıt yoksa UNRATED.  Uzun pozisyon pozitif oranda öder."""
+    rows, tot, missing = [], 0.0, []
+    for p in positions:
+        recs = sorted((r for r in fund.get(p["symbol"]) or [] if r.get("fundingRate") not in (None, "")),
+                      key=lambda r: int(r["fundingTime"]))
+        if len(recs) < 2:
+            missing.append(p["symbol"])
+            continue
+        tail = recs[-6:]
+        gaps = sorted(int(b["fundingTime"]) - int(a["fundingTime"]) for a, b in zip(tail[:-1], tail[1:]))
+        interval_h = round(gaps[len(gaps) // 2] / 3_600_000)
+        if interval_h <= 0:
+            missing.append(p["symbol"])
+            continue
+        rate = float(recs[-1]["fundingRate"])
+        cost = p["side"] * p["notional"] * rate * (24 / interval_h)
+        tot += cost
+        rows.append({"symbol": p["symbol"], "rate": rate, "interval_h": interval_h, "cost_usdt_day": cost,
+                     "at_ms": int(recs[-1]["fundingTime"])})
+    st = "OK" if not missing else ("UNRATED" if not rows else "PARTIAL")
+    return {"status": st, "positions": rows, "missing": missing,
+            "total_usdt_day": tot if not missing else None,
+            "total_pct_day": tot / equity * 100 if not missing and equity else None}
+
+
+def stress(positions: list[dict], beta_btc: dict[str, float | None], last_px: dict[str, float], equity: float) -> dict:
+    """RISK-006: BTC şoku beta ile yayılır (doğrusal yaklaşım) + korelasyon-1 senaryosu (hepsi aleyhine %10).
+    Şokta tasfiye fiyatını geçen pozisyonlar listelenir (tasfiye fiyatı bilinmiyorsa 'bilinmiyor')."""
+    sc, unknown = [], [p["symbol"] for p in positions if beta_btc.get(p["symbol"]) is None]
+    for k in BTC_SHOCKS:
+        pnl, liq = 0.0, []
+        for p in positions:
+            b = beta_btc.get(p["symbol"])
+            if b is None:
+                continue
+            mv = b * k
+            pnl += p["side"] * p["notional"] * mv
+            px, lq = last_px.get(p["symbol"]), p.get("liq_px")
+            if px and lq:
+                newpx = px * (1 + mv)
+                if (p["side"] == 1 and newpx <= lq) or (p["side"] == -1 and newpx >= lq):
+                    liq.append(p["symbol"])
+        sc.append({"scenario": f"BTC {k:+.0%}", "pnl_usdt": pnl, "pnl_pct": pnl / equity * 100, "liquidated": liq})
+    adv = -sum(p["notional"] for p in positions) * UNIFORM_ADVERSE
+    sc.append({"scenario": f"hepsi aleyhine {UNIFORM_ADVERSE:.0%} (korelasyon 1)", "pnl_usdt": adv,
+               "pnl_pct": adv / equity * 100, "liquidated": None})
+    return {"status": "OK" if not unknown else "PARTIAL", "scenarios": sc, "beta_unknown": unknown,
+            "method": "doğrusal beta yayılımı; stop emirleri ve kayma hesaba katılmaz (en kötü durum: stop çalışmaz)"}
+
+
+def liquidation(positions: list[dict], last_px: dict[str, float]) -> dict:
+    rows, unknown = [], []
+    for p in positions:
+        px, lq = last_px.get(p["symbol"]), p.get("liq_px")
+        if not px or not lq:
+            unknown.append(p["symbol"])
+            continue
+        dist = (px - lq) / px * 100 * p["side"]
+        stop = p.get("stop")
+        rows.append({"symbol": p["symbol"], "price": px, "liq_px": lq, "distance_pct": dist,
+                     "stop_to_liq_pct": None if not stop else (stop - lq) / px * 100 * p["side"]})
+    return {"status": "OK" if not unknown else ("UNRATED" if not rows else "PARTIAL"), "positions": rows,
+            "missing": unknown, "min_distance_pct": min((r["distance_pct"] for r in rows), default=None),
+            "note": "tasfiye fiyatı tahmini: bot kaldıraç ayarı + Binance bakım marjı kademesi (izole)"}
+
+
+def compute(positions: list[dict], closes: dict[str, list[tuple[int, float]]], equity: float | None,
+            trade_pnls: list[float], fund: dict[str, list[dict]]) -> dict:
+    """positions: [{"symbol", "side": ±1, "notional", "liq_px"?, "stop"?}]."""
+    out = {"positions": [{k: p.get(k) for k in ("symbol", "side", "notional")} for p in positions]}
+    if not equity or equity <= 0:
+        return {**out, "status": "UNRATED", "why": "özsermaye bilinmiyor"}
+    out["capital"] = capital_risk(trade_pnls, equity)
+    syms = sorted({p["symbol"] for p in positions} | {"BTCUSDT", "ETHUSDT"})
+    have = [s for s in syms if len(closes.get(s) or []) > MIN_BARS]
+    missing = [s for s in syms if s not in have]
+    last_px = {s: max(closes[s])[1] for s in have}
+    R_syms = have
+    ts, R = aligned_returns(closes, R_syms) if R_syms else ([], np.zeros((0, 0)))
+    pos_by = {}
+    for p in positions:
+        pos_by[p["symbol"]] = pos_by.get(p["symbol"], 0.0) + p["side"] * p["notional"]
+    pos_missing = [s for s in pos_by if s in missing]
+    w = np.array([pos_by.get(s, 0.0) for s in R_syms], float)
+    out["data"] = {"bars": len(ts), "symbols": R_syms, "missing": missing,
+                   "from_ms": ts[0] if ts else None, "to_ms": ts[-1] + BAR_MS if ts else None}
+    if pos_missing:
+        why = f"pozisyon mumu eksik: {', '.join(pos_missing)}"
+        out["covariance"] = out["portfolio"] = {"status": "UNRATED", "why": why}
+    else:
+        out["covariance"] = covariances(R, R_syms, w, equity)
+        lw = None
+        if out["covariance"].get("status") == "OK":
+            lw = C.ledoit_wolf(R)
+            lw = np.array(lw["cov"]) if lw["status"] == C.OK else None
+        out["portfolio"] = portfolio_sim(R, w, equity, lw) if positions else {"status": "OK", "note": "açık pozisyon yok"}
+    if len(ts) >= MIN_BARS:
+        out["beta"] = betas(R, R_syms, w, equity)
+    else:
+        out["beta"] = {"status": "UNRATED", "why": f"ortak mum {len(ts)} < {MIN_BARS}"}
+    bb = {s: ((out["beta"].get("symbols") or {}).get(s) or {}).get("BTCUSDT", {}).get("beta") for s in pos_by}
+    out["funding"] = funding(positions, fund, equity)
+    out["liquidation"] = liquidation(positions, last_px)
+    out["stress"] = stress(positions, bb, last_px, equity)
+    out["status"] = "OK"
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ koşucu (UI süreci)
+class RiskShadow:
+    """UI süreci iş parçacığı: açıkken her 15m kapanışından 45 sn sonra; elle 'şimdi hesapla' kapalıyken de çalışır."""
+
+    def __init__(self, data_dir, api, clock=lambda: int(time.time() * 1000)):
+        self.d, self.api, self.clock = Path(data_dir), api, clock
+        self.out = self.d / "risk"
+        self.last_bar = None
+        self.last_error = None
+
+    def latest(self) -> dict:
+        try:
+            return json.loads((self.out / "shadow_latest.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def _closes(self, sym: str, t: int) -> list[tuple[int, float]]:
+        r = self.api.candles({"symbol": sym, "interval": "15m", "from_ms": str(t - N_BARS * BAR_MS), "to_ms": str(t)})
+        return [(int(c["t"]), float(c["c"])) for c in (r.get("candles") or []) if c["t"] + BAR_MS <= t]
+
+    def _funding(self, sym: str) -> list[dict]:
+        p = self.d / "market" / "funding" / f"{sym}.jsonl"
+        out = []
+        try:
+            for line in p.read_text(encoding="utf-8").splitlines()[-20:]:
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    pass
+        except OSError:
+            pass
+        return out
+
+    def run_once(self, force=False) -> dict:
+        if not force and not read_settings(self.d)["enabled"]:
+            return {"ran": False, "note": "kapalı (Risk › Risk gölge ölçümleri)"}
+        t = self.clock()
+        ex, why = self.api.execution()
+        if ex is None:
+            self.last_error = why
+            return {"ran": False, "error": why}
+        poss = [{"symbol": p["symbol"], "side": 1 if p.get("side") == "LONG" else -1,
+                 "notional": float(p["qty"]) * float(p["avg_px"]), "liq_px": p.get("liq_px"), "stop": p.get("stop")}
+                for p in ex.get("positions") or [] if p.get("qty") and p.get("avg_px")]
+        syms = sorted({p["symbol"] for p in poss} | {"BTCUSDT", "ETHUSDT"})
+        closes = {s: self._closes(s, t) for s in syms}
+        pnls = [x["realized_usdt"] for x in sorted(self.api.closed_trades(), key=lambda x: x.get("exit_ms") or 0)
+                if x.get("realized_usdt") is not None][-500:]
+        res = compute(poss, closes, ex.get("equity"), pnls, {p["symbol"]: self._funding(p["symbol"]) for p in poss})
+        doc = {"at_ms": t, "bar_close_ms": (t // BAR_MS) * BAR_MS, "equity": ex.get("equity"), **res,
+               "note": "GÖLGE: karar yolu (emir, risk motoru, politika) bu çıktıyı okumaz"}
+        self.out.mkdir(parents=True, exist_ok=True)
+        tmp = self.out / "shadow_latest.tmp"
+        tmp.write_text(json.dumps(doc, ensure_ascii=False, default=float), encoding="utf-8")
+        os.replace(tmp, self.out / "shadow_latest.json")
+        with open(self.out / f"shadow_{datetime.now(timezone.utc):%Y%m}.jsonl", "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(doc, ensure_ascii=False, default=float) + "\n")
+        self.last_bar, self.last_error = doc["bar_close_ms"], None
+        return {"ran": True, "at_ms": t}
+
+    def due(self) -> bool:
+        t = self.clock()
+        bar = (t // BAR_MS) * BAR_MS
+        return bar != self.last_bar and t - bar >= 45_000 and read_settings(self.d)["enabled"]

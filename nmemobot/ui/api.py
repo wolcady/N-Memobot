@@ -1110,6 +1110,37 @@ class Api:
                 "method": "VaR/ES: 15m kapanışlarla tarihsel simülasyon (açık pozisyonlar + aday), √96 ile 1 güne ölçek; "
                           "korelasyon: 15m log getirileri Pearson; eksik mum = UNRATED (ON'da giriş engellenir)"}
 
+    # ---- RISK gölge ölçümleri (risk/shadow.py; RISK-001/004/006) — karar yolu okumaz, varsayılan KAPALI
+    def risk_shadow_runner(self):
+        with self._lock:
+            if getattr(self, "_rshadow", None) is None:
+                from nmemobot.risk.shadow import RiskShadow
+                self._rshadow = RiskShadow(self.d, self)
+            return self._rshadow
+
+    def risk_shadow(self, q):
+        from nmemobot.risk.shadow import read_settings
+        r = self.risk_shadow_runner()
+        st = read_settings(self.d)
+        return {"settings": {"enabled": st["enabled"]}, "by": st["by"], "updated_at_ms": st["updated_at_ms"],
+                "history": st["history"][-20:], "latest": r.latest(), "error": r.last_error,
+                "note": "GÖLGE: emir, risk motoru ve genişletilmiş politika bu ölçümleri okumaz"}
+
+    def risk_shadow_save(self, b, local):
+        from nmemobot.risk.shadow import save_settings
+        out = {"ok": True}
+        if "enabled" in b:
+            if not isinstance(b["enabled"], bool):
+                raise ApiError(400, "enabled true/false olmalı")
+            save_settings(self.d, b["enabled"], by="KULLANICI:ui" + ("" if local else ":uzak"))
+            out["enabled"] = b["enabled"]
+        if b.get("run") is True:
+            out["run"] = self.risk_shadow_runner().run_once(force=True)
+        if len(out) == 1:
+            raise ApiError(400, "enabled ya da run:true gerekli")
+        self._audit({"action": "risk_shadow", "enabled": out.get("enabled"), "run": bool(out.get("run")), "local": local})
+        return out
+
     def risk_policy_save(self, b, local):
         from nmemobot.risk import policy_ext as P
         ch = {k: b["settings"][k] for k in P.DEFAULTS if isinstance(b.get("settings"), dict) and k in b["settings"]}
@@ -1696,6 +1727,7 @@ class Api:
 GET_ROUTES = {
     "/api/app": Api.app, "/api/trades": Api.trades, "/api/trades/decision": Api.decision,
     "/api/trades/candles": Api.candles, "/api/risk/panel": Api.risk_panel, "/api/risk/limits": Api.risk_limits, "/api/risk/policy": Api.risk_policy,
+    "/api/risk/shadow": Api.risk_shadow,
     "/api/metrics": Api.metrics, "/api/health": Api.health, "/api/data/pipeline": Api.pipeline, "/api/scan": Api.scan,
     "/api/coordinator": Api.coordinator, "/api/logs": Api.logs, "/api/stats/models": Api.stats_models,
     "/api/binance/status": Api.binance_status, "/api/strategies": Api.strategies,
@@ -1710,7 +1742,8 @@ GET_ROUTES = {
 POST_ROUTES = {
     "/api/control/kill-switch": Api.kill_switch, "/api/positions/close": Api.close_position,
     "/api/risk/reset-lock": Api.reset_lock, "/api/risk/limits/preview": Api.limits_preview,
-    "/api/risk/limits": Api.limits_save, "/api/risk/policy": Api.risk_policy_save, "/api/control/shutdown": Api.shutdown,
+    "/api/risk/limits": Api.limits_save, "/api/risk/policy": Api.risk_policy_save,
+    "/api/risk/shadow": Api.risk_shadow_save, "/api/control/shutdown": Api.shutdown,
     "/api/strategies/bulk": Api.strategies_bulk, "/api/risk/entry-guards": Api.guards_save,
     "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,
     "/api/news/gate": Api.news_gate_save, "/api/news/sources": Api.news_sources_save, "/api/tuning/run": Api.tuning_run, "/api/tuning/approve": Api.tuning_approve,

@@ -174,6 +174,22 @@ def main_from_settings(s) -> int:
                     pass
             _t.sleep(20)
     threading.Thread(target=stat_loop, name="istatistik-gozlem", daemon=True).start()
+
+    def risk_shadow_loop():                             # RISK gölge ölçümleri: açıksa her 15m kapanışında (karara etkisi yok)
+        import time as _t
+        while True:
+            try:
+                rs = api.risk_shadow_runner()
+                if rs.due():
+                    rs.run_once()
+                    rs.last_bar = (int(_t.time() * 1000) // 900_000) * 900_000
+            except Exception as e:  # noqa: BLE001 - durum ekranda (error)
+                try:
+                    api.risk_shadow_runner().last_error = f"{type(e).__name__}: {e}"[:200]
+                except Exception:  # noqa: BLE001
+                    pass
+            _t.sleep(20)
+    threading.Thread(target=risk_shadow_loop, name="risk-golge", daemon=True).start()
     try:
         serve(api, s.ui.host, s.ui.port, s.ui.remote_networks, s.ui.allow_remote_writes)
     except PortBusy as e:

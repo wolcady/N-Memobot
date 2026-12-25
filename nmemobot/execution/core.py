@@ -529,6 +529,7 @@ class ExecutionCore(GroupMixin, Strategy):
                          "strategy_id": plan.get("src") or (self._entry_meta.get(sym) or (None,))[0],
                          "own": p.strategy_id == self.id, "protected": bool(stops),
                          "planned_risk_usdt": (self._planned_risk.get(sym) or (None,))[0],
+                         "liq_px": self._liq_px(sym, 1 if p.side.name == "LONG" else -1, float(p.quantity), float(p.avg_px_open)),
                          "trail": {"status": ts.get("status"), "stage": ts.get("stage")} if ts else None})
         orders = [{"id": str(o.client_order_id), "symbol": o.instrument_id.symbol.value.removesuffix("-PERP"),
                    "type": o.order_type.name, "side": o.side.name, "qty": float(o.quantity),
@@ -551,6 +552,20 @@ class ExecutionCore(GroupMixin, Strategy):
                 "pending_intents": sorted(x.stem for x in pend.glob("*.json")) if pend.exists() else [],
                 "roundtrip": (self.roundtrip or {}).get("phase"),
                 "brackets": "Demo leverageBracket" if getattr(self, "brackets_live", None) else "config varsayımı"}
+
+    def _liq_px(self, sym: str, side: int, qty: float, entry: float) -> float | None:
+        """Görüntü/gölge için tahmini izole tasfiye fiyatı (Risk ile aynı formül: bot kaldıracı + bakım marjı kademesi).
+        Kademe ya da kaldıraç bilinmiyorsa None (uydurma yok).  Karar yolu kullanmaz."""
+        try:
+            from nmemobot.risk.sizing import bracket_for, liquidation_price
+            lev = float((self.limits or {}).get("leverage") or 0)
+            brk = self._brackets_for(sym)
+            b = bracket_for(brk, qty * entry) if brk and lev > 0 else None
+            if b is None:
+                return None
+            return liquidation_price(side, qty, entry, qty * entry / lev, float(b["mmr"]), float(b.get("maint_amount", 0)))
+        except Exception:  # noqa: BLE001 - görüntü alanı, emir yolunu etkilemez
+            return None
 
     def _write_status(self) -> None:
         try:

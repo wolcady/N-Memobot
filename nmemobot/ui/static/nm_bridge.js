@@ -716,9 +716,9 @@ window.renderCalendarReal=function(){
 /* ---------------- Risk ekranı: gerçek ayarlar ---------------- */
 window.NM_RISK=null;
 async function loadRiskReal(){
-  const [panel,lim,g,tr,md,h,pol]=await Promise.all([getRiskPanelReal(),fetchJSON('/api/risk/limits'),fetchJSON('/api/risk/entry-guards'),
-    fetchJSON('/api/trailing'),fetchJSON('/api/modes'),fetchJSON('/api/health'),fetchJSON('/api/risk/policy')]);
-  NM_RISK={panel,lim,g,tr,md,h,pol};
+  const [panel,lim,g,tr,md,h,pol,sh]=await Promise.all([getRiskPanelReal(),fetchJSON('/api/risk/limits'),fetchJSON('/api/risk/entry-guards'),
+    fetchJSON('/api/trailing'),fetchJSON('/api/modes'),fetchJSON('/api/health'),fetchJSON('/api/risk/policy'),fetchJSON('/api/risk/shadow')]);
+  NM_RISK={panel,lim,g,tr,md,h,pol,sh};
 }
 function inRow(lbl,sub,inner){ return '<div class="bild-field"><div><div class="ttl">'+lbl+'</div>'+(sub?'<div class="mut">'+sub+'</div>':'')+'</div>'+inner+'</div>'; }
 const inSt='width:120px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--panel2);color:var(--ink);font:inherit;text-align:right';
@@ -770,6 +770,7 @@ function riskRealHtml(){
   h+='<div class="panel"><h3>POLİTİKA KAYIT GEÇMİŞİ <span class="livetag">CANLI</span></h3>'+(hist.length?hist.slice().reverse().slice(0,15).map(x=>
     '<div class="togglerow"><span>'+when(x.at_ms)+' · '+esc(x.by)+'</span><span class="mut" style="font-size:11.5px">'+((x.changes||[]).map(c=>esc(c.label||c.field)+' '+c.old+'→'+c.new).join(', ')||esc(x.note||''))+'</span></div>').join(''):'<p class="mut" style="font-size:12.5px">Henüz değişiklik yok.</p>')+'</div>';
   h+=riskPolicyHtml(R.pol);
+  h+=riskShadowHtml(R.sh);
   return h;
 }
 /* RISK genişletilmiş politika (risk/policy_ext.py): haftalık/aylık kayıp, VaR/ES, korelasyon — gerçek ayar + canlı ölçüm */
@@ -813,6 +814,39 @@ window.nmSavePolicy=async()=>{ const V=(NM_RISK||{}).pol||{}, f=V.fields||{}, b=
   const r=await postJSON('/api/risk/policy',{settings:b,note,confirm:true}); const m=document.getElementById('nmPMsg');
   if(!r.ok){ if(m) m.innerHTML='<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>'; return; }
   RISK_PANEL_PROMISE=null; await renderRisk(); const m2=document.getElementById('nmPMsg'); if(m2) m2.innerHTML='<div class="callout" style="color:var(--good)">Politika kaydedildi ('+((r.data&&r.data.changes)||[]).length+' değişiklik).</div>'; };
+/* RISK gölge ölçümleri (risk/shadow.py; RISK-001 kovaryans, RISK-004 MC/bootstrap, RISK-006 beta/funding/tasfiye/stres) — karar yolu okumaz */
+function riskShadowHtml(V){
+  if(!V) return '<div class="panel"><h3>RİSK GÖLGE ÖLÇÜMLERİ</h3><p class="mut">VERİ YOK — /api/risk/shadow okunamadı</p></div>';
+  const on=!!(V.settings&&V.settings.enabled), L=V.latest||{}, pct=x=>x==null?'—':'%'+fmt(x,2);
+  const un=o=>!o?'—':o.status&&o.status!=='OK'&&o.status!=='PARTIAL'?'<span class="pill off">'+esc(o.status)+'</span> <span class="mut" style="font-size:11px">'+esc(o.why||(o.missing||[]).join(', ')||'')+'</span>':null;
+  let h='<div class="panel"><h3>RİSK GÖLGE ÖLÇÜMLERİ <span class="livetag">CANLI</span> <span class="pill '+(on?'warn':'off')+'">'+(on?'GÖLGE AÇIK':'KAPALI')+'</span>'+(V.error?' <span class="pill bad">'+esc(V.error)+'</span>':'')+'</h3>'+
+    '<p class="mut" style="font-size:11.5px">RISK-001 kovaryans (klasik / EWMA / Ledoit-Wolf) · RISK-004 Monte Carlo + block bootstrap · RISK-006 BTC/ETH beta, funding, tasfiye mesafesi, stres. Emir, risk motoru ve genişletilmiş politika bu ölçümleri OKUMAZ. Açıkken her 15m kapanışında hesaplanır; eksik veri UNRATED.</p>'+
+    inRow('Gölge ölçüm','kapalı (varsayılan) · açık = her 15m kapanışında hesapla, kaydet',boolIn('nmS_enabled',on))+
+    '<button class="btn" onclick="nmSaveShadow()">Gölge ölçümü kaydet (gerçek)</button> <button class="btn ghost" onclick="nmRunShadow()">Şimdi hesapla</button><div id="nmSMsg" style="margin-top:8px"></div>';
+  if(!L.at_ms) return h+'<p class="mut" style="font-size:12px">VERİ YOK — henüz ölçüm yok.</p></div>';
+  if(L.status!=='OK') return h+'<p class="mut">'+un(L)+'</p></div>';
+  const cv=L.covariance||{}, pf=L.portfolio||{}, cp=L.capital||{}, bt=L.beta||{}, fd=L.funding||{}, lq=L.liquidation||{}, sx=L.stress||{};
+  const b95=(pf.bootstrap||{})['0.95']||{}, m95=(pf.monte_carlo||{})['0.95']||{}, dd=((cp.methods||{}).block||{}).max_drawdown_pct||{};
+  h+='<div class="grid4" style="margin:8px 0"><div class="card"><div class="lbl">Bootstrap VaR/ES 95 (1g)</div><div class="val">'+(un(pf)||pct(b95.var_pct)+' / '+pct(b95.es_pct))+'</div><div class="ctx">'+esc(pf.note||((pf.sims||'—')+' benzetim · '+(pf.block_bars||'—')+' bar blok'))+'</div></div>'+
+    '<div class="card"><div class="lbl">MC VaR/ES 95 (Ledoit-Wolf)</div><div class="val">'+(un(pf)||pct(m95.var_pct)+' / '+pct(m95.es_pct))+'</div><div class="ctx">çok değişkenli normal</div></div>'+
+    '<div class="card"><div class="lbl">Sermaye düşüşü p95 (blok)</div><div class="val">'+(un(cp)||pct(dd.p95))+'</div><div class="ctx">'+esc(cp.n??'—')+' kapanmış işlem</div></div>'+
+    '<div class="card"><div class="lbl">En yakın tasfiye</div><div class="val">'+(un(lq)||pct(lq.min_distance_pct))+'</div><div class="ctx">funding/gün '+(fd.total_usdt_day==null?esc(fd.status||'—'):fmtUsd(fd.total_usdt_day))+'</div></div></div>';
+  const est=cv.estimators||{};
+  h+='<h4 style="margin:10px 0 4px">Kovaryans tahmincileri (1 gün)</h4>'+(un(cv)||'<table class="newstable" style="font-size:11.5px"><thead><tr><th>Tahminci</th><th>Portföy σ</th><th>Parametrik VaR95</th></tr></thead><tbody>'+
+    Object.keys(est).map(k=>'<tr><td>'+esc(k)+(k==='ledoit_wolf'&&cv.shrinkage!=null?' (büzülme '+fmt(cv.shrinkage,3)+')':'')+'</td><td>'+(est[k].status==='OK'?pct(est[k].portfolio_sigma_1d_pct):'—')+'</td><td>'+(est[k].status==='OK'?pct(est[k].var95_param_1d_pct):'—')+'</td></tr>').join('')+'</tbody></table>'+
+    '<p class="mut" style="font-size:11px">'+esc(cv.n)+' ortak 15m mum · '+esc((cv.symbols||[]).join(', '))+'</p>');
+  const bp=bt.portfolio||{};
+  h+='<h4 style="margin:10px 0 4px">Beta maruziyeti</h4>'+(un(bt)||['BTCUSDT','ETHUSDT'].map(m=>'<div class="togglerow"><span>'+m+' beta ağırlıklı</span><span class="num">'+(bp[m]&&bp[m].status?esc(bp[m].status):bp[m]?fmtUsd(bp[m].beta_exposure_usdt)+' · '+pct(bp[m].beta_exposure_pct):'—')+'</span></div>').join(''));
+  h+='<h4 style="margin:10px 0 4px">Stres senaryoları</h4><table class="newstable" style="font-size:11.5px"><thead><tr><th>Senaryo</th><th>K/Z</th><th>% özsermaye</th><th>Tasfiye</th></tr></thead><tbody>'+
+    (sx.scenarios||[]).map(r=>'<tr><td>'+esc(r.scenario)+'</td><td>'+fmtUsd(r.pnl_usdt)+'</td><td>'+pct(r.pnl_pct)+'</td><td>'+(r.liquidated==null?'—':r.liquidated.length?'<span class="pill bad">'+esc(r.liquidated.join(', '))+'</span>':'yok')+'</td></tr>').join('')+'</tbody></table>'+
+    '<p class="mut" style="font-size:11px">'+esc(sx.method||'')+(sx.beta_unknown&&sx.beta_unknown.length?' · beta bilinmiyor: '+esc(sx.beta_unknown.join(', ')):'')+' · ölçüm '+when(L.at_ms)+'</p>';
+  return h+'</div>';
+}
+window.nmSaveShadow=()=>saveTo('/api/risk/shadow',{enabled:v('nmS_enabled')},'nmSMsg','Risk gölge ölçümü');
+window.nmRunShadow=async()=>{ const m=document.getElementById('nmSMsg'); if(m) m.innerHTML='<p class="mut">Hesaplanıyor…</p>';
+  const r=await postJSON('/api/risk/shadow',{run:true});
+  if(!r.ok||!(r.data&&r.data.run&&r.data.run.ran)){ if(m) m.innerHTML='<div class="callout" style="color:var(--bad)">'+esc((r.data&&(r.data.error||(r.data.run&&(r.data.run.error||r.data.run.note))))||('HTTP '+r.status))+'</div>'; return; }
+  RISK_PANEL_PROMISE=null; await renderRisk(); };
 window.renderRisk=async function(){
   const el=document.getElementById('riskBody'); if(!el) return;
   if(!NM_RISK) el.innerHTML='<p class="mut">Yükleniyor…</p>';
