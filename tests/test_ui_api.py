@@ -201,7 +201,7 @@ def test_data_screen_and_backup(api, tmp_path):
 
 def test_news_gate_groups_and_tuning_endpoints(api, tmp_path):
     n = get(api, "/api/news/summary")
-    assert n["mode"] == "SHADOW" and n["news_source"].startswith("YOK") and "ON" in n["modes"]
+    assert n["mode"] == "SHADOW" and n["news_source"].startswith("KAPALI") and "ON" in n["modes"]
     assert post(api, "/api/news/gate", {"mode": "ON"})[0] == 400                      # confirm zorunlu
     assert post(api, "/api/news/gate", {"mode": "ON", "confirm": True}, local=False)[0] == 403
     assert post(api, "/api/news/gate", {"params": {"scheduled_overrides": [{"topic": "cpi", "start_utc": "2026-01-01T00:00:00Z"}]},

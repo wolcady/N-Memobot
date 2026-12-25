@@ -37,3 +37,8 @@ Kaynak repo: `wolcady/Memobot` (yalnız okunur). Her satır: hedef ← kaynak @ 
 | `nmemobot/reports/mailer.py` | `reports/mailer.py` | mqtp @ 4513deb | Sunucu/port ayarlı; parola N-Memobot güvenli deposu (smtp.cred) |
 | `nmemobot/reports/service.py` | `reports/service.py` | mqtp @ 4513deb | Telemetri/EOD/tanılama yok; dosya kilidiyle süreçler arası tek gönderim; bildirim sürecinde çalışır |
 | `nmemobot/reports/daily.py` (bölüm yapısı) | `reports/daily.py` | mqtp @ 4513deb | İçerik N-Memobot kaynaklarından (UI okuma katmanı) yeniden yazıldı |
+| `nmemobot/news/parse.py`, `rules.py` | `news_agent/parse.py`, `rules.py` | mqtp @ 4513deb | Değişmeden |
+| `nmemobot/news/constants.py`, `engine.py` | `news_agent/constants.py`, `engine.py` | mqtp @ 4513deb | data_agent bağımlılığı yerel DC/StorageError ile değişti |
+| `nmemobot/news/sources.py` | `news_agent/sources.py` | mqtp @ 4513deb | Anahtarlı Binance WS kaynağı alınmaz |
+| `nmemobot/news/actor.py` (yoklama) | `news_agent/runner.py` (poll, http_get) | mqtp @ 4513deb | Ayrı süreç; kalıcılık JSON (engine.json, state.json) |
+| `tests/news_fixtures.py` | `tests/news_fixtures.py` | mqtp @ 4513deb | Yalnız gövde üreticileri |

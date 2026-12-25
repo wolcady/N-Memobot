@@ -436,6 +436,12 @@ def cmd_bildirim(args) -> int:
     return main(str(s.paths.data_dir), str(s.paths.secrets_dir))
 
 
+def cmd_haber(args) -> int:
+    """NEWS Haber Actor süreci (bekçi başlatır): resmî kaynakları yoklar -> data/news/state.json (gölge; emir/strateji yok)."""
+    from nmemobot.news.actor import main
+    return main(str(_settings(args).paths.data_dir))
+
+
 def cmd_optimize(args) -> int:
     """N5-03: Otomatik Backtest (Optuna) + kabul kapıları + §9.3 olgunluk.  Hiçbir ayar yazmaz (N5-05 onayı)."""
     from nmemobot import backtest as B
@@ -616,7 +622,8 @@ def main(argv=None) -> int:
     bp.add_argument("--katalog", default="")
     bp.add_argument("--puanlari-kaydet", action="store_true", help="koordinatör puan defterini canlıya yaz")
     bp.set_defaults(fn=cmd_backtest)
-    sub.add_parser("bildirim", help="N7 Telegram bildirim süreci (bekçi başlatır)").set_defaults(fn=cmd_bildirim)
+    sub.add_parser("bildirim", help="N7 Telegram bildirim + günlük rapor süreci (bekçi başlatır)").set_defaults(fn=cmd_bildirim)
+    sub.add_parser("haber", help="Haber Actor: resmî haber kaynakları (gölge; bekçi başlatır)").set_defaults(fn=cmd_haber)
     op = sub.add_parser("optimize", help="N5-03 Otomatik Backtest (Optuna) + kapılar")
     op.add_argument("--strateji", required=True)
     op.add_argument("--baslangic", required=True)

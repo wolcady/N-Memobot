@@ -44,7 +44,6 @@ RESEARCH = {"S11", "S17", "S19"}       # çok bacaklı / ayrı servis: toplu "ak
 
 # Henüz yazılmamış fazlara ait uçlar: 501 + pending_phase (UI 'BEKLİYOR · faz' gösterir; sahte değer yok)
 PENDING = {
-    "/api/news/sources": ("NEWS (Haber Actor)", "Haber kaynakları (resmî RSS/duyuru) Haber Actor'ü ile gelecek; kapı (N4-09) gerçek"),
 }
 
 
@@ -1252,16 +1251,56 @@ class Api:
         blocked = [r for r in logs if r.get("block")]
         ng = G.NewsGate(self.d)
         wins, unknown = ng.policy.scheduled(G.NewsStore.load(ng.state_path), "BTCUSDT", now_ms())
+        ns = self.news_sources({})
         return {"mode": cfg["mode"], "scenario": cfg["scenario"], "settings_error": err,
+                **{k: ns.get(k) for k in ("sources_enabled", "sources_checked", "sources_healthy", "sources_failing",
+                                          "last_successful_check_ms", "events_day", "quality")},
+                "recent_events": (ns.get("recent") or [])[:20], "actor_enabled": ns.get("enabled"),
                 "params": cfg.get("params") or {}, "overrides": (cfg.get("params") or {}).get("scheduled_overrides") or [],
-                "news_source": st.get("news_source") or ("VAR" if (self.d / "news" / "state.json").exists()
-                                                         else "YOK (Haber Actor'ü çalışmıyor: kapsam UNKNOWN)"),
+                "news_source": ns.get("news_source_live") or st.get("news_source") or "YOK (Haber Actor'ü çalışmıyor: kapsam UNKNOWN)",
                 "windows": [{k: w.get(k) for k in ("topic", "event_time_ms", "wait_start_ms", "release_at_ms", "active",
                                                    "source", "end_is_assumed")} for w in wins],
                 "time_unknown": unknown, "recent_checks": list(reversed(logs[-30:])),
                 "would_block": len(blocked), "checks": len(logs), "status_at_ms": st.get("at_ms"),
                 "modes": list(G.MODES), "scenarios": list(__import__("nmemobot.news.policy", fromlist=["SCENARIOS"]).SCENARIOS),
                 "note": "SHADOW: kapı değerlendirir ve kaydeder, kararı ETKİLEMEZ. ON: engel Risk'e NEWS_WAIT olarak gider."}
+
+    def news_sources(self, q):
+        """Haber Actor durumu (data/status/news.json) + ayar.  Süreç çalışmıyorsa kaynaklar NOT_YET_CHECKED / bayat."""
+        from nmemobot.news import actor as NA
+        from nmemobot.news import sources as NS
+        p = self.d / "status" / "news.json"
+        st = self._json(p)
+        sett, serr = NA.read_settings(self.d)
+        age = self._age_s(p)
+        alive = st is not None and age is not None and age < 120
+        if st is None:
+            st = {"sources": [{"source_id": s.id, "name": s.name, "publisher": s.publisher, "tier": s.tier, "kind": s.kind,
+                               "url": s.url, "enabled": False, "health": "NOT_YET_CHECKED"} for s in NS.SOURCES]}
+        live = None
+        if sett["enabled"] and alive and (self.d / "news" / "state.json").exists():
+            live = "VAR (Haber Actor)"
+        elif sett["enabled"]:
+            live = "YOK (Haber Actor süreci yanıt vermiyor: kapsam bayat/UNKNOWN)"
+        else:
+            live = "KAPALI (Ayarlar › Haber Kaynakları)"
+        return {**st, "enabled": sett["enabled"], "settings": sett, "settings_error": serr, "process_alive": alive,
+                "status_age_s": age, "news_source_live": live,
+                "pid_file": (self.d / "control" / "haber.pid").exists(),
+                "note": "Gölge: kaynak sağlığı + olaylar haber kapısına gider; kapı varsayılan SHADOW (karara etkisi yok). "
+                        "AL/SAT ya da puan üretilmez. Anahtarsız resmî kaynaklar; Binance WS (anahtarlı) kullanılmaz."}
+
+    def news_sources_save(self, b, local):
+        from nmemobot.news import actor as NA
+        by = str(b.get("by") or "").strip() or "kullanıcı (UI)"
+        try:
+            new = NA.save_settings(self.d, {k: b[k] for k in ("enabled", "disabled_sources", "rss_interval_s",
+                                                              "page_interval_s", "calendar_interval_s") if k in b}, by)
+        except ValueError as e:
+            self._audit({"action": "news_sources", "code": 400, "local": local})
+            raise ApiError(400, str(e)) from None
+        self._audit({"action": "news_sources", "code": 200, "local": local, "body": new})
+        return {"ok": True, "settings": new, "note": "Haber Actor ayarı 30 sn içinde okur"}
 
     def news_gate_save(self, b, local):
         from nmemobot.news import gate as G
@@ -1535,7 +1574,7 @@ GET_ROUTES = {
     "/api/backtest/config": Api.bt_config, "/api/backtest/status": Api.bt_status, "/api/backtest/list": Api.bt_list,
     "/api/backtest/result": Api.bt_result, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
-    "/api/news/summary": Api.news_summary, "/api/news/window-perf": Api.news_window_perf,
+    "/api/news/summary": Api.news_summary, "/api/news/sources": Api.news_sources, "/api/news/window-perf": Api.news_window_perf,
     "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status,
     "/api/notify": Api.notify_view, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
@@ -1546,7 +1585,7 @@ POST_ROUTES = {
     "/api/risk/limits": Api.limits_save, "/api/control/shutdown": Api.shutdown,
     "/api/strategies/bulk": Api.strategies_bulk, "/api/risk/entry-guards": Api.guards_save,
     "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,
-    "/api/news/gate": Api.news_gate_save, "/api/tuning/run": Api.tuning_run, "/api/tuning/approve": Api.tuning_approve,
+    "/api/news/gate": Api.news_gate_save, "/api/news/sources": Api.news_sources_save, "/api/tuning/run": Api.tuning_run, "/api/tuning/approve": Api.tuning_approve,
     "/api/tuning/reject": Api.tuning_reject, "/api/tuning/rollback": Api.tuning_rollback,
     "/api/cloud/settings": Api.cloud_settings, "/api/cloud/token": Api.cloud_token, "/api/cloud/key": Api.cloud_key,
     "/api/cloud/plan": Api.cloud_plan, "/api/cloud/sync": Api.cloud_sync,

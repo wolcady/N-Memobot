@@ -214,7 +214,7 @@ window.renderPerfTimingReal=async function(){
 /* Haberler: oturum saati + performansı gerçek; haber kapısı (N4-09) gerçek; haber kaynakları NEWS fazında */
 window.renderNews=async function(){
   if(SESS_REAL_LOADED) renderSessionPerfReal(); else loadSessionPerfReal();
-  const sub=document.querySelector('#scr-haberler p.sub'); if(sub) sub.innerHTML='Oturum saati, oturum performansı ve haber kapısı (EVENT_GATED_V1) gerçek · haber kaynakları '+pendTag('NEWS');
+  const sub=document.querySelector('#scr-haberler p.sub'); if(sub) sub.innerHTML='Oturum saati, oturum performansı, haber kapısı (EVENT_GATED_V1) ve Haber Actor olayları gerçek';
   let cal=document.querySelector('#scr-haberler .newscal')||document.getElementById('nmNewsGate');
   if(!cal) return;
   if(cal.id!=='nmNewsGate'){ const d=document.createElement('div'); d.id='nmNewsGate'; d.className='panel'; cal.replaceWith(d); cal=d; }
@@ -226,14 +226,16 @@ window.renderNews=async function(){
   cal.innerHTML='<h3>Haber Kapısı · EVENT_GATED_V1 <span class="livetag">CANLI</span></h3>'+
     '<p class="mut" style="font-size:12px">'+esc(n.note)+'</p>'+
     '<div class="togglerow"><span>Mod</span><span>'+sel+' <button class="btn" onclick="nmNgSave()">Kaydet</button></span></div>'+
-    '<div class="togglerow"><span>Haber kaynağı</span><span class="mut">'+esc(n.news_source)+'</span></div>'+
+    '<div class="togglerow"><span>Haber kaynağı</span><span class="mut">'+esc(n.news_source)+(n.sources_enabled?' · sağlıklı '+esc(n.sources_healthy)+'/'+esc(n.sources_enabled)+((n.sources_failing||[]).length?' · başarısız: '+esc(n.sources_failing.join(', ')):''):'')+' <a href="#" onclick="goNav(\'ayarlar\');return false">ayar ›</a></span></div>'+
     (n.settings_error?'<div class="callout" style="color:var(--bad)">Ayar hatası: '+esc(n.settings_error)+' (varsayılan SHADOW uygulanıyor)</div>':'')+
     '<h4 style="margin:12px 0 4px">Takvim bekleme pencereleri</h4>'+(wins?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Konu</th><th>Olay</th><th>Bekleme</th><th></th><th>Kaynak</th></tr></thead><tbody>'+wins+'</tbody></table></div>':'<p class="mut" style="font-size:12px">Bilinen takvim penceresi yok (kaynaklı saat eklenebilir; uydurma saat yazılmaz).</p>')+
     '<details style="margin-top:8px"><summary class="mut" style="cursor:pointer;font-size:12px">Kaynaklı takvim penceresi ekle</summary>'+
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><select id="nmNgTopic">'+((n.params&&n.params.scheduled_topics)||['fomc_decision','fomc_press','cpi','empsit']).map(t=>'<option>'+esc(t)+'</option>').join('')+'</select>'+
     '<input id="nmNgStart" placeholder="başlangıç UTC 2026-01-28T19:00:00Z" style="width:230px"><input id="nmNgSrc" placeholder="kaynak bağlantısı (zorunlu)" style="width:260px">'+
     '<button class="btn" onclick="nmNgAdd()">Ekle</button></div></details><div id="nmNgMsg" style="margin-top:6px"></div>'+
-    '<h4 style="margin:12px 0 4px">Son kapı denetimleri</h4>'+(chk?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Zaman</th><th>Giriş</th><th>Strateji</th><th>Politika</th><th>Engel</th><th>Gerekçe</th></tr></thead><tbody>'+chk+'</tbody></table></div>':'<p class="mut" style="font-size:12px">Henüz giriş denetimi yok.</p>');
+    '<h4 style="margin:12px 0 4px">Son kapı denetimleri</h4>'+(chk?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Zaman</th><th>Giriş</th><th>Strateji</th><th>Politika</th><th>Engel</th><th>Gerekçe</th></tr></thead><tbody>'+chk+'</tbody></table></div>':'<p class="mut" style="font-size:12px">Henüz giriş denetimi yok.</p>')+
+    '<h4 style="margin:12px 0 4px">Son haber olayları (Haber Actor · gölge)</h4>'+((n.recent_events||[]).length?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Zaman</th><th>Tür</th><th>Etki</th><th>Doğrulama</th><th>Başlık</th><th>Sembol</th></tr></thead><tbody>'+
+      n.recent_events.map(e=>'<tr><td>'+when(e.calendar?e.event_time_ms:e.available_at_ms)+(e.calendar?' <span class="pill off">takvim</span>':'')+'</td><td>'+esc(e.type)+'</td><td>'+esc(e.impact)+'</td><td>'+esc(e.verification)+'</td><td>'+(e.url?'<a href="'+esc(e.url)+'" target="_blank" rel="noopener">'+esc(e.title||e.summary_tr||'—')+'</a>':esc(e.title||e.summary_tr||'—'))+(e.history_load?' <span class="mut">(geçmiş)</span>':'')+'</td><td class="mut">'+esc((e.symbols||[]).join(', ')||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="mut" style="font-size:12px">'+(n.actor_enabled?'Henüz olay yok.':'Haber Actor KAPALI (Ayarlar › Bağlantılar › Haber Kaynakları).')+'</p>');
   window.NM_NEWS=n;
 };
 async function ngPost(body,what){
@@ -410,10 +412,9 @@ window.ayarConnectionsReal=async function(){
   const body=document.getElementById('ayarConnBody'); if(!body) return;
   body.querySelectorAll('.panel').forEach(p=>{
     const h=p.querySelector('h3'); if(!h) return; const t=h.textContent;
-    const map={
-      'Haber':['NEWS (Haber Actor)','Haber kaynakları (resmî RSS/duyuru) Haber Actor ile gelecek; haber kapısı (N4-09) gerçek: Haberler ekranı.']};
-    Object.keys(map).forEach(k=>{ if(t.indexOf(k)===0) p.outerHTML=pendingPanel(t,map[k][0],map[k][1]); });
+    if(t.indexOf('Haber Kaynakları')===0) p.outerHTML='<div class="panel" id="nmNewsSrc" style="margin-bottom:12px"><h3>Haber Kaynakları</h3><p class="mut">Yükleniyor…</p></div>';
   });
+  nmNewsSrcRender();
   const form=document.createElement('div');
   form.innerHTML='<div class="panel" style="margin-bottom:12px"><h3>Binance Demo anahtarı gir / değiştir</h3>'+
     '<p class="mut" style="font-size:11.5px">Yalnız bu bilgisayardan (127.0.0.1) kaydedilir; Windows DPAPI ile şifrelenir, hiçbir ekranda geri gösterilmez. Bot yeniden başlatılınca kullanılır.</p>'+
@@ -443,6 +444,27 @@ window.ayarConnectionsReal=async function(){
     body.appendChild(cf.firstChild);
   }
 };
+async function nmNewsSrcRender(){
+  const box=document.getElementById('nmNewsSrc'); if(!box) return;
+  const n=await fetchJSON('/api/news/sources');
+  if(!n){ box.innerHTML='<h3>Haber Kaynakları</h3><p class="mut">VERİ YOK — /api/news/sources ulaşılamadı</p>'; return; }
+  const st=n.settings||{}, off=st.disabled_sources||[];
+  const hp=h=>'<span class="pill '+({HEALTHY:'ok',CHECK_FAILED:'bad',PARSE_FAILED:'bad',STALE:'warn',DISABLED:'off'}[h]||'off')+'">'+esc(h||'—')+'</span>';
+  box.innerHTML='<h3>Haber Kaynakları · Haber Actor <span class="livetag">CANLI</span></h3>'+
+    '<p class="mut" style="font-size:11.5px">'+esc(n.note)+' Süreç: '+(n.process_alive?'çalışıyor':'görünmüyor (bekçi başlatır: python -m nmemobot haber)')+' · '+esc(n.news_source_live)+'</p>'+
+    '<div class="togglerow"><span>Kaynak yoklama</span><span><select id="nmNsOn"><option value="true"'+(st.enabled?' selected':'')+'>açık</option><option value="false"'+(st.enabled?'':' selected')+'>kapalı</option></select></span></div>'+
+    '<div class="togglerow"><span>Aralık (sn): RSS / sayfa / takvim</span><span><input id="nmNsR" type="number" value="'+esc(st.rss_interval_s)+'" style="width:64px"> <input id="nmNsP" type="number" value="'+esc(st.page_interval_s)+'" style="width:64px"> <input id="nmNsC" type="number" value="'+esc(st.calendar_interval_s)+'" style="width:76px"></span></div>'+
+    '<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Kullan</th><th>Kaynak</th><th>Tür</th><th>Sağlık</th><th>Son başarılı</th><th>Hata</th></tr></thead><tbody>'+
+    (n.sources||[]).map(s=>'<tr><td>'+(s.kind==='binance_ws'?'<span class="mut">anahtarlı · yok</span>':'<input type="checkbox" class="nmNsSrc" data-id="'+esc(s.source_id)+'"'+(off.includes(s.source_id)?'':' checked')+'>')+'</td><td>'+esc(s.name)+' <span class="mut">'+esc(s.tier)+(s.required?' · zorunlu':'')+'</span></td><td>'+esc(s.kind)+'</td><td>'+hp(s.health)+'</td><td>'+when(s.last_success_ms)+'</td><td class="mut">'+esc(s.last_error?(s.last_error.status+' '+(s.last_error.detail||'')).slice(0,80):'—')+'</td></tr>').join('')+'</tbody></table></div>'+
+    '<div style="margin-top:8px"><button class="btn" onclick="nmNsSave()">Kaydet</button> <span class="mut" style="font-size:11px">Son başarılı kontrol: '+when(n.last_successful_check_ms)+' · bugünkü olay: '+esc(n.events_day==null?'—':n.events_day)+'</span></div><div id="nmNsMsg"></div>';
+}
+window.nmNsSave=async()=>{ const off=[...document.querySelectorAll('.nmNsSrc')].filter(c=>!c.checked).map(c=>c.dataset.id);
+  const b={enabled:document.getElementById('nmNsOn').value==='true',disabled_sources:off,rss_interval_s:Number(document.getElementById('nmNsR').value),
+    page_interval_s:Number(document.getElementById('nmNsP').value),calendar_interval_s:Number(document.getElementById('nmNsC').value)};
+  if(!confirm('Haber kaynağı ayarı kaydedilsin mi?'+(b.enabled?' (yoklama AÇIK — kapı yine SHADOW ise karara etkisi yok)':''))) return;
+  const r=await postJSON('/api/news/sources',b); const m=document.getElementById('nmNsMsg');
+  if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">Kaydedildi — '+esc(r.data.note)+'</div>':'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>';
+  if(r.ok) setTimeout(nmNewsSrcRender,400); };
 async function clPost(url,body,what,ask){
   if(ask&&!confirm(what+' GERÇEKTEN yapılsın mı?')) return null;
   const r=await postJSON(url,body); const m=document.getElementById('nmClMsg');
@@ -493,9 +515,10 @@ window.kontrolRealEval=function(id,d){
     return {state:'PENDING',rows:[['Durum','BEKLİYOR · '+ph[1]],['Not','Bu bileşen N-Memobot\'ta henüz yok; sahte durum gösterilmez.']]};
   if(id==='haber-ajan'){ const n=d.news; if(!n) return {state:'UNKNOWN',rows:[['Durum','/api/news/summary ulaşılamadı']]};
     const act=(n.windows||[]).filter(w=>w.active);
-    return {state:/^YOK/.test(n.news_source||'')?'WARN':'OK',rows:[['Kapı modu',n.mode+' · '+n.scenario],['Haber kaynağı',n.news_source],
+    return {state:(/^(YOK|KAPALI)/.test(n.news_source||'')||(n.sources_failing||[]).length)?'WARN':'OK',rows:[['Kapı modu',n.mode+' · '+n.scenario],['Haber kaynağı',n.news_source],
       ['Aktif bekleme penceresi',act.length?act.map(w=>w.topic).join(', '):'yok'],['Son denetimler',n.checks+' (engel olacak: '+n.would_block+')'],
-      ['Not','kaynaklar (RSS/duyuru) Haber Actor ile · NEWS fazı']]}; }
+      ['Kaynak sağlığı',n.sources_enabled?(n.sources_healthy+'/'+n.sources_enabled+' sağlıklı'+((n.sources_failing||[]).length?' · başarısız '+n.sources_failing.join(', '):'')):'Haber Actor kapalı'],
+      ['Son başarılı kontrol',when(n.last_successful_check_ms)]]}; }
   const ev=O.kontrolRealEval(id,d);
   if(id==='istatistik-kut'&&ev.state!=='UNKNOWN') ev.rows.push(['Faz','canlı model çalıştırma RES fazında']);
   return ev;

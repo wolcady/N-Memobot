@@ -640,6 +640,17 @@
     "kind": "YENİ",
     "status": "BEKLİYOR"
    }
+  ],
+  "NEWS": [
+   {
+    "id": "NEWS-A1",
+    "task": "Haber Actor: resmî kaynaklar -> data/news/state.json (gölge)",
+    "kind": "TAŞI",
+    "status": "YAZILDI (test)",
+    "branch": "n5-rapor-haber",
+    "note": "news/{parse,rules,constants,sources,engine}.py TAŞI; news/actor.py ayrı süreç (python -m nmemobot haber, bekçi başlatır); varsayılan KAPALI; Binance WS (anahtarlı) yok; UI Ayarlar › Haber Kaynakları + Haberler olay listesi + Kontrol düğümü gerçek",
+    "tests": "tests/test_news_actor.py"
+   }
   ]
  },
  "phase_gates": {
