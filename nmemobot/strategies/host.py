@@ -68,6 +68,7 @@ class StrategyHostConfig(ActorConfig, frozen=True):
     settings_import_from: str | None = None
     warmup_extra_bars: int = 5
     allowed: tuple[str, ...] | None = None       # Demo'da çalışmasına izin verilen stratejiler (None = taşınmış hepsi)
+    market_context: bool = True                  # S08 funding/OI bağlamı REST'ten (testlerde kapalı)
 
 
 class StrategyHost(Actor):
@@ -75,6 +76,8 @@ class StrategyHost(Actor):
         super().__init__(config)
         self.settings_path = Path(config.data_dir) / "settings" / "strategy_settings.json"
         self.runners: dict[tuple[str, str], object] = {}      # (strateji, sembol) -> örnek
+        from nmemobot.strategies.market_ctx import MarketContext
+        self.market = MarketContext()                          # S08 funding/OI bağlamı (arka planda)
         self.last_open: dict[tuple[str, str], int] = {}
         self._mtime = None
 
@@ -90,6 +93,7 @@ class StrategyHost(Actor):
         self.clock.set_timer("strategy_settings", timedelta(seconds=10), callback=lambda e: self._reload())
 
     def on_stop(self) -> None:
+        self.market.stop()
         if "strategy_settings" in self.clock.timer_names:
             self.clock.cancel_timer("strategy_settings")
 
@@ -123,6 +127,9 @@ class StrategyHost(Actor):
             for sym in cfg.get("symbols") or []:
                 want[(sid, sym)] = (cfg.get("params") or {}, tf)
                 cfgs[(sid, sym)] = cfg
+        s08 = {sym for (sid, sym) in want if sid == "S08_FUNDING_OI"}
+        if s08 and self.config.market_context:
+            self.market.start(s08)
         for key in [k for k in self.runners if k not in want]:
             self.runners.pop(key)
             self.log.info(f"[STRATEJİ] durdu: {key[0]} {key[1]}")
@@ -172,7 +179,8 @@ class StrategyHost(Actor):
             self.last_open[key] = xb.open_ms
             tick = float(self.cache.instrument(bar.bar_type.instrument_id).price_increment)
             out = r.feed(XBar(xb.open_ms, IV, xb.o, xb.h, xb.l, xb.c, xb.v, xb.q, xb.tbb),
-                         {"pos": self._pos_ctx(sym, sid), "t": xb.close_ms, "market": None, "warm": not live,
+                         {"pos": self._pos_ctx(sym, sid), "t": xb.close_ms, "market": self.market.get(sym),
+                          "warm": not live,
                           "tick": tick})
             if out is None:
                 continue

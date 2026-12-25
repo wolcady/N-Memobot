@@ -75,7 +75,7 @@ def test_s20_end_to_end_through_risk_on_nautilus(tmp_path):
     ex = ExecutionCore(ExecutionCoreConfig(data_dir=str(tmp_path), repo_tests_path="yok.yaml", brackets_json=json.dumps(
         {"_source": "test", "*": [{"notional_cap": 1e9, "mmr": 0.025, "maint_amount": 0}]})))
     eng.add_strategy(ex)
-    eng.add_actor(StrategyHost(StrategyHostConfig(data_dir=str(tmp_path))))
+    eng.add_actor(StrategyHost(StrategyHostConfig(data_dir=str(tmp_path), market_context=False)))
     ex._kernel_risk_engine = eng.kernel.risk_engine
     eng.run()
     ledger = [json.loads(x) for f in (tmp_path / "ledger").glob("*.jsonl") for x in f.read_text().splitlines()]
@@ -176,3 +176,20 @@ def test_runner_filters_only_when_enabled():
     assert Runner(S01AlphaTrend, "S01_ALPHATREND", "X", {"timeframe": "15m", "opt_filters": off}).filt is None
     r = Runner(S01AlphaTrend, "S01_ALPHATREND", "X", {"timeframe": "15m", "opt_filters": on})
     assert r.filt is not None
+
+
+def test_market_context_shape_for_s08():
+    from nmemobot.strategies.market_ctx import MarketContext
+
+    class R:
+        def funding_history(self, s, limit=1000):
+            return [{"fundingTime": 1_000 + i * 28_800_000, "fundingRate": "0.0001"} for i in range(40)]
+
+        def open_interest_hist(self, s, period, limit, end):
+            base = 2_000_000_000_000 - 2_000_000_000_000 % 900_000
+            return [{"timestamp": base - i * 900_000, "sumOpenInterest": str(1000 + i)} for i in range(500)]
+    m = MarketContext(rest=R(), clock=lambda: 2_000_000_000)
+    m.refresh("BTCUSDT")
+    d = m.get("BTCUSDT")
+    assert len(d["funding"]) == 40 and all("rate" in v and "recv_ms" in v for v in d["funding"].values())
+    assert len(d["oi"]) == 500 and all(k % 900_000 == 0 for k in d["oi"])

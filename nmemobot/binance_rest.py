@@ -87,6 +87,13 @@ class BinanceRest:
     def exchange_info(self) -> dict:
         return self.get("/fapi/v1/exchangeInfo")
 
+    def open_interest_hist(self, symbol: str, period: str = "15m", limit: int = 500, end_ms: int | None = None) -> list:
+        """/futures/data/openInterestHist: sumOpenInterest, 15m hizalı zaman damgaları (son 30 gün)."""
+        p = {"symbol": symbol, "period": period, "limit": limit}
+        if end_ms:
+            p["endTime"] = end_ms
+        return self.get("/futures/data/openInterestHist", p)
+
     def tickers_24h(self) -> list:
         return self.get("/fapi/v1/ticker/24hr")
 
