@@ -27,7 +27,14 @@ PORTED = {"S20_SUPERTREND": "nmemobot.strategies.s20_supertrend:S20Supertrend",
               ("S01_ALPHATREND", "S01AlphaTrend"), ("S02_EMA_TREND", "S02EmaTrend"), ("S03_FVG", "S03Fvg"),
               ("S04_DONCHIAN", "S04Donchian"), ("S05_RANGE_MEANREV", "S05MeanRev"), ("S06_VWAP_RECLAIM", "S06Vwap"),
               ("S07_SQUEEZE", "S07Squeeze"), ("S08_FUNDING_OI", "S08FundingOi"), ("S09_PREV_DAY_FAIL", "S09PrevDay"),
-              ("S10_CVD_DIVERGENCE", "S10Cvd"))}}
+              ("S10_CVD_DIVERGENCE", "S10Cvd"))},
+          "S12_FIBONACCI_TREND_PULLBACK": "nmemobot.strategies.structural:S12FibPullback",
+          "S13_ORDER_BLOCK_BOS_RETEST": "nmemobot.strategies.structural:S13OrderBlock",
+          "S14_SUPPLY_DEMAND_RETEST": "nmemobot.strategies.structural:S14SupplyDemand",
+          "S15_PIVOT_SR_BREAKOUT_RETEST": "nmemobot.strategies.structural:S15PivotSR",
+          "S16_SMC_SWEEP_MSS_RETEST": "nmemobot.strategies.smc:S16SmartMoney",
+          "S18_INTRADAY_MOMENTUM": "nmemobot.strategies.s17_19:S18IntradayMomentum",
+          "S21_ELLIOTT_WAVE": "nmemobot.strategies.s21_elliott_wave:S21ElliottWave"}
 TIMEFRAMES = ("15m", "30m", "1h", "2h", "4h")      # hepsi doğrulanmış 15m mumlardan (eski tf.Agg; mum sentezlenmez)
 
 
@@ -166,21 +173,33 @@ class StrategyHost(Actor):
             if tb is None:
                 continue
             r.tick = float(self.cache.instrument(bar.bar_type.instrument_id).price_increment)
-            out = r.on_bar(tb, {"pos": self._pos_ctx(sym, sid), "t": tb.close_ms, "market": None})
+            out = r.on_bar(tb, {"pos": self._pos_ctx(sym, sid), "t": tb.close_ms, "market": None, "warm": not live,
+                                "tick": r.tick})
             if live:
                 self._act(sid, sym, out, tb)
 
     def _pos_ctx(self, sym: str, sid: str) -> dict | None:
+        """Eski suite agent.position(): strateji YALNIZ kendi açtığı pozisyonu görür (sahip = giriş emri etiketi
+        src:<SID>); başka stratejinin / dış pozisyon None (o coinde yeni girişi Risk zaten reddeder)."""
         iid = InstrumentId.from_str(f"{sym}-PERP.BINANCE")
         pos = self.cache.positions_open(instrument_id=iid)
         if not pos:
             return None
         p = pos[0]
-        stops = [o for o in self.cache.orders_open(instrument_id=iid)
-                 if o.is_reduce_only and o.order_type.name == "STOP_MARKET"]
+        o = self.cache.order(p.opening_order_id)
+        owner = next((t[4:] for t in (o.tags or []) if t.startswith("src:")), None) if o is not None else None
+        if owner != sid:
+            return None
         long_ = p.side.name == "LONG"
+        stops = [x for x in self.cache.orders_open(instrument_id=iid)
+                 if x.is_reduce_only and x.order_type.name == "STOP_MARKET"]
+        tps = [x for x in self.cache.orders_open(instrument_id=iid)
+               if x.is_reduce_only and x.order_type.name == "MARKET_IF_TOUCHED"]
         stop = float(stops[0].trigger_price) if stops else (-1e18 if long_ else 1e18)   # stop yoksa her lehe öneri geçer
-        return {"direction": p.side.name, "stop": stop, "owned": True}
+        return {"position_id": str(p.id), "strategy_id": owner, "direction": p.side.name,
+                "avg_entry": float(p.avg_px_open), "stop": stop,
+                "target": float(tps[0].trigger_price) if tps else None, "state": "OPEN",
+                "opened_ms": p.ts_opened // 1_000_000}
 
     def _act(self, sid: str, sym: str, out, xb: XBar) -> None:
         def intent(plan):

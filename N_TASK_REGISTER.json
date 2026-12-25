@@ -295,7 +295,8 @@
     "id": "N4-06",
     "task": "S11–S21",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "KISMİ (eşlik %100)",
+    "note": "S12-S16, S18, S21 TAŞI (structural/smc/s17_19/s21 aynen), eşlik birebir (tests/fixtures/s12_s21_golden.json; S13-S16 rastgele yürüyüşte sinyalsiz, karar nedenleri birebir). StrategyHost: strateji yalnız kendi pozisyonunu görür (giriş etiketi src:SID, eski agent.position alanları). KALAN: S11 (1m lead-lag, bar dışı), S17/S19 (çoklu sembol, statlib; ayarında pasif)"
    },
    {
     "id": "N4-07",

@@ -104,3 +104,22 @@ def test_s01_s10_parity_100pct_with_old_bot():
         if same != len(exp):
             bad[sid] = round(same / len(exp) * 100, 3)
     assert not bad, f"eşlik bozuk: {bad}"
+
+
+def test_s12_s21_parity_100pct_with_old_bot():
+    from nmemobot.strategies import s17_19, s21_elliott_wave, smc, structural
+    from nmemobot.strategies.tf import XBar as XB
+    from parity_sim import simulate
+    C = {"S12_FIBONACCI_TREND_PULLBACK": structural.S12FibPullback, "S13_ORDER_BLOCK_BOS_RETEST": structural.S13OrderBlock,
+         "S14_SUPPLY_DEMAND_RETEST": structural.S14SupplyDemand, "S15_PIVOT_SR_BREAKOUT_RETEST": structural.S15PivotSR,
+         "S16_SMC_SWEEP_MSS_RETEST": smc.S16SmartMoney, "S18_INTRADAY_MOMENTUM": s17_19.S18IntradayMomentum,
+         "S21_ELLIOTT_WAVE": s21_elliott_wave.S21ElliottWave}
+    bars = json.loads((Path(__file__).parent / "fixtures" / "s01_s10_golden.json").read_text())["bars"]
+    fx = json.loads((Path(__file__).parent / "fixtures" / "s12_s21_golden.json").read_text())
+    bad = {}
+    for sid, exp in fx["expected"].items():
+        got = json.loads(json.dumps(simulate(C[sid], XB, bars, tick=0.000001)))
+        same = sum(1 for a, b in zip(got, exp) if a == b)
+        if same != len(exp):
+            bad[sid] = round(same / len(exp) * 100, 3)
+    assert not bad, f"eşlik bozuk: {bad}"
