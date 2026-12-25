@@ -40,3 +40,23 @@ def test_backtest_same_code_produces_report(tmp_path):
     assert rep["trades"] > 5 and set(rep["by_strategy"]) <= {"S20_SUPERTREND", "S01_ALPHATREND"}
     assert rep["end_balance_usdt"] is not None and Path(rep["files"]).exists()
     assert not (sd / "ledger").exists()                       # kullanıcının ayar klasörüne yazılmaz
+
+
+def test_scorebook_funding_rule_and_rating():
+    from nmemobot.strategies.scorebook import build, funding_for
+    t = {"opened_ms": 8 * 3_600_000 - 10, "at_ms": 8 * 3_600_000 + 10, "side": "LONG", "notional_usdt": 1000}
+    rr = [(0, 0.0), (8 * 3_600_000, 0.0001), (16 * 3_600_000, 0.0)]
+    assert funding_for(t, rr) == (-0.1, "COMPLETE")                               # LONG öder
+    assert funding_for(t, [])[1] == "INCOMPLETE" and funding_for(t, None)[1] == "MISSING"
+    settings = {"strategies": {"S20_SUPERTREND": {"timeframe": "15m", "params": {}}}}
+    day = 86_400_000
+    trades = [{"src": "S20_SUPERTREND", "sym": "BTCUSDT", "net": (5 if i % 3 else -4), "risk_usdt": 10,
+               "notional_usdt": 500, "opened_ms": i * day // 2 + 1000, "at_ms": i * day // 2 + 2000, "side": "LONG"}
+              for i in range(200)]
+    rates = [(k * 8 * 3_600_000, 0.0) for k in range(0, 400)]
+    book = build(trades, settings, funding={"BTCUSDT": rates})
+    r = book["S20_SUPERTREND|BTCUSDT"]
+    assert r["status"] == "RATED" and 0 <= r["score"] <= 100
+    nofund = build(trades, settings)
+    assert nofund["S20_SUPERTREND|BTCUSDT"]["status"] == "UNRATED"
+    assert "FUNDING_NOT_INCLUDED" in nofund["S20_SUPERTREND|BTCUSDT"]["reasons"]

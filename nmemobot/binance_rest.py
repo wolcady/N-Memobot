@@ -106,8 +106,13 @@ class BinanceRest:
     def open_interest(self, symbol: str) -> dict:
         return self.get("/fapi/v1/openInterest", {"symbol": symbol})
 
-    def funding_history(self, symbol: str, limit: int = 100) -> list:
-        return self.get("/fapi/v1/fundingRate", {"symbol": symbol, "limit": limit})
+    def funding_history(self, symbol: str, limit: int = 100, start_ms: int | None = None, end_ms: int | None = None) -> list:
+        p = {"symbol": symbol, "limit": limit}
+        if start_ms:
+            p["startTime"] = start_ms
+        if end_ms:
+            p["endTime"] = end_ms
+        return self.get("/fapi/v1/fundingRate", p)
 
 
 def parse_leverage_brackets(resp) -> dict:

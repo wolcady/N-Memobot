@@ -309,7 +309,8 @@
     "id": "N4-08",
     "task": "Puan ailesi eksikleri (S06, S11, S17–S21) — ORCH-002 bulgusu",
     "kind": "GELİŞTİR",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "note": "coordinator/scoring.py aynen TAŞI + scorebook (backtest kapanmış işlemleri, ayar sürümü, funding dahil; require_funding -> eksikse UNRATED); backtest --puanlari-kaydet -> data/strategy/scores.json; StrategyHost koordinatöre puan verir"
    },
    {
     "id": "N4-09",

@@ -250,8 +250,12 @@ class StrategyHost(Actor):
             if owner and out.stop_update is not None:
                 self._publish({"kind": "stop", "symbol": sym, "stop": out.stop_update, "src": sid}, sid, sym, out, xb)
             if out.result in ("LONG", "SHORT") and out.plan:
+                from nmemobot.strategies.scorebook import load, score_for
+                book = load(Path(self.config.data_dir) / "strategy" / "scores.json")
+                entry = (self.runners.get((sid, sym)).entry if self.runners.get((sid, sym)) else {})
                 sigs.append({"strategy_id": sid, "direction": out.result, "reason_codes": [],
-                             "score": dict(UNRATED), "reverse": bool(out.reverse)})
+                             "score": score_for(book, sid, sym, entry) if book else dict(UNRATED),
+                             "reverse": bool(out.reverse)})
                 plans[sid] = (out, xb)
         if not sigs:
             return

@@ -35,6 +35,7 @@ class BacktestSpec:
     maker_fee: str = "0.0002"
     exchange_info: dict | None = None            # verilmezse mainnet REST
     out_dir: str | None = None
+    funding: dict | None = None                   # {SEMBOL: [(fundingTime_ms, oran)]}; yoksa puanlar UNRATED
     notes: list[str] = field(default_factory=list)
 
 
@@ -70,6 +71,32 @@ def instrument_from_exchange_info(sym: dict, taker: str, maker: str):
         max_price=Price(Decimal(f["PRICE_FILTER"]["maxPrice"]), pp), min_price=Price(Decimal(f["PRICE_FILTER"]["minPrice"]), pp),
         margin_init=Decimal("0.05"), margin_maint=Decimal("0.025"), maker_fee=Decimal(maker), taker_fee=Decimal(taker),
         ts_event=0, ts_init=0)
+
+
+def fetch_funding(symbols, start: str, end: str, rest=None) -> dict:
+    """Mainnet funding geçmişi (sayfalı, 1000/istek): {SEMBOL: [(fundingTime_ms, oran)]}.  Hata -> o sembol yok."""
+    if rest is None:
+        from nmemobot.binance_rest import BinanceRest
+        rest = BinanceRest("MAINNET")
+    a = int(datetime.fromisoformat(start).replace(tzinfo=timezone.utc).timestamp() * 1000) - 86_400_000
+    b = int(datetime.fromisoformat(end).replace(tzinfo=timezone.utc).timestamp() * 1000) + 86_400_000
+    out = {}
+    for s in symbols:
+        rows, cur = [], a
+        try:
+            while cur < b:
+                page = rest.funding_history(s, limit=1000, start_ms=cur, end_ms=b) or []
+                if not page:
+                    break
+                rows += [(int(r["fundingTime"]), float(r["fundingRate"])) for r in page]
+                nxt = int(page[-1]["fundingTime"]) + 1
+                if nxt <= cur or len(page) < 1000:
+                    break
+                cur = nxt
+        except Exception:  # noqa: BLE001
+            continue
+        out[s] = sorted(set(rows))
+    return out
 
 
 def wanted(settings_dir: Path, strategies, symbols) -> tuple[list[str], list[str]]:
@@ -155,6 +182,16 @@ def run(spec: BacktestSpec) -> dict:
     ex._kernel_risk_engine = eng.kernel.risk_engine
     eng.run()
     rep = report(eng, work, spec, sids, used, skipped)
+    from nmemobot.strategies import scoring as SC
+    from nmemobot.strategies.scorebook import build
+    closed = [json.loads(x) for f in sorted((work / "ledger").glob("*.jsonl"))
+              for x in f.read_text(encoding="utf-8").splitlines() if '"position_closed"' in x]
+    for t in closed:
+        if t.get("src") in (ss.get("strategies") or {}):
+            t["config_version"] = SC.config_version(ss["strategies"][t["src"]])
+    rep["scores"] = {k: {kk: v.get(kk) for kk in ("status", "score", "confidence", "reasons")}
+                     for k, v in build(closed, ss, funding=spec.funding).items() if k != "_meta"}
+    rep["closed_trades"] = closed
     if spec.out_dir:
         od = Path(spec.out_dir)
         od.mkdir(parents=True, exist_ok=True)

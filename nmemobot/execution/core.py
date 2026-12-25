@@ -860,6 +860,9 @@ class ExecutionCore(Strategy):
         self.guards.on_close(sym, t_ms, why, net, strategy=src, key=str(event.position_id), risk_usdt=risk)
         self._ledger({"t": "position_closed", "s": event.instrument_id.symbol.value, "sym": sym, "why": why,
                       "net": net, "risk_usdt": risk, "src": src, "at_ms": t_ms, "pos": str(event.position_id),
+                      "opened_ms": event.ts_opened // 1_000_000, "side": event.entry.name,
+                      "notional_usdt": float(event.peak_qty) * float(event.avg_px_open),
+                      "avg_px_open": float(event.avg_px_open), "avg_px_close": float(event.avg_px_close),
                       "realized_pnl": str(event.realized_pnl), "duration_ns": event.duration_ns})
 
     def _replay_guards(self) -> None:

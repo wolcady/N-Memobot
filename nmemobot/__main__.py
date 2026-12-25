@@ -388,11 +388,15 @@ def cmd_backtest(args) -> int:
     s = _settings(args)
     _below_normal()
     cat = args.katalog or str((Path(s.paths.archive_dir) if s.paths.archive_dir else s.paths.data_dir / "archive") / "catalog")
-    rep = B.run(B.BacktestSpec(catalog_dir=cat, start=args.baslangic, end=args.bitis,
-                               settings_dir=str(s.paths.data_dir / "settings"),
-                               strategies=args.stratejiler.split(",") if args.stratejiler else None,
-                               symbols=args.semboller.split(",") if args.semboller else None,
-                               balance_usdt=args.bakiye, out_dir=str(s.paths.data_dir / "reports" / "backtest")))
+    sdir = s.paths.data_dir / "settings"
+    strats = args.stratejiler.split(",") if args.stratejiler else None
+    syms_arg = args.semboller.split(",") if args.semboller else None
+    _sids, syms = B.wanted(sdir, strats, syms_arg)
+    print(f"funding geçmişi alınıyor ({len(syms)} sembol)...")
+    funding = B.fetch_funding(syms, args.baslangic, args.bitis)
+    rep = B.run(B.BacktestSpec(catalog_dir=cat, start=args.baslangic, end=args.bitis, settings_dir=str(sdir),
+                               strategies=strats, symbols=syms_arg, balance_usdt=args.bakiye,
+                               out_dir=str(s.paths.data_dir / "reports" / "backtest"), funding=funding))
     if rep.get("error"):
         print(f"[HATA] {rep['error']}; atlanan: {rep.get('skipped')}")
         return 2
@@ -402,6 +406,17 @@ def cmd_backtest(args) -> int:
         print(f"  {sid:32s} işlem {b['trades']:4d}  kazanma {b['win_rate']}  PF {b['profit_factor']}  net {b['net']}")
     if rep["symbols_skipped"]:
         print(f"  atlanan semboller: {rep['symbols_skipped']}")
+    rated = {k: v for k, v in (rep.get("scores") or {}).items() if v["status"] == "RATED"}
+    print(f"Koordinatör puanı: {len(rated)} RATED / {len(rep.get('scores') or {})} (strateji|sembol)")
+    if args.puanlari_kaydet:
+        import json as _json
+        from nmemobot.strategies.scorebook import build
+        ss = _json.loads((sdir / "strategy_settings.json").read_text(encoding="utf-8"))
+        book = build(rep["closed_trades"], ss, funding=funding)
+        p = s.paths.data_dir / "strategy" / "scores.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(_json.dumps(book, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+        print(f"puan defteri canlıya kaydedildi: {p} (koordinatör çakışmada bunu kullanır)")
     print(f"Rapor: {rep.get('files')}")
     return 0
 
@@ -499,6 +514,7 @@ def main(argv=None) -> int:
     bp.add_argument("--semboller", default="")
     bp.add_argument("--bakiye", type=float, default=5000.0)
     bp.add_argument("--katalog", default="")
+    bp.add_argument("--puanlari-kaydet", action="store_true", help="koordinatör puan defterini canlıya yaz")
     bp.set_defaults(fn=cmd_backtest)
     run = sub.add_parser("calistir")
     run.add_argument("--sure", type=int, default=0, help="saniye; verilirse sonra temiz kapanır")
