@@ -157,3 +157,25 @@ def test_s11_model_core_decides_and_stop_rule():
     assert stop_for("SHORT", 100.0, None, 2.0, 0.01) is None                     # σ yok -> işlem yok
     from types import SimpleNamespace
     assert minute_close_ms(SimpleNamespace(ts_event=(60_000 * 5 + 59_999) * 1_000_000)) == 60_000 * 6
+
+
+def test_coordinator_decide_pure_rules():
+    """Eski koordinatör (decide_pure) kuralları: puansız tek sinyal ALLOW, karşıt puansızda kazanan yok,
+    açık pozisyonda karşıt sinyal HOLD_EXISTING, sahibin ters kuralı REVERSE, aynı yön ekleme yok."""
+    from nmemobot.strategies.coordinator import DEFAULT_POLICY, UNRATED, decide_pure
+
+    def s(sid, d, rev=False, score=None):
+        return {"strategy_id": sid, "direction": d, "reason_codes": [], "reverse": rev,
+                "score": {"status": "RATED", "score": score} if score is not None else dict(UNRATED)}
+
+    def run(signals, pos=None):
+        return decide_pure({"symbol": "X", "t": 10**12, "position": pos, "signals": signals}, DEFAULT_POLICY)
+    d = run([s("S20_SUPERTREND", "LONG"), s("S01_ALPHATREND", "LONG")])
+    assert d["strategy_id"] == "S01_ALPHATREND" and d["intent"] == "OPEN"            # sabit sıra (puansız)
+    assert run([s("S20_SUPERTREND", "LONG"), s("S01_ALPHATREND", "SHORT")])["reason_codes"] == ["UNRATED_IN_CONFLICT"]
+    d = run([s("S20_SUPERTREND", "LONG", score=80), s("S01_ALPHATREND", "SHORT", score=60)])
+    assert d["strategy_id"] == "S20_SUPERTREND" and "HIGHER_SCORE_WINS_CONFLICT" in d["reason_codes"]
+    pos = {"strategy_id": "S20_SUPERTREND", "direction": "LONG", "state": "OPEN", "position_id": "P", "opened_ms": 0}
+    assert run([s("S01_ALPHATREND", "SHORT")], pos)["reason_codes"] == ["OPPOSING_SIGNAL_HELD_EXISTING"]
+    assert run([s("S20_SUPERTREND", "SHORT", rev=True)], pos)["intent"] == "REVERSE"
+    assert run([s("S01_ALPHATREND", "LONG")], pos)["reason_codes"] == ["SAME_DIRECTION_NO_ADD"]

@@ -157,6 +157,7 @@ class StrategyHost(Actor):
     def _feed(self, bar: Bar, live: bool) -> None:
         sym = bar.bar_type.instrument_id.symbol.value.removesuffix("-PERP")
         xb = bar_to_xbar(bar)
+        batch = []
         for (sid, s), r in self.runners.items():
             if s != sym:
                 continue
@@ -176,7 +177,9 @@ class StrategyHost(Actor):
             out = r.on_bar(tb, {"pos": self._pos_ctx(sym, sid), "t": tb.close_ms, "market": None, "warm": not live,
                                 "tick": r.tick})
             if live:
-                self._act(sid, sym, out, tb)
+                batch.append((sid, out, tb))
+        if live and batch:
+            self._act_batch(sym, batch)
 
     def _pos_ctx(self, sym: str, sid: str) -> dict | None:
         """Eski suite agent.position(): strateji YALNIZ kendi açtığı pozisyonu görür (sahip = giriş emri etiketi
@@ -201,30 +204,75 @@ class StrategyHost(Actor):
                 "target": float(tps[0].trigger_price) if tps else None, "state": "OPEN",
                 "opened_ms": p.ts_opened // 1_000_000}
 
-    def _act(self, sid: str, sym: str, out, xb: XBar) -> None:
-        def intent(plan):
-            return {"symbol": sym, "side": plan["direction"], "ref_price": str(plan["entry_ref"]),
-                    "stop_price": str(plan["stop"]), "take_profit": None if plan.get("target_price") is None
-                    else str(plan["target_price"]), "source": sid,
-                    "reason": f"{plan.get('stop_rule', '')} @ {plan.get('tf_bar_open_ms')}",
-                    "timeframe": plan.get("timeframe") or "15m"}
-        msg = None
-        if out.reverse and out.plan:
-            msg = {"kind": "reverse", "symbol": sym, "intent": intent(out.plan), "reason": (out.exit or {}).get("reason")}
-        elif out.exit:
-            msg = {"kind": "exit", "symbol": sym, "reason": out.exit.get("reason")}
-        elif out.stop_update is not None:
-            msg = {"kind": "stop", "symbol": sym, "stop": out.stop_update, "src": sid}
-        elif out.result in ("LONG", "SHORT") and out.plan:
-            if out.plan.get("target_r") is not None and out.plan.get("target_price") is None:
-                tr = float(out.plan["target_r"])
-                e, st = float(out.plan["entry_ref"]), float(out.plan["stop"])
-                out.plan["target_price"] = e + (e - st) * tr
-            msg = {"kind": "entry", "symbol": sym, "intent": intent(out.plan)}
-        if msg is not None:
-            self.log.info(f"[STRATEJİ] {sid} {sym}: {msg['kind']} ({out.result}, {out.reason_codes})")
-            self.msgbus.publish(topic="nm.strategy", msg=msg)
-            self._record(sid, sym, out, xb)
+    @staticmethod
+    def _intent(sid: str, sym: str, plan: dict) -> dict:
+        tp = plan.get("target_price")
+        if tp is None and plan.get("target_r") is not None:            # R hedefi -> fiyat (giriş ± R x mesafe)
+            e, st = float(plan["entry_ref"]), float(plan["stop"])
+            tp = e + (e - st) * float(plan["target_r"])
+        return {"symbol": sym, "side": plan["direction"], "ref_price": str(plan["entry_ref"]),
+                "stop_price": str(plan["stop"]), "take_profit": None if tp is None else str(tp), "source": sid,
+                "reason": f"{plan.get('stop_rule', '')} @ {plan.get('tf_bar_open_ms')}",
+                "timeframe": plan.get("timeframe") or "15m"}
+
+    def _publish(self, msg: dict, sid: str, sym: str, out, xb: XBar) -> None:
+        self.log.info(f"[STRATEJİ] {sid} {sym}: {msg['kind']} ({out.result}, {out.reason_codes})")
+        self.msgbus.publish(topic="nm.strategy", msg=msg)
+        self._record(sid, sym, out, xb)
+
+    def _act_batch(self, sym: str, batch: list) -> None:
+        """Aynı sembolün aynı kapanışındaki çıktılar: sahibin çıkış / stop güncellemesi doğrudan; yeni giriş ve ters
+        çevirme Koordinatör'den (eski decide_pure: puan sırası, karşıt sinyal, HOLD_EXISTING) geçer."""
+        from nmemobot.strategies.coordinator import UNRATED, decide_pure, load_policy
+        iid = InstrumentId.from_str(f"{sym}-PERP.BINANCE")
+        open_pos = self.cache.positions_open(instrument_id=iid)
+        pos = None
+        if open_pos:
+            p = open_pos[0]
+            o = self.cache.order(p.opening_order_id)
+            owner = next((t[4:] for t in (o.tags or []) if t.startswith("src:")), None) if o is not None else None
+            pos = {"strategy_id": owner, "direction": p.side.name, "state": "OPEN", "position_id": str(p.id),
+                   "opened_ms": p.ts_opened // 1_000_000}
+        sigs, plans = [], {}
+        for sid, out, xb in batch:
+            owner = pos is not None and pos["strategy_id"] == sid
+            if owner and out.exit and not out.reverse:
+                self._publish({"kind": "exit", "symbol": sym, "reason": out.exit.get("reason")}, sid, sym, out, xb)
+                continue
+            if owner and out.stop_update is not None:
+                self._publish({"kind": "stop", "symbol": sym, "stop": out.stop_update, "src": sid}, sid, sym, out, xb)
+            if out.result in ("LONG", "SHORT") and out.plan:
+                sigs.append({"strategy_id": sid, "direction": out.result, "reason_codes": [],
+                             "score": dict(UNRATED), "reverse": bool(out.reverse)})
+                plans[sid] = (out, xb)
+        if not sigs:
+            return
+        policy, probs = load_policy(Path(self.config.data_dir) / "settings" / "coordinator_policy.json")
+        dec = decide_pure({"symbol": sym, "t": batch[0][2].close_ms, "position": pos, "signals": sigs,
+                           "config_problems": probs, "pending": None, "replace_mode_allowed": False}, policy)
+        self._record_coord(sym, dec)
+        if dec["decision_status"] != "SELECTED":
+            self.log.info(f"[KOORDİNATÖR] {sym}: {dec['decision_status']} {dec['reason_codes']}")
+            return
+        sid = dec["strategy_id"]
+        out, xb = plans[sid]
+        if dec["intent"] == "REVERSE":
+            self._publish({"kind": "reverse", "symbol": sym, "intent": self._intent(sid, sym, out.plan),
+                           "reason": (out.exit or {}).get("reason")}, sid, sym, out, xb)
+        elif dec["intent"] == "OPEN":
+            self._publish({"kind": "entry", "symbol": sym, "intent": self._intent(sid, sym, out.plan)}, sid, sym, out, xb)
+
+    def _record_coord(self, sym: str, dec: dict) -> None:
+        d = Path(self.config.data_dir) / "strategy"
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            with open(d / "coordinator.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"s": sym, **{k: dec.get(k) for k in ("decision_status", "intent", "strategy_id",
+                                                                         "target_direction", "reason_codes",
+                                                                         "rejected", "conflicting_strategy_ids")}},
+                                    ensure_ascii=False, default=str) + "\n")
+        except OSError:
+            pass
 
     def _record(self, sid: str, sym: str, out, xb: XBar) -> None:
         d = Path(self.config.data_dir) / "strategy"

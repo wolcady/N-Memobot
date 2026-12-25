@@ -281,8 +281,8 @@
     "id": "N4-04",
     "task": "Koordinatör Actor",
     "kind": "TAŞI",
-    "status": "BEKLİYOR",
-    "note": "Politika: kullanıcının data\\coordinator_policy.json'u (henüz gelmedi)."
+    "status": "TAMAM (test)",
+    "note": "coordinator/agent.decide_pure + policy aynen TAŞI; StrategyHost aynı kapanıştaki sinyalleri koordinatörden geçirir (giriş/ters), sahibin çıkış/stop güncellemesi doğrudan; politika data/settings/coordinator_policy.json; puanlar N5'e kadar UNRATED; kayıt data/strategy/coordinator.jsonl"
    },
    {
     "id": "N4-05",
