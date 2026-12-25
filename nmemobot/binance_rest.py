@@ -37,6 +37,27 @@ class BinanceRest:
         self.used_weight = 0
         self._weight_at = 0.0
 
+    def get_signed(self, path: str, api_key: str, api_secret: str, params: dict | None = None):
+        """İmzalı GET (HMAC-SHA256).  Yalnız DEMO ortamında kullanılır (exec ortamı kilitli); anahtar günlüğe yazılmaz."""
+        import hashlib
+        import hmac
+        if self.environment != "DEMO":
+            raise RestError("imzalı istek yalnız DEMO ortamında")
+        q = dict(params or {})
+        q["timestamp"] = int(self._clock() * 1000)
+        q["recvWindow"] = 10000
+        qs = urllib.parse.urlencode(q)
+        sig = hmac.new(api_secret.encode(), qs.encode(), hashlib.sha256).hexdigest()
+        req = urllib.request.Request(f"{self.base}{path}?{qs}&signature={sig}",
+                                     headers={"User-Agent": "N-Memobot/0", "X-MBX-APIKEY": api_key})
+        try:
+            with self._open(req, timeout=self.timeout_s) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            raise RestError(f"{path}: HTTP {e.code}") from e
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+            raise RestError(f"{path}: {type(e).__name__}") from e
+
     def get(self, path: str, params: dict | None = None):
         with self._lock:
             if self.used_weight >= WEIGHT_SOFT and self._clock() - self._weight_at < 60:
@@ -80,6 +101,21 @@ class BinanceRest:
 
     def funding_history(self, symbol: str, limit: int = 100) -> list:
         return self.get("/fapi/v1/fundingRate", {"symbol": symbol, "limit": limit})
+
+
+def parse_leverage_brackets(resp) -> dict:
+    """GET /fapi/v1/leverageBracket -> {"SEMBOL": [{"notional_cap", "mmr", "maint_amount"}]} (Risk biçimi).
+    Bozuk satır atlanır; kademesi olmayan sembol hiç yazılmaz (sıfır sayılmaz)."""
+    out = {}
+    for row in resp if isinstance(resp, list) else []:
+        try:
+            br = [{"notional_cap": float(b["notionalCap"]), "mmr": float(b["maintMarginRatio"]),
+                   "maint_amount": float(b.get("cum", 0))} for b in row["brackets"]]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if br:
+            out[row["symbol"]] = sorted(br, key=lambda b: b["notional_cap"])
+    return out
 
 
 def measure_clock_offset_ms(rest: BinanceRest, samples: int = 3, clock=time.time) -> dict:

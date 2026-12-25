@@ -215,3 +215,17 @@ def test_user_limits_profile_and_daily_lock(tmp_path):
     assert rd[0]["binding"] == "margin_per_trade"            # 200 USDT x 3 = 600 USDT nominal -> 0.012 BTC
     assert out["e1"] is True and out["e2"] is False and rd[-1]["decision"] == "HALT_NEW_ENTRIES"
     assert out["c"] == 1 and not eng.cache.positions_open()
+
+
+def test_entry_guard_stops_in_row_blocks_new_entry(tmp_path):
+    """Giriş koruması açık (kullanıcı dosyası): art arda 1 stop -> o coinde yeni giriş yok; kapanış serbest."""
+    (tmp_path / "settings").mkdir(exist_ok=True)
+    (tmp_path / "settings" / "entry_guards.json").write_text(json.dumps(
+        {"settings": {"enabled": True, "stops_in_row": 1, "stops_in_row_cooldown_min": 60}}))
+    prices = [50000 - i * 10 for i in range(100)]                 # düşüş: stop dolar
+    acts = [(1, "e1", lambda s: s.submit_entry(intent(stop="49800", tp="50500"))),
+            (60, "e2", lambda s: s.submit_entry(intent(ref="49400", stop="49200", tp="49900")))]
+    eng, s, out, ledger = run_engine(tmp_path, acts, prices)
+    closed = [r for r in ledger if r["t"] == "position_closed"]
+    assert closed and closed[0]["why"] == "INITIAL_STOP"
+    assert out["e1"] is True and out["e2"] is False and "ENTRY_GUARD_STOPS_IN_ROW" in s.rejected[-1][1]

@@ -103,3 +103,13 @@ def test_reduced_mode_cuts_risk_and_liquidation_buffer(tmp_path):
     assert evaluate(symbol="X", side="LONG", entry=10, stop=9.9, acct=AccountView(None), lim=L, state=unk, filters=F,
                     brackets=BR, now_ms=T0).reasons == ["ACCOUNT_STATE_UNKNOWN"]
     assert istanbul_day(T0)
+
+
+def test_parse_leverage_brackets_and_signed_only_demo():
+    from nmemobot.binance_rest import BinanceRest, RestError, parse_leverage_brackets
+    r = parse_leverage_brackets([{"symbol": "XRPUSDT", "brackets": [
+        {"bracket": 2, "notionalCap": 25000, "maintMarginRatio": 0.025, "cum": 75},
+        {"bracket": 1, "notionalCap": 5000, "maintMarginRatio": 0.01, "cum": 0}]}, {"symbol": "BOZUK"}])
+    assert list(r) == ["XRPUSDT"] and r["XRPUSDT"][0] == {"notional_cap": 5000.0, "mmr": 0.01, "maint_amount": 0.0}
+    with pytest.raises(RestError):
+        BinanceRest("MAINNET").get_signed("/x", "k", "s")

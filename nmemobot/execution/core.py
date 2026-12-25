@@ -231,6 +231,10 @@ class ExecutionCore(Strategy):
         self._limits_mtime = ("?",)
         self.limits_error: str | None = None
         self.brackets = json.loads(config.brackets_json) if config.brackets_json else {}
+        from nmemobot.risk.guards import EntryGuards
+        self.guards_path = Path(config.data_dir) / "settings" / "entry_guards.json"
+        self.guards = EntryGuards()                    # varsayılan KAPALI (eski bot; kullanıcı dosyası yoksa)
+        self._planned_risk: dict[str, tuple[float, str]] = {}   # sembol -> (planlanan risk USDT, kaynak strateji)
         self.rejected: list[tuple[EntryIntent, str]] = []
         self.roundtrip: dict | None = None          # {"s", "phase": WAIT_PRICE|OPEN|HOLD|CLOSING, "t"}
         self.modes = dict(DEFAULT_MODES)
@@ -241,13 +245,19 @@ class ExecutionCore(Strategy):
     # ---- yaşam döngüsü
     def _reload_limits(self) -> None:
         from nmemobot.risk.limits import LimitsError, effective
-        mt = tuple(p.stat().st_mtime if p.exists() else None for p in (self.risk_limits_path, self.modes_path))
+        mt = tuple(p.stat().st_mtime if p.exists() else None
+                   for p in (self.risk_limits_path, self.modes_path, self.guards_path))
         if mt == self._limits_mtime:
             return
         self._limits_mtime = mt
         try:
             lim, info = effective(self.risk_limits_path)
             self.modes = load_modes(self.modes_path)
+            from nmemobot.risk.guards import read_file, settings_from
+            gs, gerr = read_file(str(self.guards_path))
+            if gerr:
+                raise ValueError(f"entry_guards.json: {gerr}")
+            self.guards.apply(settings_from(gs or {}))
         except (LimitsError, ValueError, OSError) as e:
             # bozuk dosya: yeni giriş durur (eski ya da varsayılan limitle devam edilmez), kapanış serbest
             self.limits_error = str(e)
@@ -286,7 +296,27 @@ class ExecutionCore(Strategy):
         return AccountView(eq, poss)
 
     def _brackets_for(self, symbol: str):
-        return self.brackets.get(symbol) or self.brackets.get("*")
+        """Önce Binance'in gerçek kademeleri (Demo leverageBracket), yoksa config'teki kaynaklı varsayım."""
+        live = getattr(self, "brackets_live", None) or {}
+        return live.get(symbol) or self.brackets.get(symbol) or self.brackets.get("*")
+
+    def _fetch_brackets_bg(self) -> None:
+        """N3-06: gerçek bakım marjı kademeleri arka planda (olay döngüsü beklemez); hata -> config varsayımı kalır."""
+        import threading
+
+        def run():
+            key, sec = os.environ.get("BINANCE_DEMO_API_KEY"), os.environ.get("BINANCE_DEMO_API_SECRET")
+            if not key or not sec:
+                return
+            try:
+                from nmemobot.binance_rest import BinanceRest, parse_leverage_brackets
+                br = parse_leverage_brackets(BinanceRest("DEMO").get_signed("/fapi/v1/leverageBracket", key, sec))
+                if br:
+                    self.brackets_live = br                 # tek atama (GIL altında atomik)
+                    self._bracket_msg = f"gerçek kademeler alındı: {len(br)} sembol (Demo leverageBracket)"
+            except Exception as e:  # noqa: BLE001
+                self._bracket_msg = f"kademeler alınamadı, config varsayımı kullanılıyor: {type(e).__name__}"
+        threading.Thread(target=run, daemon=True, name="nm-brackets").start()
 
     def on_start(self) -> None:
         from nmemobot.risk.limits import import_legacy
@@ -299,7 +329,9 @@ class ExecutionCore(Strategy):
         except Exception as e:  # noqa: BLE001
             self.log.error(f"[LİMİT] eski risk ayarı aktarılamadı: {e}")
         self._reload_limits()
+        self._replay_guards()
         self._risk_update()
+        self._fetch_brackets_bg()
         self._apply_kill_switch()
         self._queue_repo_tests()
         from datetime import timedelta
@@ -336,6 +368,11 @@ class ExecutionCore(Strategy):
                           "peak": self.risk_state.peak, "mode": self.risk_state.mode})
 
     def _on_control(self, _event) -> None:
+        msg = getattr(self, "_bracket_msg", None)
+        if msg:
+            self._bracket_msg = None
+            (self.log.info if msg.startswith("gerçek") else self.log.warning)(f"[RİSK] {msg}")
+            self._ledger({"t": "brackets", "msg": msg})
         self._reload_limits()
         rr = self.control_dir / "risk" / "reset.json"
         if rr.exists():                                     # yalnız kullanıcı komutu yazar
@@ -532,10 +569,12 @@ class ExecutionCore(Strategy):
             flt = Filters(float(inst.size_increment.as_decimal()), float(mq),
                           float(inst.min_notional.as_decimal()) if inst.min_notional else None,
                           float(inst.max_quantity.as_decimal()) if inst.max_quantity else float("inf"))
+            now_ms = self.clock.timestamp_ns() // 1_000_000
+            gb = self.guards.blocked(it.symbol, now_ms, it.source) if self.guards.enabled else None
             dec = evaluate(symbol=it.symbol, side=it.side, entry=float(it.ref_price), stop=float(it.stop_price),
                            acct=av, lim=self.limits, state=self.risk_state, filters=flt,
-                           brackets=self._brackets_for(it.symbol), now_ms=self.clock.timestamp_ns() // 1_000_000,
-                           existing_symbols={p.symbol for p in av.positions})
+                           brackets=self._brackets_for(it.symbol), now_ms=now_ms,
+                           existing_symbols={p.symbol for p in av.positions}, guard_block=gb)
             self._ledger({"t": "risk_decision", "s": it.symbol, "side": it.side, "src": it.source,
                           "decision": dec.decision, "reasons": dec.reasons, "qty": dec.quantity,
                           "binding": dec.detail.get("binding"), "equity": dec.detail.get("equity"),
@@ -562,6 +601,7 @@ class ExecutionCore(Strategy):
                           tp_trigger_type=TriggerType.MARK_PRICE)
             else:
                 raise IntentRejected("hedef (take_profit) zorunlu: OUO çift olmadan giriş yok")
+            self._planned_risk[it.symbol] = (float(dec.detail.get("planned_risk_usdt") or 0), it.source)
             bracket = mark_price_stop(self.order_factory.bracket(**kw))
             if self.cache.quote_tick(iid) is None:
                 self.subscribe_quote_ticks(iid)             # N2-10: doluş anındaki mainnet fiyatı için
@@ -608,9 +648,49 @@ class ExecutionCore(Strategy):
         self.log.warning(f"[RİSK REDDİ] {event.client_order_id}: {event.reason}")
         self._ledger({"t": "order_denied", "order": str(event.client_order_id), "why": str(event.reason)})
 
+    def close_reason(self, event) -> str:
+        """Kapanış nedeni (giriş korumaları için, eski botun adlandırmasıyla)."""
+        o = self.cache.order(event.closing_order_id) if event.closing_order_id else None
+        tags = " ".join(o.tags or []) if o is not None else ""
+        if "KORUMASIZ" in tags:
+            return "PROTECTION_FAILED"
+        if "ELLE" in tags or "MANUEL" in tags:
+            return "MANUAL_CLOSE"
+        if o is not None and o.order_type == OrderType.STOP_MARKET:
+            return "INITIAL_STOP"
+        if o is not None and o.order_type == OrderType.TRAILING_STOP_MARKET:
+            return "TRAILING_STOP"
+        if o is not None and o.order_type == OrderType.MARKET_IF_TOUCHED:
+            return "TARGET"
+        return "OTHER:" + tags
+
     def on_position_closed(self, event) -> None:
-        self._ledger({"t": "position_closed", "s": event.instrument_id.symbol.value,
+        sym = event.instrument_id.symbol.value.removesuffix("-PERP")
+        why = self.close_reason(event)
+        net = float(event.realized_pnl.as_decimal()) if event.realized_pnl is not None else None
+        risk, src = self._planned_risk.pop(sym, (None, None))
+        t_ms = self.clock.timestamp_ns() // 1_000_000
+        self.guards.on_close(sym, t_ms, why, net, strategy=src, key=str(event.position_id), risk_usdt=risk)
+        self._ledger({"t": "position_closed", "s": event.instrument_id.symbol.value, "sym": sym, "why": why,
+                      "net": net, "risk_usdt": risk, "src": src, "at_ms": t_ms, "pos": str(event.position_id),
                       "realized_pnl": str(event.realized_pnl), "duration_ns": event.duration_ns})
+
+    def _replay_guards(self) -> None:
+        """Yeniden başlatmada giriş koruması sayaçları işlem defterinden yeniden kurulur (son 3 gün)."""
+        recs = []
+        for f in sorted(self.ledger_dir.glob("trades_*.jsonl"))[-2:] if self.ledger_dir.exists() else []:
+            for ln in f.read_text(encoding="utf-8").splitlines():
+                try:
+                    r = json.loads(ln)
+                except ValueError:
+                    continue
+                if r.get("t") == "position_closed" and r.get("at_ms"):
+                    recs.append(r)
+        cutoff = self.clock.timestamp_ns() // 1_000_000 - 3 * 86_400_000
+        for r in recs:
+            if r["at_ms"] >= cutoff:
+                self.guards.on_close(r["sym"], r["at_ms"], r["why"], r.get("net"), strategy=r.get("src"),
+                                     key=r.get("pos"), risk_usdt=r.get("risk_usdt"))
 
     def _ledger(self, rec: dict) -> None:
         rec = {"at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ"), **rec}

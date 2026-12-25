@@ -158,7 +158,8 @@ def reserved(acct: AccountView, cost_ratio: float, leverage: int) -> dict:
 
 def evaluate(*, symbol: str, side: str, entry: float, stop: float, acct: AccountView, lim: dict, state: RiskState,
              filters: Filters | None, brackets: list | None, costs: dict | None = None, now_ms: int,
-             existing_symbols: set[str] | None = None, news_ok: bool = True) -> Decision:
+             existing_symbols: set[str] | None = None, news_ok: bool = True,
+             guard_block: tuple | None = None) -> Decision:
     reasons: list[str] = []
     if state.dd_lock is not None:
         reasons.append("DRAWDOWN_LOCK")
@@ -183,6 +184,8 @@ def evaluate(*, symbol: str, side: str, entry: float, stop: float, acct: Account
     res = reserved(acct, c["cost_ratio"] if c else 0.0, lev)
     if res["slots"] >= lim["max_positions"]:
         reasons.append("POSITION_LIMIT")
+    if guard_block is not None:                             # giriş korumaları (guards.py): yalnız YENİ girişi engeller
+        reasons.append("ENTRY_GUARD_" + guard_block[0])
     if reasons:
         return Decision("REJECT", sorted(set(reasons)), detail={"equity": eq, "reserved_before": res})
     rpt, trr = lim["risk_per_trade_pct"], lim["total_reserved_risk_pct"]

@@ -236,15 +236,15 @@
     "id": "N3-05",
     "task": "Giriş korumaları (varsayılan kullanıcının son ayarı)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR",
-    "note": "eski risk_agent/guards.py (varsayılan kapalı) TAŞI kalan"
+    "status": "TAMAM (test)",
+    "note": "risk_agent/guards.py TAŞI (mantık aynı); data/settings/entry_guards.json (yoksa eski varsayılan: KAPALI); kapanış nedeni Nautilus kapanış emrinden; sayaçlar yeniden başlatmada işlem defterinden kurulur"
    },
    {
     "id": "N3-06",
     "task": "Nautilus RiskEngine sınırları",
     "kind": "HAZIR",
-    "status": "KISMİ",
-    "note": "kill switch -> Nautilus RiskEngine REDUCING; emir yolu kapalıyken HALTED. Gerçek bakım marjı kademeleri (Demo leverageBracket, imzalı) KALAN; şimdilik config'te kaynağı yazılı muhafazakâr varsayım"
+    "status": "TAMAM (test)",
+    "note": "gerçek bakım marjı kademeleri Demo /fapi/v1/leverageBracket (imzalı, arka planda); alınamazsa config'teki kaynaklı varsayım; kill switch -> RiskEngine REDUCING"
    },
    {
     "id": "N3-07",
