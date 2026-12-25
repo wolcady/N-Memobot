@@ -170,3 +170,49 @@ def test_repo_test_runs_once(tmp_path):
     eng, s, out, ledger = run_engine(tmp_path, [], [50000.0] * 120, repo_tests=str(f))
     done = json.loads((tmp_path / "ledger" / "tests_done.json").read_text())
     assert done["RT-T1"]["result"] == "PASS"
+
+
+def test_unprotected_own_position_is_closed(tmp_path):
+    from nmemobot.execution import core
+    core.PROTECT_GRACE_S = 5
+    inst = TestInstrumentProvider.btcusdt_perp_binance()
+
+    def naked(s):                     # koruma emri olmadan giriş (ör. Binance koşullu emri reddetti)
+        o = s.order_factory.market(inst.id, core.OrderSide.BUY, inst.make_qty(0.01))
+        s.submit_order(o)
+        return True
+    eng, s, out, ledger = run_engine(tmp_path, [(1, "n", naked)], [50000.0] * 40)
+    assert not eng.cache.positions_open()
+    assert any(r["t"] == "unprotected_close" for r in ledger)
+
+
+def test_operator_confirm_and_manual_trade(tmp_path):
+    from nmemobot.execution.core import (APPROVE_DIR, INTENT_DIR, PENDING_DIR, intent_to_json, save_limits,
+                                         write_request)
+    save_limits(tmp_path / "settings" / "limits.json", LIM, by="test", modes={"operator_confirm": True})
+
+    def approve(s):
+        pend = sorted((s.control_dir / PENDING_DIR).glob("*.json"))
+        write_request(s.control_dir, APPROVE_DIR, pend[0].stem, {"by": "test"})
+        return pend[0].stem
+    acts = [(1, "e", lambda s: s.submit_entry(intent())),          # strateji niyeti -> bekler
+            (3, "ap", approve),                                     # onay -> gönderilir
+            (10, "c", lambda s: s.close_symbol(None, "TEST")),
+            (12, "m", lambda s: write_request(s.control_dir, INTENT_DIR, "m1",
+                                              {**intent_to_json(intent()), "source": "MANUEL"}))]
+    eng, s, out, ledger = run_engine(tmp_path, acts, [50000.0] * 40)
+    kinds = [r["t"] for r in ledger]
+    assert out["e"] is False and "intent_pending" in kinds and "intent_approved" in kinds
+    assert kinds.count("entry_submitted") == 2 and "manual_intent" in kinds          # onaylı + elle işlem
+
+
+def test_fill_slippage_vs_reference():
+    from nmemobot.execution.core import fill_vs_reference
+
+    class Q:
+        def __init__(self, b, a):
+            from nautilus_trader.model.objects import Price
+            self.bid_price, self.ask_price = Price.from_str(b), Price.from_str(a)
+    assert fill_vs_reference("BUY", D("100.1"), Q("99.9", "100.0"))["slip_bps"] == 10.0      # aleyhte
+    assert fill_vs_reference("SELL", D("99.9"), Q("100.0", "100.1"))["slip_bps"] == 10.0
+    assert fill_vs_reference("BUY", D("100"), None) == {"ref": "UNRATED"}

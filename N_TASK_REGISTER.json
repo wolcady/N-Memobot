@@ -156,15 +156,15 @@
     "id": "N2-04",
     "task": "Başlangıç mutabakatı senaryoları",
     "kind": "HAZIR",
-    "status": "BEKLİYOR",
-    "note": "Bekçi güncellemesi öncesi güvenli an kontrolü (uçuşta emir yok) burada eklenecek (N0-06'dan devredildi)."
+    "status": "TAMAM (test)",
+    "note": "Nautilus açılış mutabakatı + korumasız pozisyon bekçisi: kendi pozisyonu 30 sn'den uzun reduce-only stopsuz -> kapatılır (unprotected_close)"
    },
    {
     "id": "N2-05",
     "task": "Dış pozisyon politikası",
     "kind": "YENİ",
-    "status": "BEKLİYOR",
-    "note": "Hedef PC ilk çalıştırması: Demo'da INITUSDT pozisyonu vardı (marj ~91 USDT; 20:09:42'de kullanıcı elle kapattı). Mutabakat 'succeeded' dedi ama instrument yüklü olmadığından Portfolio '0 open positions' gösterdi -> dış pozisyon görünmez kalıyor. N2-05: hesaptaki tüm pozisyonların instrument'ı yüklenmeli ve gösterilmeli. Not AÇIK kalır (kullanıcı, 24.12.2026)."
+    "status": "TAMAM (test)",
+    "note": "Dış pozisyon: varsayılan REPORT (izle, kayıt, o coinde yeni giriş yok); limits.json modes.external_policy=CLOSE ile kapatılır"
    },
    {
     "id": "N2-06",
@@ -184,19 +184,22 @@
     "id": "N2-08",
     "task": "Kısmi dolum, idempotency, kesinti senaryoları (EXEC-005 kalan)",
     "kind": "HAZIR+test",
-    "status": "BEKLİYOR"
+    "status": "KISMİ",
+    "note": "çift giriş: açık pozisyon ya da bekleyen/yolda emir varken giriş reddi; kısmi dolumda OUO miktar güncellemesi Nautilus contingency yöneticisinde (Demo'da gözlenecek); kesinti: açılış mutabakatı + bekçi"
    },
    {
     "id": "N2-09",
     "task": "Manuel Teyit / Add Trade (operatör onayı modu + elle işlem, Risk'ten geçer)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "note": "Manuel Teyit: modes.operator_confirm=true -> strateji niyeti control/pending, 'onayla KİMLİK' ile gönderilir; Add Trade: 'islem-ekle' (Risk/limitlerden geçer, korumalı); UI-V2 aynı dosyaları yazacak"
    },
    {
     "id": "N2-10",
     "task": "Demo doluş gerçekçiliği: mainnet defterine göre kayma ölçümü -> backtest maliyet modeli",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (kayıt)",
+    "note": "her doluşta aynı anın mainnet bid/ask'ı ve slip_bps işlem defterine; strateji başına dağılım raporu N5/EXEC"
    }
   ],
   "N3": [

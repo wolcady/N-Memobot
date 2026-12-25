@@ -310,6 +310,38 @@ def cmd_limit(args) -> int:
     return 0
 
 
+def cmd_islem_ekle(args) -> int:
+    """N2-09 Add Trade: elle işlem isteği (Risk'ten ve limitlerden geçer; korumalı açılır)."""
+    from datetime import datetime, timezone
+    from nmemobot.execution.core import INTENT_DIR, write_request
+    s = _settings(args)
+    payload = {"symbol": args.sembol.upper(), "side": args.yon.upper(), "ref_price": args.fiyat, "stop_price": args.stop,
+               "take_profit": args.hedef, "risk_usdt": args.risk, "source": "MANUEL", "reason": args.neden or ""}
+    f = write_request(s.paths.data_dir / "control", INTENT_DIR,
+                      f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S}_{payload['symbol']}", payload)
+    print(f"elle işlem isteği yazıldı: {f.name} (sonuç: data/ledger)")
+    return 0
+
+
+def cmd_onayla(args) -> int:
+    """N2-09 Manuel Teyit: bekleyen niyetleri listele / onayla."""
+    from nmemobot.execution.core import APPROVE_DIR, PENDING_DIR, write_request
+    s = _settings(args)
+    d = s.paths.data_dir / "control" / PENDING_DIR
+    pend = sorted(p.stem for p in d.glob("*.json")) if d.exists() else []
+    if not args.kimlik:
+        print("Onay bekleyen:" if pend else "Onay bekleyen niyet yok.")
+        for p in pend:
+            print(" ", p)
+        return 0
+    if args.kimlik not in pend:
+        print(f"[HATA] bekleyen niyet yok: {args.kimlik}")
+        return 2
+    write_request(s.paths.data_dir / "control", APPROVE_DIR, args.kimlik, {"by": "KULLANICI:cli"})
+    print(f"onaylandı: {args.kimlik}")
+    return 0
+
+
 def cmd_kapat(args) -> int:
     from nmemobot.execution.core import request_close
     s = _settings(args)
@@ -387,6 +419,18 @@ def main(argv=None) -> int:
     kp = sub.add_parser("kill-switch")
     kp.add_argument("islem", choices=["ac", "kapat", "durum"])
     kp.set_defaults(fn=cmd_kill)
+    ip = sub.add_parser("islem-ekle")
+    ip.add_argument("sembol")
+    ip.add_argument("yon", choices=["LONG", "SHORT", "long", "short"])
+    ip.add_argument("--fiyat", required=True, help="referans giriş fiyatı")
+    ip.add_argument("--stop", required=True)
+    ip.add_argument("--hedef", required=True)
+    ip.add_argument("--risk", required=True, help="stop'ta kaybedilecek USDT")
+    ip.add_argument("--neden", default="")
+    ip.set_defaults(fn=cmd_islem_ekle)
+    op = sub.add_parser("onayla")
+    op.add_argument("kimlik", nargs="?")
+    op.set_defaults(fn=cmd_onayla)
     lp = sub.add_parser("limit")
     lp.add_argument("ayar", nargs="*", help="ör. max_order_notional_usdt=100 leverage=5")
     lp.set_defaults(fn=cmd_limit)
