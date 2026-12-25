@@ -163,7 +163,7 @@ def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
         ))
 
     strategies = []
-    if settings.orders_enabled and shard == 0:                  # stratejiler yalnız ana süreçte (niyet -> ExecutionCore)
+    if settings.orders_enabled and settings.execution.strategies_enabled and shard == 0:   # stratejiler ana süreçte
         actors.append(ImportableActorConfig(
             actor_path="nmemobot.strategies.host:StrategyHost",
             config_path="nmemobot.strategies.host:StrategyHostConfig",
