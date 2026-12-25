@@ -27,11 +27,12 @@ from nautilus_trader.common.actor import Actor
 from nautilus_trader.config import ActorConfig
 from nautilus_trader.model.data import Bar, BarType, DataType, QuoteTick, TradeTick
 from nautilus_trader.model.enums import BookType
-from nautilus_trader.model.identifiers import InstrumentId, Venue
+from nautilus_trader.model.identifiers import ClientId, InstrumentId, Venue
 
 NS = 1_000_000_000
 MS = 1_000_000
-LAG_BUCKETS_MS = (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000)   # son kova: > 5000
+BINANCE = ClientId("BINANCE")   # özel veri (mark+funding) client_id'siz yönlendirilmez (25.12.2026 hedef PC)
+LAG_BUCKETS_MS = (1, 2, 5, 10, 20, 50, 100, 200, 300, 500, 750, 1000, 2000, 5000)   # son kova: > 5000
 
 
 class MarketDataConfig(ActorConfig, frozen=True):
@@ -293,7 +294,7 @@ class MarketData(Actor):
         if cfg.trade_ticks:
             self.subscribe_trade_ticks(iid)
         if cfg.mark_prices:
-            self.subscribe_data(DataType(BinanceFuturesMarkPriceUpdate, metadata={"instrument_id": iid}))
+            self.subscribe_data(DataType(BinanceFuturesMarkPriceUpdate, metadata={"instrument_id": iid}), client_id=BINANCE)
         if cfg.order_book:
             self.subscribe_order_book_deltas(iid, book_type=BookType.L2_MBP, depth=cfg.book_depth,
                                              params={"update_speed": cfg.book_speed_ms})
@@ -312,7 +313,8 @@ class MarketData(Actor):
             if cfg.trade_ticks:
                 self.unsubscribe_trade_ticks(st.iid)
             if cfg.mark_prices:
-                self.unsubscribe_data(DataType(BinanceFuturesMarkPriceUpdate, metadata={"instrument_id": st.iid}))
+                self.unsubscribe_data(DataType(BinanceFuturesMarkPriceUpdate, metadata={"instrument_id": st.iid}),
+                                     client_id=BINANCE)
             if cfg.order_book:
                 self.unsubscribe_order_book_deltas(st.iid)
         except Exception as e:
@@ -420,8 +422,10 @@ class MarketData(Actor):
                 self._counts["missing_trades"] += miss
                 self._event("agg_gap", s=st.iid.symbol.value, missing=miss, after_id=st.last_trade_id,
                             loop_lag_ms=round(self._last_loop_lag_ms, 1))
-            if st.last_trade_id is None or tid > st.last_trade_id:
-                st.last_trade_id = tid
+            if st.last_trade_id is not None and tid <= st.last_trade_id:
+                self._counts["dups_trades"] = self._counts.get("dups_trades", 0) + 1
+                return                                                        # tekrar: hacme ikinci kez eklenmez
+            st.last_trade_id = tid
         if not st.first_trade_ns:
             st.first_trade_ns = tick.ts_event
         step = self._recon_step
@@ -574,14 +578,19 @@ class MarketData(Actor):
                     start = st.stale.pop(kind)
                     self._event("stale_end", s=st.iid.symbol.value, stream=kind, duration_s=round((now - start) / NS, 1))
         if newly:
-            n_stale = sum(1 for st in eligible if st.stale)
-            frac = n_stale / max(1, len(eligible))
-            cause = ("LOCAL" if self._last_loop_lag_ms > 1000 else "CONNECTION" if frac >= 0.8 else "SYMBOL")
+            # neden akış türü başına: aynı türde coinlerin >= %80'i bayatsa bağlantı (25.12.2026: hiç gelmeyen mark
+            # akışı her coini 'bayat' gösterip her olayı CONNECTION'a yazıyordu)
+            by_kind = {k: sum(1 for st in eligible if k in st.stale) for k in {kd for _, kd in newly}}
+            causes = {}
+            for k, n in by_kind.items():
+                frac = n / max(1, len(eligible))
+                causes[k] = "LOCAL" if self._last_loop_lag_ms > 1000 else "CONNECTION" if frac >= 0.8 else "SYMBOL"
             for st, kind in newly:
                 self._counts["stale_events"] += 1
-                self._event("stale_start", s=st.iid.symbol.value, stream=kind, cause=cause,
-                            stale_symbols=n_stale, of=len(eligible), loop_lag_ms=round(self._last_loop_lag_ms, 1))
-            self.log.warning(f"[BAYAT] {len(newly)} akış (neden tahmini {cause}; {n_stale}/{len(eligible)} coin)")
+                self._event("stale_start", s=st.iid.symbol.value, stream=kind, cause=causes[kind],
+                            stale_symbols=by_kind[kind], of=len(eligible), loop_lag_ms=round(self._last_loop_lag_ms, 1))
+            summ = ", ".join(f"{k} {by_kind[k]}/{len(eligible)} {causes[k]}" for k in sorted(by_kind))
+            self.log.warning(f"[BAYAT] {len(newly)} akış ({summ})")
 
     # ================================================================== ölçüm / çıktı
     def _measure_resources(self) -> None:
@@ -602,6 +611,14 @@ class MarketData(Actor):
     def _minute_metrics(self) -> None:
         bl = self._bar_lags
         self._bar_lags = []
+        c = self._counts
+        prev = getattr(self, "_prev_counts", {})
+        self._prev_counts = dict(c)
+        d = {k: c.get(k, 0) - prev.get(k, 0) for k in ("quotes", "trades", "marks", "books", "bars")}
+        n_stale = sum(1 for st in self.syms.values() if st.stale)
+        self.log.info(f"[ÖZET] {len(self.syms)} coin | dk: tik {d['quotes'] + d['trades']} mark {d['marks']} defter "
+                      f"{d['books']} mum {d['bars']} | döngü maks {self._loop_lag.max:.0f} ms | bayat coin {n_stale} | "
+                      f"RAM {self.res.get('rss_mb')} MB")
         self._metric({"t": "min", "at": _iso(self.clock.timestamp_ns()), "symbols": len(self.syms),
                       "loop_lag": self._loop_lag.snapshot_reset(), "tick_lag": self._tick_lag.snapshot_reset(),
                       "bars": len(bl), "counts": dict(self._counts), **self.res,

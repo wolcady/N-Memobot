@@ -208,10 +208,41 @@ def cmd_gecmis(args) -> int:
     return 0 if not r["errors"] else 1
 
 
+def _live_performance() -> str:
+    """Canlı süreç verimlilik çekirdeğine/kısılmaya itilmesin (MQTP_DONANIM: ana döngü P çekirdeğinde kalmalı).
+    25.12.2026 hedef PC: olay döngüsü sürekli 500-900 ms geride; Windows 11 arka plandaki konsol sürecini EcoQoS ile
+    kısıp E çekirdeğine atabiliyor.  Güç kısıtlamasından çıkış (EXECUTION_SPEED) + ABOVE_NORMAL öncelik.
+    Tek iş parçacığı; 28 iş parçacıklı makinede ön plan kullanımını etkilemez."""
+    if sys.platform != "win32":
+        return "yok (Windows değil)"
+    out = []
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class _PPTS(ctypes.Structure):
+            _fields_ = [("Version", wintypes.ULONG), ("ControlMask", wintypes.ULONG), ("StateMask", wintypes.ULONG)]
+
+        st = _PPTS(1, 0x1, 0x0)       # PROCESS_POWER_THROTTLING_EXECUTION_SPEED: kontrol bizde, durum kapalı
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        ok = k32.SetProcessInformation(k32.GetCurrentProcess(), 4, ctypes.byref(st), ctypes.sizeof(st))
+        out.append("güç kısıtlaması kapalı" if ok else f"güç kısıtlaması değiştirilemedi ({ctypes.get_last_error()})")
+    except Exception as e:  # noqa: BLE001
+        out.append(f"güç kısıtlaması: {e}")
+    try:
+        import psutil
+        psutil.Process().nice(psutil.ABOVE_NORMAL_PRIORITY_CLASS)
+        out.append("öncelik ABOVE_NORMAL")
+    except Exception as e:  # noqa: BLE001
+        out.append(f"öncelik: {e}")
+    return ", ".join(out)
+
+
 def cmd_calistir(args) -> int:
     from nmemobot.node import build_node, load_demo_credentials
 
     s = _settings(args)
+    print(f"Süreç: {_live_performance()}")
     masked = load_demo_credentials(s)
     print(f"N-Memobot N0 | veri={s.binance.data_environment} emir={s.binance.exec_environment} "
           f"anahtar={masked} | emir KAPALI | durdurmak için Ctrl+C")

@@ -112,8 +112,9 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
             mx = max(mx, h.get("max_ms") or 0)
         if counts is None:
             return {"n": 0, "p95_ms": None, "max_ms": None}
-        return {"n": sum(counts), "p50_ms": hist_pct(buckets, counts, 50), "p95_ms": hist_pct(buckets, counts, 95),
-                "p99_ms": hist_pct(buckets, counts, 99), "max_ms": round(mx, 1)}
+        cap = lambda v: min(v, round(mx, 1)) if v is not None and mx > 0 else v     # kova üst sınırı ölçülen maksimumu aşamaz
+        return {"n": sum(counts), "p50_ms": cap(hist_pct(buckets, counts, 50)), "p95_ms": cap(hist_pct(buckets, counts, 95)),
+                "p99_ms": cap(hist_pct(buckets, counts, 99)), "max_ms": round(mx, 1)}
 
     loop, tick = merge("loop_lag"), merge("tick_lag")
     rss = [m["rss_mb"] for m in mins if m.get("rss_mb") is not None]

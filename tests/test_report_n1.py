@@ -5,10 +5,10 @@ from nmemobot.report_n1 import build_report, format_report, hist_pct, pct
 B = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
 
 
-def mk_min(at, loop_counts, rss=800, syms=100, pending=0, recon=(0, 0)):
+def mk_min(at, loop_counts, mx=3.0, rss=800, syms=100, pending=0, recon=(0, 0)):
     return {"t": "min", "at": at, "symbols": syms, "rss_mb": rss, "cpu_pct": 5.0, "pending_gaps": pending,
             "counts": {"recon_total": recon[0], "recon_match": recon[1]},
-            "loop_lag": {"n": sum(loop_counts), "max_ms": 3.0, "buckets_ms": B, "counts": loop_counts},
+            "loop_lag": {"n": sum(loop_counts), "max_ms": mx, "buckets_ms": B, "counts": loop_counts},
             "tick_lag": {"n": 10, "max_ms": 1.0, "buckets_ms": B, "counts": [10] + [0] * 12}}
 
 
@@ -31,8 +31,8 @@ def test_report_pass_and_insufficient_window():
 
 
 def test_report_fails_and_no_data():
-    recs = [mk_min("2026-12-25T00:00:00Z", [0] * 9 + [60, 0, 0, 0], rss=5000, syms=40, pending=3),
-            mk_min("2026-12-26T00:00:00Z", [0] * 9 + [60, 0, 0, 0], rss=5000, syms=40, pending=3)]
+    recs = [mk_min("2026-12-25T00:00:00Z", [0] * 9 + [60, 0, 0, 0], mx=900.0, rss=5000, syms=40, pending=3),
+            mk_min("2026-12-26T00:00:00Z", [0] * 9 + [60, 0, 0, 0], mx=900.0, rss=5000, syms=40, pending=3)]
     rep = build_report(recs, hours=24)
     a = rep["acceptance"]
     assert a["olay döngüsü P95 < 500 ms"] == "KALDI" and a["canlı RAM <= 4 GB"] == "KALDI"

@@ -390,3 +390,12 @@ def test_actors_do_not_shadow_component_methods():
         for n in names:
             if n.startswith("_") and not n.startswith("__"):
                 assert f"self.{n} =" not in src, f"{mod.__name__}: self.{n} Actor üyesini gölgeliyor"
+
+
+def test_mark_subscription_has_client_id():
+    """25.12.2026: subscribe_data client_id'siz -> 'client_id or instrument_id need to be specified', mark hiç gelmedi."""
+    import inspect
+    from nmemobot.actors import market_data
+    src = inspect.getsource(market_data)
+    assert src.count("BinanceFuturesMarkPriceUpdate, metadata") == 2
+    assert src.count("client_id=BINANCE") >= 2
