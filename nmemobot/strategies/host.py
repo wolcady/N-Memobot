@@ -60,6 +60,7 @@ class StrategyHostConfig(ActorConfig, frozen=True):
     data_dir: str = "data"
     settings_import_from: str | None = None
     warmup_extra_bars: int = 5
+    allowed: tuple[str, ...] | None = None       # Demo'da çalışmasına izin verilen stratejiler (None = taşınmış hepsi)
 
 
 class StrategyHost(Actor):
@@ -104,6 +105,9 @@ class StrategyHost(Actor):
                 continue
             if sid not in PORTED:
                 self.log.warning(f"[STRATEJİ] {sid} aktif ama henüz taşınmadı (N4): çalışmıyor")
+                continue
+            if self.config.allowed is not None and sid not in self.config.allowed:
+                self.log.info(f"[STRATEJİ] {sid} aktif ama Demo izin listesinde değil (orders.execution.strategies_allowed)")
                 continue
             tf = cfg.get("timeframe", "15m")
             if tf not in TIMEFRAMES:

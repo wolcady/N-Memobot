@@ -168,7 +168,8 @@ def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
             actor_path="nmemobot.strategies.host:StrategyHost",
             config_path="nmemobot.strategies.host:StrategyHostConfig",
             config={"data_dir": str(settings.paths.data_dir),
-                    "settings_import_from": settings.execution.strategy_import_from},
+                    "settings_import_from": settings.execution.strategy_import_from,
+                    "allowed": list(settings.execution.strategies_allowed)},
         ))
     if settings.orders_enabled and shard == 0:                  # emir kapısı yalnız ana süreçte
         ex = settings.execution

@@ -97,6 +97,7 @@ class ExecutionSettings:
     risk_import_from: str | None = None      # ilk açılış: eski botun risk_limits.json'u (aynen aktarılır)
     strategy_import_from: str | None = None  # ilk açılış: eski botun strategy_settings.json'u (aynen aktarılır)
     strategies_enabled: bool = False         # StrategyHost (stratejiler Demo'da işlem açar); ROUND_TRIP sonrası açılır
+    strategies_allowed: tuple = ()           # Demo izin listesi (boş = hiçbiri); kullanıcı onayıyla genişler
     brackets: dict = field(default_factory=dict)   # bakım marjı kademeleri {"SEMBOL"|"*": [...], "_source": "..."}
 
 
@@ -275,6 +276,7 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
     ex = ExecutionSettings(risk_import_from=ex_raw.pop("risk_import_from", None),
                            strategy_import_from=ex_raw.pop("strategy_import_from", None),
                            strategies_enabled=bool(ex_raw.pop("strategies_enabled", False)),
+                           strategies_allowed=tuple(ex_raw.pop("strategies_allowed", None) or ()),
                            brackets=dict(ex_raw.pop("brackets", None) or {}))
     _no_leftovers(ex_raw, "orders.execution")
     for k, v in ex.brackets.items():
