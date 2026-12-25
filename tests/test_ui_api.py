@@ -220,3 +220,19 @@ def test_news_gate_groups_and_tuning_endpoints(api, tmp_path):
     st = get(api, "/api/strategies")
     s17 = next(i for i in st["items"] if i["strategy_id"] == "S17_COINTEGRATION_PAIRS")
     assert "taşınmadı" not in (s17["unavailable_reason"] or "")
+
+
+def test_risk_policy_get_save_user_only(api, tmp_path):
+    code, v = api.handle("GET", "/api/risk/policy", {}, None, True, False)
+    assert code == 200 and v["settings"]["mode"] == "OFF" and v["error"] is None
+    code, r = api.handle("POST", "/api/risk/policy", {}, {"settings": {"mode": "SHADOW", "weekly_loss_limit_pct": 4}}, True, False)
+    assert code == 200 and len(r["changes"]) == 2
+    code, r = api.handle("POST", "/api/risk/policy", {}, {"settings": {"weekly_loss_limit_pct": 8}}, True, False)
+    assert code == 400 and "not" in r["error"]                       # gevşetme: onay + not zorunlu
+    code, r = api.handle("POST", "/api/risk/policy", {}, {"settings": {"weekly_loss_limit_pct": 8}, "confirm": True,
+                                                          "note": "test aşaması"}, True, False)
+    assert code == 200 and r["changes"][0]["direction"] == "INCREASE"
+    code, r = api.handle("POST", "/api/risk/policy", {}, {"settings": {"es_limit_pct": 0.01}}, True, False)
+    assert code == 400                                                # aralık dışı
+    code, v = api.handle("GET", "/api/risk/policy", {}, None, True, False)
+    assert v["version"] == 2 and v["history"][-1]["by"] == "KULLANICI:ui"

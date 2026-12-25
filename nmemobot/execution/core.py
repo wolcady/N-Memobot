@@ -267,6 +267,12 @@ class ExecutionCore(GroupMixin, Strategy):
         from nmemobot.risk.guards import EntryGuards
         self.guards_path = Path(config.data_dir) / "settings" / "entry_guards.json"
         self.guards = EntryGuards()                    # varsayılan KAPALI (eski bot; kullanıcı dosyası yoksa)
+        from nmemobot.risk.policy_ext import DEFAULTS as _PD, PolicyState
+        self.policy_path = Path(config.data_dir) / "settings" / "risk_policy.json"   # RISK: genişletilmiş politika
+        self.policy: dict = dict(_PD)                  # varsayılan OFF; yalnız kullanıcı (UI) değiştirir
+        self.policy_state = PolicyState(Path(config.data_dir) / "risk" / "policy_state.json")
+        self._policy_metrics: dict | None = None
+        self._policy_last_ms = 0
         self._planned_risk: dict[str, tuple[float, str]] = {}   # sembol -> (planlanan risk USDT, kaynak strateji)
         self._pending_reverse: dict[str, tuple[EntryIntent, int]] = {}
         self._trailed: set[str] = set()
@@ -289,7 +295,7 @@ class ExecutionCore(GroupMixin, Strategy):
     def _reload_limits(self) -> None:
         from nmemobot.risk.limits import LimitsError, effective
         mt = tuple(p.stat().st_mtime if p.exists() else None
-                   for p in (self.risk_limits_path, self.modes_path, self.guards_path))
+                   for p in (self.risk_limits_path, self.modes_path, self.guards_path, self.policy_path))
         if mt == self._limits_mtime:
             return
         self._limits_mtime = mt
@@ -301,6 +307,16 @@ class ExecutionCore(GroupMixin, Strategy):
             if gerr:
                 raise ValueError(f"entry_guards.json: {gerr}")
             self.guards.apply(settings_from(gs or {}))
+            from nmemobot.risk.policy_ext import read as _pread
+            pol, _pm, perr = _pread(self.policy_path)
+            if perr:
+                raise ValueError(f"risk_policy.json: {perr}")
+            if pol != self.policy:
+                self._ledger({"t": "risk_policy", **pol})
+                self.log.info(f"[RİSK POLİTİKASI] mod {pol['mode']}: haftalık {pol['weekly_loss_limit_pct']}, aylık "
+                              f"{pol['monthly_loss_limit_pct']}, VaR {pol['var_limit_pct']}, ES {pol['es_limit_pct']}, "
+                              f"korelasyon {pol['corr_threshold']}/{pol['max_correlated_positions']}")
+            self.policy = pol
         except (LimitsError, ValueError, OSError) as e:
             # bozuk dosya: yeni giriş durur (eski ya da varsayılan limitle devam edilmez), kapanış serbest
             self.limits_error = str(e)
@@ -411,6 +427,42 @@ class ExecutionCore(GroupMixin, Strategy):
             lvl(f"[RİSK] {code} (özsermaye {av.equity})")
             self._ledger({"t": "risk_state", "code": code, "equity": av.equity, "day_start": self.risk_state.day_start,
                           "peak": self.risk_state.peak, "mode": self.risk_state.mode})
+        now_ms = self.clock.timestamp_ns() // 1_000_000
+        for code in self.policy_state.update(av.equity, now_ms, self.policy):
+            lvl = self.log.error if code.endswith("_LOSS_LIMIT") else self.log.info
+            lvl(f"[RİSK POLİTİKASI] {code} (mod {self.policy['mode']}, özsermaye {av.equity})")
+            self._ledger({"t": "risk_policy_state", "code": code, "mode": self.policy["mode"], "equity": av.equity,
+                          **self.policy_state.view(av.equity)})
+        if self.policy["mode"] != "OFF" and now_ms - self._policy_last_ms >= 60_000:
+            self._policy_last_ms = now_ms
+            try:
+                self._policy_metrics = self._policy_eval(None, av, now_ms)["metrics"]
+            except Exception as e:  # noqa: BLE001 — ölçüm hatası kararı durdurmaz, kayda geçer
+                self._policy_metrics = {"at_ms": now_ms, "error": type(e).__name__}
+
+    # ---- RISK genişletilmiş politika (risk.policy_ext; ikinci motor değil, onay sonrası ek kural)
+    def _policy_rets(self, symbols) -> dict:
+        from nautilus_trader.model.data import BarType
+        from nmemobot.risk.policy_ext import log_returns
+        out = {}
+        for sym in symbols:
+            try:
+                bars = self.cache.bars(BarType.from_str(f"{sym}-PERP.BINANCE-15-MINUTE-LAST-EXTERNAL")) or []
+            except Exception:  # noqa: BLE001
+                bars = []
+            out[sym] = log_returns([(b.ts_event // 1_000_000, float(b.close)) for b in bars])
+        return out
+
+    def _policy_eval(self, cand: dict | None, av, now_ms: int) -> dict:
+        from nmemobot.risk.policy_ext import check
+        pos = [{"symbol": p.symbol, "side": p.side, "notional": p.qty * p.entry} for p in av.positions]
+        syms = {p["symbol"] for p in pos} | ({cand["symbol"]} if cand else set())
+        return check(candidate=cand, positions=pos, rets=self._policy_rets(syms), equity=av.equity, s=self.policy,
+                     state=self.policy_state, now_ms=now_ms)
+
+    def policy_lock_codes(self, now_ms: int) -> list[str]:
+        """ON modunda haftalık/aylık kilit kodları (çok bacaklı gruplar da kullanır)."""
+        return self.policy_state.locks(now_ms) if self.policy.get("mode") == "ON" else []
 
     def _on_control(self, _event) -> None:
         msg = getattr(self, "_bracket_msg", None)
@@ -492,6 +544,9 @@ class ExecutionCore(GroupMixin, Strategy):
                 "limits_error": self.limits_error, "modes": self.modes, "guards_enabled": bool(self.guards.enabled),
                 "risk_state": {"day_key": rs.day_key, "day_start": rs.day_start, "peak": rs.peak, "dd_lock": rs.dd_lock,
                                "daily_lock_day": rs.daily_lock_day, "mode": rs.mode},
+                "risk_policy": {"mode": self.policy.get("mode"), "state": self.policy_state.view(av.equity),
+                                "locks_active": self.policy_state.locks(self.clock.timestamp_ns() // 1_000_000),
+                                "metrics": self._policy_metrics},
                 "groups": self.groups_view(), "news_gate": self.news_gate.mode,
                 "pending_intents": sorted(x.stem for x in pend.glob("*.json")) if pend.exists() else [],
                 "roundtrip": (self.roundtrip or {}).get("phase"),
@@ -759,6 +814,15 @@ class ExecutionCore(GroupMixin, Strategy):
                 qty = (it.max_qty / step).to_integral_value(rounding=ROUND_DOWN) * step
                 if qty < mq:
                     raise IntentRejected(f"max_qty {it.max_qty} en küçük miktarın altında")
+            if self.policy.get("mode") != "OFF" and it.source not in ("ROUND_TRIP",):
+                pr = self._policy_eval({"symbol": it.symbol, "side": 1 if it.side == "LONG" else -1,
+                                        "notional": float(qty) * float(it.ref_price)}, av, now_ms)
+                if pr["would_block"]:
+                    self._ledger({"t": "risk_policy_check", "s": it.symbol, "side": it.side, "src": it.source,
+                                  "mode": pr["mode"], "would_block": pr["would_block"], "unrated": pr["unrated"],
+                                  "after": (pr["metrics"].get("after") or {}).get("es_pct")})
+                if pr["block"]:
+                    raise IntentRejected(f"Risk politikası: {', '.join(pr['block'])}")
             long_ = it.side == "LONG"
             tick = inst.price_increment.as_decimal()
             sl = round_price(it.stop_price, tick, side_up=not long_)      # LONG stop aşağı, SHORT stop yukarı

@@ -656,6 +656,43 @@
     "note": "news/{parse,rules,constants,sources,engine}.py TAŞI; news/actor.py ayrı süreç (python -m nmemobot haber, bekçi başlatır); varsayılan KAPALI; Binance WS (anahtarlı) yok; UI Ayarlar › Haber Kaynakları + Haberler olay listesi + Kontrol düğümü gerçek",
     "tests": "tests/test_news_actor.py"
    }
+  ],
+  "RISK": [
+   {
+    "id": "RISK-007a",
+    "task": "Haftalık/aylık kayıp limiti (İstanbul haftası/ayı, dönem sonunda kalkan kilit)",
+    "kind": "YENİ",
+    "status": "YAZILDI (test)",
+    "branch": "n6-gunluk-risk",
+    "tests": "tests/test_risk_policy.py, tests/test_execution.py (risk_policy), tests/test_ui_api.py",
+    "note": "risk/policy_ext.py PolicyState; ExecutionCore._risk_update; ON'da yeni giriş + grup girişi durur; limit değişimi sayacı/kilidi sıfırlamaz"
+   },
+   {
+    "id": "RISK-003",
+    "task": "VaR / ES (tarihsel, 15m, √96 -> 1 gün) giriş öncesi tavan",
+    "kind": "YENİ",
+    "status": "YAZILDI (test)",
+    "branch": "n6-gunluk-risk",
+    "tests": "tests/test_risk_policy.py, tests/test_execution.py (risk_policy), tests/test_ui_api.py",
+    "note": "açık pozisyon + aday; eksik mum UNRATED (ON'da ret, SHADOW'da kayıt); CVaR=ES. Kalan: MC VaR (RISK-E05), stres (RISK-006)"
+   },
+   {
+    "id": "RISK-002a",
+    "task": "Korelasyon sınırı (aynı etkili yönde |ρ|>eşik azami pozisyon)",
+    "kind": "YENİ",
+    "status": "YAZILDI (test)",
+    "branch": "n6-gunluk-risk",
+    "tests": "tests/test_risk_policy.py, tests/test_execution.py (risk_policy), tests/test_ui_api.py",
+    "note": "15m log getiri Pearson; ters yön korelasyon = korunma, engel değil. Kalan: kümeler/DCC (RISK-E03), Ledoit-Wolf (RISK-001)"
+   },
+   {
+    "id": "RISK-UI",
+    "task": "Risk › Genişletilmiş risk politikası paneli gerçek (/api/risk/policy)",
+    "kind": "YENİ",
+    "status": "YAZILDI (test)",
+    "branch": "n6-gunluk-risk",
+    "note": "mod OFF varsayılan / SHADOW / ON; yalnız kullanıcı, gevşetme onay+not; prototipin 70 alanının karşılık listesi (47'si karşılıksız -> kaldırma adayı, kullanıcı kararı); BEKLİYOR 1 -> 0"
+   }
   ]
  },
  "phase_gates": {

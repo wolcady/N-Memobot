@@ -1094,6 +1094,39 @@ class Api:
         return {"changes": changes, "increase": any(c["direction"] == "INCREASE" for c in changes),
                 "effect": {"notes": notes}}
 
+    def risk_policy(self, q):
+        """RISK genişletilmiş politika: ayar + geçmiş (dosya) + canlı durum/ölçüm (execution.json; yoksa durum dosyası)."""
+        from nmemobot.risk import policy_ext as P
+        s, meta, err = P.read(self.d / "settings" / "risk_policy.json")
+        ex, why = self.execution()
+        live = (ex or {}).get("risk_policy")
+        st = self._json(self.d / "risk" / "policy_state.json")
+        return {"settings": s, "error": err, "version": (meta or {}).get("version"), "by": (meta or {}).get("by"),
+                "updated_at_ms": (meta or {}).get("updated_at_ms"), "history": ((meta or {}).get("history") or [])[-30:],
+                "fields": {k: {"label": v[0], "type": "int" if v[1] is int else "float", "min": v[2], "max": v[3],
+                               "nullable": v[4]} for k, v in P.FIELDS.items()},
+                "modes": list(P.MODES), "live": live, "live_why": None if live else (why or "bot durum dosyasında politika yok"),
+                "state_file": st,
+                "method": "VaR/ES: 15m kapanışlarla tarihsel simülasyon (açık pozisyonlar + aday), √96 ile 1 güne ölçek; "
+                          "korelasyon: 15m log getirileri Pearson; eksik mum = UNRATED (ON'da giriş engellenir)"}
+
+    def risk_policy_save(self, b, local):
+        from nmemobot.risk import policy_ext as P
+        ch = {k: b["settings"][k] for k in P.DEFAULTS if isinstance(b.get("settings"), dict) and k in b["settings"]}
+        if not ch:
+            raise ApiError(400, "settings boş")
+        cur, _m, _e = P.read(self.d / "settings" / "risk_policy.json")
+        try:
+            pv = P.diff(cur, {**cur, **ch})
+            if any(c["direction"] == "INCREASE" for c in pv) and (b.get("confirm") is not True or not str(b.get("note") or "").strip()):
+                raise ApiError(400, "gevşetme (artış / ON'dan çıkış / kuralı kapatma) için confirm:true ve not zorunlu")
+            r = P.save(self.d / "settings" / "risk_policy.json", ch, by="KULLANICI:ui" + ("" if local else ":uzak"),
+                       note=str(b.get("note") or ""))
+        except P.PolicyError as e:
+            raise ApiError(400, str(e)) from None
+        self._audit({"action": "risk_policy", "changes": r["changes"], "local": local})
+        return {"ok": True, **r}
+
     def limits_save(self, b, local):
         from nmemobot.risk.limits import set_limits
         ch, changes, LimitsError = self._limit_changes(b)
@@ -1662,7 +1695,7 @@ class Api:
 
 GET_ROUTES = {
     "/api/app": Api.app, "/api/trades": Api.trades, "/api/trades/decision": Api.decision,
-    "/api/trades/candles": Api.candles, "/api/risk/panel": Api.risk_panel, "/api/risk/limits": Api.risk_limits,
+    "/api/trades/candles": Api.candles, "/api/risk/panel": Api.risk_panel, "/api/risk/limits": Api.risk_limits, "/api/risk/policy": Api.risk_policy,
     "/api/metrics": Api.metrics, "/api/health": Api.health, "/api/data/pipeline": Api.pipeline, "/api/scan": Api.scan,
     "/api/coordinator": Api.coordinator, "/api/logs": Api.logs, "/api/stats/models": Api.stats_models,
     "/api/binance/status": Api.binance_status, "/api/strategies": Api.strategies,
@@ -1677,7 +1710,7 @@ GET_ROUTES = {
 POST_ROUTES = {
     "/api/control/kill-switch": Api.kill_switch, "/api/positions/close": Api.close_position,
     "/api/risk/reset-lock": Api.reset_lock, "/api/risk/limits/preview": Api.limits_preview,
-    "/api/risk/limits": Api.limits_save, "/api/control/shutdown": Api.shutdown,
+    "/api/risk/limits": Api.limits_save, "/api/risk/policy": Api.risk_policy_save, "/api/control/shutdown": Api.shutdown,
     "/api/strategies/bulk": Api.strategies_bulk, "/api/risk/entry-guards": Api.guards_save,
     "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,
     "/api/news/gate": Api.news_gate_save, "/api/news/sources": Api.news_sources_save, "/api/tuning/run": Api.tuning_run, "/api/tuning/approve": Api.tuning_approve,

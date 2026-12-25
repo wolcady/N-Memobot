@@ -89,6 +89,9 @@ class GroupMixin:
                 raise IntentRejected(f"DUPLICATE_GROUP: {gid}")
             if self.limits_error or self.limits is None:
                 raise IntentRejected(f"risk ayarı geçersiz: {self.limits_error}")
+            pl = self.policy_lock_codes(now_ms) if hasattr(self, "policy_lock_codes") else []
+            if pl:
+                raise IntentRejected(f"Risk politikası: {', '.join(pl)}")
             insts, flt, brk = {}, {}, {}
             for lg in legs:
                 s = lg["symbol"]

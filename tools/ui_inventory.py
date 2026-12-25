@@ -26,7 +26,7 @@ SOURCES = {   # ekran -> gerçek veri kaynağı (uçlar)
     "strat-temel": "/api/strategies, POST /api/strategies/*", "strat-teknik": "/api/strategies, POST /api/strategies/*",
     "istatistik": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe", "backtest-dash": "/api/backtest/config|list|status|result",
     "backtest-manuel": "/api/backtest/config, POST /api/backtest/run",
-    "backtest-auto": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback", "risk": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)",
+    "backtest-auto": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback", "risk": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)",
     "kontrol": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown",
     "bildirimler": "/api/health, /api/notify, /api/drift, POST /api/notify/*", "ayarlar": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)",
     "rapor": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate",

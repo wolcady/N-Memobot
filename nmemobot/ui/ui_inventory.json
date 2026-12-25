@@ -1,10 +1,9 @@
 {
  "meta": {
-  "generated_utc": "2026-12-25T22:30:05+00:00",
+  "generated_utc": "2026-12-25T22:41:38+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 516,
-   "BEKLİYOR": 1
+   "GERÇEK": 533
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -3778,7 +3777,7 @@
    "label": "Giriş korumalarını kaydet (gerçek)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/button/Limitleri düzenle → Ayarlar › Protection",
@@ -3787,7 +3786,7 @@
    "label": "Limitleri düzenle → Ayarlar › Protection",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/button/Modları kaydet (gerçek)",
@@ -3796,7 +3795,16 @@
    "label": "Modları kaydet (gerçek)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/button/Politikayı kaydet (gerçek)",
+   "screen": "risk",
+   "kind": "button",
+   "label": "Politikayı kaydet (gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/button/Takip stopunu kaydet (gerçek)",
@@ -3805,7 +3813,16 @@
    "label": "Takip stopunu kaydet (gerçek)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/card/Aylık kayıp",
+   "screen": "risk",
+   "kind": "card",
+   "label": "Aylık kayıp",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/card/Açık pozisyon",
@@ -3814,7 +3831,7 @@
    "label": "Açık pozisyon",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/card/Gerçek giriş durumu",
@@ -3823,7 +3840,7 @@
    "label": "Gerçek giriş durumu",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/card/Gerçek kayıp / maruziyet",
@@ -3832,7 +3849,34 @@
    "label": "Gerçek kayıp / maruziyet",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/card/Haftalık kayıp",
+   "screen": "risk",
+   "kind": "card",
+   "label": "Haftalık kayıp",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/card/Portföy ES (#g)",
+   "screen": "risk",
+   "kind": "card",
+   "label": "Portföy ES (#g)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/card/Portföy VaR (#g)",
+   "screen": "risk",
+   "kind": "card",
+   "label": "Portföy VaR (#g)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/card/Stop riski",
@@ -3841,7 +3885,7 @@
    "label": "Stop riski",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_daily_stop_limit",
@@ -3850,7 +3894,7 @@
    "label": "nmG_daily_stop_limit",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_enabled",
@@ -3859,7 +3903,7 @@
    "label": "nmG_enabled",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_low_profit_block_h",
@@ -3868,7 +3912,7 @@
    "label": "nmG_low_profit_block_h",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_low_profit_lookback",
@@ -3877,7 +3921,7 @@
    "label": "nmG_low_profit_lookback",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_max_daily_symbol_loss_usdt",
@@ -3886,7 +3930,7 @@
    "label": "nmG_max_daily_symbol_loss_usdt",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_scope",
@@ -3895,7 +3939,7 @@
    "label": "nmG_scope",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_stops_in_row",
@@ -3904,7 +3948,7 @@
    "label": "nmG_stops_in_row",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_stops_in_row_cooldown_min",
@@ -3913,7 +3957,7 @@
    "label": "nmG_stops_in_row_cooldown_min",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmG_symbol_daily_loss_enabled",
@@ -3922,7 +3966,7 @@
    "label": "nmG_symbol_daily_loss_enabled",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmM_external_policy",
@@ -3931,7 +3975,7 @@
    "label": "nmM_external_policy",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmM_multileg_enabled",
@@ -3940,7 +3984,7 @@
    "label": "nmM_multileg_enabled",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmM_operator_confirm",
@@ -3949,7 +3993,106 @@
    "label": "nmM_operator_confirm",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_corr_threshold",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_corr_threshold",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_corr_window_days",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_corr_window_days",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_es_limit_pct",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_es_limit_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_max_correlated_positions",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_max_correlated_positions",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_mode",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_mode",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_monthly_loss_limit_pct",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_monthly_loss_limit_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_note",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_note",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_var_confidence",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_var_confidence",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_var_limit_pct",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_var_limit_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_var_window_days",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_var_window_days",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_weekly_loss_limit_pct",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_weekly_loss_limit_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmT_activation_r",
@@ -3958,7 +4101,7 @@
    "label": "nmT_activation_r",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmT_atr_mult",
@@ -3967,7 +4110,7 @@
    "label": "nmT_atr_mult",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmT_atr_period",
@@ -3976,7 +4119,7 @@
    "label": "nmT_atr_period",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/input/nmT_enabled",
@@ -3985,16 +4128,16 @@
    "label": "nmT_enabled",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
-   "id": "risk/panel/Genişletilmiş risk politikası (haftalık/aylık limit, VaR/ES, korelasyo",
+   "id": "risk/panel/GENİŞLETİLMİŞ RİSK POLİTİKASI",
    "screen": "risk",
    "kind": "panel",
-   "label": "Genişletilmiş risk politikası (haftalık/aylık limit, VaR/ES, korelasyo",
-   "status": "BEKLİYOR",
-   "phase": "RISK",
-   "source": null
+   "label": "GENİŞLETİLMİŞ RİSK POLİTİKASI",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/panel/GİRİŞ KORUMALARI",
@@ -4003,7 +4146,7 @@
    "label": "GİRİŞ KORUMALARI",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/panel/ORTAK TAKİP EDEN STOP (genel)",
@@ -4012,7 +4155,7 @@
    "label": "ORTAK TAKİP EDEN STOP (genel)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/panel/POLİTİKA KAYIT GEÇMİŞİ",
@@ -4021,7 +4164,7 @@
    "label": "POLİTİKA KAYIT GEÇMİŞİ",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/panel/RİSK LİMİTLERİ",
@@ -4030,7 +4173,7 @@
    "label": "RİSK LİMİTLERİ",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/panel/ZORUNLU RİSK KAPILARI · KAPATILAMAZ",
@@ -4039,7 +4182,7 @@
    "label": "ZORUNLU RİSK KAPILARI · KAPATILAMAZ",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/panel/ÇALIŞMA MODLARI",
@@ -4048,7 +4191,7 @@
    "label": "ÇALIŞMA MODLARI",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "risk/screen",
@@ -4057,7 +4200,7 @@
    "label": "risk",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)"
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
   },
   {
    "id": "season/button/▦ Chart Library",

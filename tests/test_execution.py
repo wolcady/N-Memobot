@@ -270,3 +270,38 @@ def test_status_snapshot_for_ui(tmp_path):
     assert {o["type"] for o in snap["orders"]} == {"STOP_MARKET", "MARKET_IF_TOUCHED"}
     pc = next(r for r in ledger if r["t"] == "position_closed")
     assert pc["qty"] == 0.042 and pc["initial_stop"] and pc["target"] and pc["fees_usdt"] is not None
+
+
+def _policy(tmp_path, **kw):
+    from nmemobot.risk.policy_ext import save
+    save(tmp_path / "settings" / "risk_policy.json", kw, by="test")
+
+
+def test_risk_policy_weekly_lock_on_blocks_entry_close_free(tmp_path):
+    """RISK: haftalık kilit ON'da yeni girişi durdurur, kapanışı engellemez; kilit kendiliğinden sıfırlanmaz (dönem bitene dek)."""
+    _policy(tmp_path, mode="ON", weekly_loss_limit_pct=2.0)
+
+    def lock(s):
+        from nmemobot.risk.policy_ext import week_key
+        now = s.clock.timestamp_ns() // 1_000_000
+        s.policy_state.weekly_lock = {"key": week_key(now), "since_ms": now, "loss_pct": 2.5, "until_ms": now + 1}
+        return True
+    acts = [(1, "e1", lambda s: s.submit_entry(intent())), (3, "l", lock),
+            (5, "c", lambda s: s.close_symbol(None, "T")), (8, "e2", lambda s: s.submit_entry(intent()))]
+    eng, s, out, ledger = run_engine(tmp_path, acts, [50000.0] * 20)
+    assert out["e1"] is True and out["c"] == 1 and out["e2"] is False
+    assert "WEEKLY_LOSS_LIMIT" in s.rejected[-1][1]
+
+
+def test_risk_policy_es_unrated_fail_closed_on_shadow_passes(tmp_path):
+    """ES tavanı açık ama 15m mum yok: ON -> UNRATED ile ret (eksik veri sıfır sayılmaz); SHADOW -> giriş geçer, kayıt düşer."""
+    _policy(tmp_path, mode="ON", es_limit_pct=5.0)
+    eng, s, out, ledger = run_engine(tmp_path, [(1, "e", lambda s: s.submit_entry(intent()))], [50000.0] * 10)
+    assert out["e"] is False and "RISK_POLICY_VAR_UNRATED" in s.rejected[-1][1]
+    t2 = tmp_path / "b"
+    t2.mkdir()
+    _policy(t2, mode="SHADOW", es_limit_pct=5.0)
+    eng, s, out, ledger = run_engine(t2, [(1, "e", lambda s: s.submit_entry(intent()))], [50000.0] * 10)
+    assert out["e"] is True
+    pc = [r for r in ledger if r["t"] == "risk_policy_check"]
+    assert pc and pc[0]["mode"] == "SHADOW" and "RISK_POLICY_VAR_UNRATED" in pc[0]["would_block"]

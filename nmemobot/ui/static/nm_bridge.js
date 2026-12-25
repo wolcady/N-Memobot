@@ -716,9 +716,9 @@ window.renderCalendarReal=function(){
 /* ---------------- Risk ekranı: gerçek ayarlar ---------------- */
 window.NM_RISK=null;
 async function loadRiskReal(){
-  const [panel,lim,g,tr,md,h]=await Promise.all([getRiskPanelReal(),fetchJSON('/api/risk/limits'),fetchJSON('/api/risk/entry-guards'),
-    fetchJSON('/api/trailing'),fetchJSON('/api/modes'),fetchJSON('/api/health')]);
-  NM_RISK={panel,lim,g,tr,md,h};
+  const [panel,lim,g,tr,md,h,pol]=await Promise.all([getRiskPanelReal(),fetchJSON('/api/risk/limits'),fetchJSON('/api/risk/entry-guards'),
+    fetchJSON('/api/trailing'),fetchJSON('/api/modes'),fetchJSON('/api/health'),fetchJSON('/api/risk/policy')]);
+  NM_RISK={panel,lim,g,tr,md,h,pol};
 }
 function inRow(lbl,sub,inner){ return '<div class="bild-field"><div><div class="ttl">'+lbl+'</div>'+(sub?'<div class="mut">'+sub+'</div>':'')+'</div>'+inner+'</div>'; }
 const inSt='width:120px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--panel2);color:var(--ink);font:inherit;text-align:right';
@@ -769,12 +769,50 @@ function riskRealHtml(){
   const hist=(L&&L.history)||[];
   h+='<div class="panel"><h3>POLİTİKA KAYIT GEÇMİŞİ <span class="livetag">CANLI</span></h3>'+(hist.length?hist.slice().reverse().slice(0,15).map(x=>
     '<div class="togglerow"><span>'+when(x.at_ms)+' · '+esc(x.by)+'</span><span class="mut" style="font-size:11.5px">'+((x.changes||[]).map(c=>esc(c.label||c.field)+' '+c.old+'→'+c.new).join(', ')||esc(x.note||''))+'</span></div>').join(''):'<p class="mut" style="font-size:12.5px">Henüz değişiklik yok.</p>')+'</div>';
-  const pendRows=(typeof RISK_SECTIONS!=='undefined'?RISK_SECTIONS:[]).map(s=>s.title+': '+s.rows.map(r=>r[0]).join(', ')).join(' · ');
-  h+=pendingPanel('Genişletilmiş risk politikası (haftalık/aylık limit, VaR/ES, korelasyon, Kelly, spread/kayma filtreleri…)','RISK',
-    'Prototipteki bu alanların N-Memobot risk motorunda karşılığı yok; RISK fazında eklenecek ya da kullanıcı onayıyla KALDIRILACAK. Örnek giriş kutuları gösterilmez.',
-    '<details style="margin-top:8px"><summary class="mut" style="font-size:11.5px;cursor:pointer">Alan listesi</summary><p class="mut" style="font-size:11px">'+esc(pendRows)+'</p></details>');
+  h+=riskPolicyHtml(R.pol);
   return h;
 }
+/* RISK genişletilmiş politika (risk/policy_ext.py): haftalık/aylık kayıp, VaR/ES, korelasyon — gerçek ayar + canlı ölçüm */
+const POL_ORDER=['weekly_loss_limit_pct','monthly_loss_limit_pct','var_limit_pct','es_limit_pct','var_confidence','var_window_days','corr_threshold','max_correlated_positions','corr_window_days'];
+const PROTO_MAP={'Günlük net kayıp limiti':'Risk limitleri › Günlük zarar limiti','Haftalık net kayıp limiti':'bu panel','Aylık net kayıp limiti':'bu panel',
+  'Azami portföy drawdown':'Risk limitleri › Düşüş kilidi eşiği','Ardışık kayıp limiti':'Giriş korumaları › Art arda stop sınırı','Kayıp sonrası bekleme':'Giriş korumaları › bekleme (dk)',
+  'İşlem başına risk':'Risk limitleri › İşlem başı risk','Toplam açık stop riski':'Risk limitleri › Toplam ayrılmış risk','Toplam brüt maruziyet':'Risk limitleri › Brüt nominal',
+  'Korelasyon eşiği':'bu panel','Eşzamanlı açık pozisyon':'Risk limitleri › Maksimum pozisyon','Azami kaldıraç':'Risk limitleri › Kaldıraç',
+  'VaR tavanı (95%, 1 gün)':'bu panel','Expected Shortfall (95%, 1 gün)':'bu panel','Trailing stop izni':'Ortak takip eden stop','Trailing stop mesafesi':'Ortak takip eden stop (ATR ×)',
+  'Başabaşa taşıma eşiği':'Ortak takip eden stop (etkinleşme R)','Margin modu':'kural: İZOLE (sabit)','Likidasyon tamponu':'kural: stop–tasfiye tamponu ≥ %0,5',
+  'Yüksek etkili olay öncesi bekleme':'Haber kapısı (EVENT_GATED_V1)','Yüksek etkili olay sonrası bekleme':'Haber kapısı (EVENT_GATED_V1)',
+  'Büyük haber / düzenleme olayı veto':'Haber kapısı','Aynı varlığa ek giriş':'kural: kapalı (çift giriş önleme)'};
+function riskPolicyHtml(V){
+  if(!V) return '<div class="panel"><h3>GENİŞLETİLMİŞ RİSK POLİTİKASI</h3><p class="mut">VERİ YOK — /api/risk/policy okunamadı</p></div>';
+  const s=V.settings||{}, f=V.fields||{}, lv=V.live||{}, st=lv.state||V.state_file||{}, m=lv.metrics||{}, pf=m.portfolio||{};
+  const pct=x=>x==null?'—':'%'+fmt(x,2);
+  let h='<div class="panel"><h3>GENİŞLETİLMİŞ RİSK POLİTİKASI <span class="livetag">CANLI</span> <span class="pill '+({ON:'ok',SHADOW:'warn',OFF:'off'}[s.mode]||'off')+'">'+esc(s.mode||'—')+'</span>'+(V.error?' <span class="pill bad">dosya hatalı: '+esc(V.error)+'</span>':'')+'</h3>'+
+    '<p class="mut" style="font-size:11.5px">Yalnız YENİ girişi engeller (kapanış, stop, kill switch etkilenmez); miktarı büyütmez. KAPALI varsayılan · GÖLGE: hesaplanır, "engellerdi" kaydı düşer, karar etkilenmez · AÇIK: engeller. Boş kutu = o kural kapalı. Değiştiren yalnız sensin; gevşetme not ister. '+esc(V.method||'')+'</p>'+
+    '<div class="grid4" style="margin:8px 0"><div class="card"><div class="lbl">Haftalık kayıp</div><div class="val">'+pct(st.weekly_loss_pct)+'</div><div class="ctx">hafta '+esc(st.week_key||'—')+(lv.locks_active&&lv.locks_active.includes('WEEKLY_LOSS_LIMIT')?' · KİLİT':'')+'</div></div>'+
+    '<div class="card"><div class="lbl">Aylık kayıp</div><div class="val">'+pct(st.monthly_loss_pct)+'</div><div class="ctx">ay '+esc(st.month_key||'—')+(lv.locks_active&&lv.locks_active.includes('MONTHLY_LOSS_LIMIT')?' · KİLİT':'')+'</div></div>'+
+    '<div class="card"><div class="lbl">Portföy VaR (1g)</div><div class="val">'+(pf.status==='OK'?pct(pf.var_pct):esc(pf.status||'—'))+'</div><div class="ctx">'+(pf.status==='UNRATED'?'eksik: '+esc((pf.missing||[]).join(', ')||pf.why||''):'güven '+esc(s.var_confidence)+' · '+esc(pf.n??'—')+' mum')+'</div></div>'+
+    '<div class="card"><div class="lbl">Portföy ES (1g)</div><div class="val">'+(pf.status==='OK'?pct(pf.es_pct):esc(pf.status||'—'))+'</div><div class="ctx">ölçüm '+(m.at_ms?when(m.at_ms):'— (mod KAPALI ya da bot kapalı)')+'</div></div></div>'+
+    (V.live?'':'<p class="mut" style="font-size:11px">Canlı ölçüm yok: '+esc(V.live_why||'')+'</p>')+
+    inRow('Mod','OFF / SHADOW / ON',selIn('nmP_mode',s.mode,V.modes||['OFF','SHADOW','ON']))+
+    POL_ORDER.map(k=>{ const d=f[k]||{}; return inRow(esc(d.label||k),(d.nullable?'boş = kapalı · ':'')+esc(d.min)+'–'+esc(d.max),numIn('nmP_'+k,s[k],d.type==='int'?1:'any')); }).join('')+
+    '<div class="togglerow"><span>Not (gevşetmede zorunlu)</span><span><input id="nmP_note" style="width:260px"></span></div>'+
+    '<button class="btn" onclick="nmSavePolicy()">Politikayı kaydet (gerçek)</button><div id="nmPMsg" style="margin-top:8px"></div>'+
+    '<p class="mut" style="font-size:11px">Sürüm '+esc(V.version??0)+' · '+esc(V.by||'—')+(V.updated_at_ms?' · '+when(V.updated_at_ms):'')+'</p>';
+  const hist=V.history||[];
+  if(hist.length) h+='<details><summary class="mut" style="font-size:11.5px;cursor:pointer">Politika geçmişi</summary>'+hist.slice().reverse().map(x=>'<div class="togglerow"><span>'+when(x.at_ms)+' · '+esc(x.by)+'</span><span class="mut" style="font-size:11.5px">'+(x.changes||[]).map(c=>esc(c.field)+' '+esc(c.old)+'→'+esc(c.new)+' ('+esc(c.direction)+')').join(', ')+(x.note?' · '+esc(x.note):'')+'</span></div>').join('')+'</details>';
+  const rows=(typeof RISK_SECTIONS!=='undefined'?RISK_SECTIONS:[]).flatMap(sec=>sec.rows.map(r=>[sec.title,r[0]]));
+  if(rows.length) h+='<details style="margin-top:6px"><summary class="mut" style="font-size:11.5px;cursor:pointer">Prototip risk alanlarının karşılığı ('+rows.length+')</summary>'+
+    rows.map(([t,n])=>'<div class="togglerow"><span class="mut" style="font-size:11.5px">'+esc(t)+' › '+esc(n)+'</span><span style="font-size:11.5px">'+(PROTO_MAP[n]?esc(PROTO_MAP[n]):'<span class="mut">karşılığı yok · kaldırma adayı (kullanıcı kararı)</span>')+'</span></div>').join('')+'</details>';
+  return h+'</div>';
+}
+window.nmSavePolicy=async()=>{ const V=(NM_RISK||{}).pol||{}, f=V.fields||{}, b={mode:document.getElementById('nmP_mode').value};
+  for(const k of POL_ORDER){ const e=document.getElementById('nmP_'+k); if(!e) continue; const t=e.value.trim();
+    if(t===''){ if((f[k]||{}).nullable) b[k]=null; } else b[k]=Number(t); }
+  const note=document.getElementById('nmP_note').value.trim();
+  if(!confirm('Genişletilmiş risk politikası GERÇEKTEN kaydedilsin mi? (mod '+b.mode+')')) return;
+  const r=await postJSON('/api/risk/policy',{settings:b,note,confirm:true}); const m=document.getElementById('nmPMsg');
+  if(!r.ok){ if(m) m.innerHTML='<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>'; return; }
+  RISK_PANEL_PROMISE=null; await renderRisk(); const m2=document.getElementById('nmPMsg'); if(m2) m2.innerHTML='<div class="callout" style="color:var(--good)">Politika kaydedildi ('+((r.data&&r.data.changes)||[]).length+' değişiklik).</div>'; };
 window.renderRisk=async function(){
   const el=document.getElementById('riskBody'); if(!el) return;
   if(!NM_RISK) el.innerHTML='<p class="mut">Yükleniyor…</p>';
