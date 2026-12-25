@@ -1,6 +1,6 @@
 # N-Memobot — yeni sohbete devir notu (her faz sonunda güncellenir)
 
-Son güncelleme: **26.12.2026 ~02:15 TSİ** (n6-gunluk-risk) · Canlı (`main` @ 5552ece + n1-zil-fix içerikleri değil): 4 süreçli veri botu (N1 ölçümü 08:08'de başladı).
+Son güncelleme: **26.12.2026 ~03:00 TSİ** (n7-kesinti-risk) · Canlı (`main` @ 5552ece + n1-zil-fix içerikleri değil): 4 süreçli veri botu (N1 ölçümü 08:08'de başladı).
 Çalışma dalı: **`n2-yurutme`** (N2 + N3 + N4 + N5-01/02 + rapor düzeltmeleri; CI yeşil; main'e GİTMEDİ).
 Plan: `docs/plan/N-Memobot_Ana_Plan_v2.0.pdf` (erken canlı yolu §9.2, olgunluk eşikleri §9.3, ara hedefler tarihsiz §16).
 Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, decisions, live_gates, milestones).
@@ -218,3 +218,22 @@ Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, deci
 - Sıradaki: main zinciri (n2 -> n3 -> n4 -> n5 -> n6) CI yeşil + "pushla"; N8 koşusu (kullanıcı kararı) + 24/72 sa/7. gün
   `n8-rapor` hatırlatıcıları; N8-02 kesinti testleri; N9 kararları sonrası `n9-duzen`; RISK kalanları (RISK-001 Ledoit-Wolf,
   RISK-004 MC/bootstrap, RISK-005 Kelly, RISK-006 beta/stres) gölgede.
+
+## 26.12 gece-2 — dal `n7-kesinti-risk` (n6-gunluk-risk üstünde; main'e GİTMEDİ)
+- Kullanıcı kararları bu sohbette GELMEDİ (prompttaki "Kararlarım" şablon olarak kaldı): prototip risk alanları kaldır/ekle,
+  N9 §5, main birleştirme + N8 açma zamanı **açık**. Bu yüzden 1. madde (risk alanları) ve 4. madde (n9-duzen) yapılmadı.
+- N8-02 hazırlık: `docs/runbooks/N8_KESINTI_TESTLERI.md` (KT-1 internet 60 sn + 10 dk, KT-2 PC yeniden başlatma,
+  KT-3 Binance bakımı / güvenlik duvarı benzetimi) + `python -m nmemobot n8-kesinti --test KT-x --baslangic ... --bitis ...`
+  (salt okunur; 30 dk toparlanma penceresi; veri dönüşü, çözülmemiş boşluk, korumasız/mutabakat, bekçi, KT-2 kendiliğinden
+  başlama). `n8-rapor` kabulüne "kesinti testleri (N8-02)" satırı (eksikse sonuç "EKSİK", geçti değil). Testi kullanıcı yapar.
+  **Bulgu**: bekçi Başlangıç klasöründen oturum açılınca başlar; elektrik kesintisi sonrası kendiliğinden toparlanma için
+  otomatik oturum açma ya da "başlangıçta" zamanlanmış görev gerekir (kullanıcı kararı).
+- RISK-001/004/006 gölge: `risk/shadow.py` (statlib SM14-17/SM25; ikinci motor yok). Kovaryans klasik/EWMA/Ledoit-Wolf
+  (1 gün σ, parametrik VaR95), portföy 1 gün VaR/ES 95/99 (16 bar block bootstrap + LW çok değişkenli MC), kapanmış işlem
+  MC (iid/blok, n>=30), BTC/ETH beta maruziyeti, funding (aralık kayıtlardan), tasfiye mesafesi, stres (BTC ±%5/10/20 beta,
+  korelasyon-1 %10). Varsayılan KAPALI (`settings/risk_shadow.json`, yalnız kullanıcı UI); açıkken UI süreci 15m'de
+  `data/risk/shadow_*`. Karar yolu okumaz (testle korunur). `execution.json` pozisyonlarına `liq_px` (Risk formülü, gerçek kademe).
+  UI Risk › Risk gölge ölçümleri; ui_inventory GERÇEK 537 / BEKLİYOR 0. RISK-005 (Kelly) kapsam dışı bırakıldı (prompt istemedi).
+- Testler: test_report_n8 (+kesinti), test_risk_shadow (yeni); yerel tam set yeşil; CI her push.
+- Sıradaki: kullanıcı kararları (risk alanları, N9 §5, main zinciri n2->...->n7 + N8 açma zamanı) -> risk alanları
+  işlemi + `n9-duzen`; N8 koşusu açılınca 24/72 sa/7. gün `n8-rapor` hatırlatıcıları; kesinti testleri koşu sırasında.
