@@ -171,6 +171,16 @@ def _history_targets(args, s):
         except (OSError, ValueError, KeyError):
             print("[UYARI] evren arşivi yok (bot henüz evren çekmedi); yalnız çekirdek semboller")
             syms = list(s.binance.symbols)
+        # stratejilerin kendi sembolleri de (evren dışında kalanlar dahil; backtest için)
+        for sp in (s.paths.data_dir / "settings" / "strategy_settings.json",
+                   Path(s.execution.strategy_import_from) if s.execution.strategy_import_from else None):
+            if sp is not None and sp.exists():
+                try:
+                    st = _json.loads(sp.read_text(encoding="utf-8")).get("strategies") or {}
+                    syms = sorted(set(syms) | {x for c in st.values() for x in (c.get("symbols") or [])})
+                except (OSError, ValueError):
+                    pass
+                break
     else:
         syms = [x.strip().upper() for x in args.semboller.split(",") if x.strip()]
     ivs = [x.strip() for x in args.araliklar.split(",") if x.strip()]

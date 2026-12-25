@@ -1,7 +1,40 @@
 # N-Memobot — yeni sohbete devir notu (her faz sonunda güncellenir)
 
-Son güncelleme: 24.12.2026 · Faz: **N0 KAPANDI → sıradaki N1 (Veri)** · Dal: `main` (bot bunu çalıştırıyor, bekçi açık) · Durum: N0-01…07 yazıldı, CI yeşil; hedef PC'de
-node + 15m mum/fiyat akışı + Demo hesap DOĞRULANDI (24.12.2026). Bekçi 23:46'da main'den yeni commit çekip botu yeniden başlattı (UPDATED). **N0 KAPANDI.** Plan: **`docs/plan/N-Memobot_Ana_Plan_v2.0.pdf`** (25.12.2026, onay bekliyor; v1.0'ın yerini alır; üretici `tools/build_plan_pdf.py`). Görev kaydı: `N_TASK_REGISTER.json`.
+Son güncelleme: **25.12.2026 ~11:30 TSİ** · Canlı (`main` @ 5552ece + n1-zil-fix içerikleri değil): 4 süreçli veri botu (N1 ölçümü 08:08'de başladı).
+Çalışma dalı: **`n2-yurutme`** (N2 + N3 + N4 + N5-01/02 + rapor düzeltmeleri; CI yeşil; main'e GİTMEDİ).
+Plan: `docs/plan/N-Memobot_Ana_Plan_v2.0.pdf` (erken canlı yolu §9.2, olgunluk eşikleri §9.3, ara hedefler tarihsiz §16).
+Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, decisions, live_gates, milestones).
+
+### Zamanlanmış işler (bu sohbetin oturumunda, send_later)
+- 26.12 04:15 TSİ: N1 20 saat raporu (C:\Bots\N-Memobot\data\metrics -> report_n1), sonuç kullanıcıya.
+- 26.12 04:35 TSİ: N2-03 ROUND_TRIP — n2-yurutme -> main, orders.enabled=true, config/demo_tests.yaml RT-001 XRPUSDT (kullanıcı önceden onayladı).
+- 26.12 04:55 TSİ: RT-001 PASS ise strategies_enabled=true (izin listesi yalnız S20) -> main; değilse hiçbir şey.
+
+### Bu sohbette alınan kullanıcı kararları (25.12.2026)
+- Faz kapısı kaldırıldı; uzun ölçüm sürerken sonraki faz dalda ilerler; uzun testlere hatırlatıcı; PC kontrollerini Claude yapar
+  (data + C:\Bots\Memobot-Kripto okuma izni var; device_bash YOK, PC'de komut çalıştırılamaz).
+- Limitler kullanıcı tarafından UI'dan yukarı-aşağı ayarlanır (risk_limits.json profil, yönlü geçmiş); bot değiştiremez.
+- N1 kabul: "mum kapanışı -> karar < 3 sn" çıkarıldı (Binance kaynaklı); kabul = paket -> karar P95 < 1 sn.
+- Çok süreç (shards=4), canlı süreç P çekirdek + HIGH öncelik + güç kısıtlaması kapalı (PC botlara ayrıldı).
+- Stratejiler en sonda TEK SEFERDE açılacak; bu gece yalnız S20 (izin listesi orders.execution.strategies_allowed).
+- WSL2 (Windows miktar sınırı -> 19 coin evren dışı) ileride değerlendirilecek.
+- Telegram/e-posta/bulut/FinBERT geçici yok (N7-01/02 bekler).
+
+### n2-yurutme içeriği (özet)
+- N2: ExecutionCore (tek emir kapısı, korumalı giriş OUO / hedefsiz OTO, MARK stop — Nautilus bracket sl_trigger_type
+  hatası aşıldı), kill switch (REDUCING), elle kapatma, işlem defteri data/ledger, ROUND_TRIP, korumasız/dış pozisyon
+  bekçisi, çift giriş önleme, Manuel Teyit (varsayılan KAPALI) + Add Trade, Demo kayma kaydı.
+- N3: Risk (eski risk_agent TAŞI): kullanıcının profili eski bottan aynen aktarılır (risk %2, günlük %7, toplam %3,
+  brüt 3x, teminat 200 USDT), günlük/düşüş kilidi, azaltılmış mod, tasfiye tamponu (Demo leverageBracket), giriş
+  korumaları (kapalı), ortak takip stopu trailing-2 (0,5R / ATR14x0,75, maliyet dahil başabaş).
+- N4: 18 strateji TAŞI, eşlik %100 (tests/fixtures/suite_golden.json, eski _Inst.feed: aralık + htf), Runner +
+  filtreler, StrategyHost (ana süreç; niyet msgbus nm.strategy), Koordinatör (decide_pure) + puan defteri, S11
+  (1m evren, ayrı süreçte model), S08 funding/OI bağlamı. KALAN: S17/S19 canlı servisleri (çok bacaklı; ayarında pasif),
+  N4-09 haber kapısı (haber ajanıyla).
+- N5: backtest (aynı kod, katalog BinanceBar, funding, puan) — `backtest` komutu. KALAN: N5-03 Optuna/kapılar,
+  N5-05 sürüm/canlıya al, N5-06 hayatta kalma (evren arşivi).
+- Kullanıcı eylemi gerekecek: hedef PC'de geçmiş veri: `gecmis indir --semboller evren` + `gecmis katalog`
+  (evren + stratejilerin sembolleri), sonra backtest.
 
 ## Kullanıcı ve çalışma biçimi (MQTP_DEVAM.md + CLAUDE_NOTLAR.md'den aktarıldı, 4513deb)
 - Kullanıcı: wolcady. Yanıtlar **Türkçe**, kısa ve net. Kod yorumları, raporlar, günlük mesajları Türkçe.
@@ -34,7 +67,8 @@ node + 15m mum/fiyat akışı + Demo hesap DOĞRULANDI (24.12.2026). Bekçi 23:4
 - **Demo'ya test emri yalnız kullanıcı onayıyla.** Risk onayı olmadan emir yok.
 - Kill switch yeni girişi durdurur, kapanışı engellemez, kendiliğinden sıfırlanmaz.
 - Strateji Risk'i aşamaz. İkinci risk/emir/stop/backtest motoru kurulmaz (motor Nautilus).
-- Risk limitleri ve kullanıcının kayıtlı ayarları onaysız değişmez, asla gevşetilmez; stop genişlerse miktar azalır.
+- Risk limitleri ve kullanıcının kayıtlı ayarları onaysız değişmez; değişikliği yalnız kullanıcı yapar (UI, yukarı ya da
+  aşağı; 25.12.2026), bot/strateji değiştiremez; stop genişlerse miktar azalır.
 - Yeni özellik ayarla KAPALI gelir, önce gölge; ekonomik fayda kanıtlanmadan canlı karar vermez.
   Birden fazla doğrulanmamış değişiklik aynı anda canlıya girmez. Araştırma kodu emir gönderemez.
 - Eksik veri sıfır sayılmaz (UNRATED + gerekçe). Fiyat, sonuç, test sonucu uydurulmaz.
@@ -91,5 +125,5 @@ node + 15m mum/fiyat akışı + Demo hesap DOĞRULANDI (24.12.2026). Bekçi 23:4
   Sonraki "pushla"da birlikte gider.
 - PowerShell 5.1'de `Get-Content data\bekci.log` Türkçe karakterleri bozuk gösterir: `Get-Content -Encoding UTF8` kullan.
 - Kullanıcı gereksiz doğrulama adımlarından rahatsız: günlükte/çıktıda zaten görünen şeyi tekrar kontrol ettirme.
-- Kullanıcının gerçek ayar JSON'ları (risk_limits, entry_guards, strategy_settings, coordinator_policy) bu sohbete
-  ulaşmadı; N3/N4 varsayılanları bunlardan alınacak (mqtp_ref/20261208'den değil).
+- Kullanıcının gerçek ayarları hedef PC'deki eski bottan okundu (C:\Bots\Memobot-Kripto\data\risk_limits.json,
+  strategy_settings.json); entry_guards / trailing_stop / coordinator_policy dosyası YOK (= eski varsayılanlar).
