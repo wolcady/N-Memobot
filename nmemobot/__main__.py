@@ -275,14 +275,19 @@ def cmd_calistir(args) -> int:
     from nmemobot.node import build_node, load_demo_credentials
 
     s = _settings(args)
-    print(f"Süreç: {_live_performance()}")
-    masked = load_demo_credentials(s)
+    shard = getattr(args, "parca", 0) or 0
+    k = s.market_data.shards
+    print(f"Süreç (parça {shard}/{k}): {_live_performance()}")
+    masked = load_demo_credentials(s) if shard == 0 else "yok (veri parçası, emir istemcisi yok)"
     print(f"N-Memobot N0 | veri={s.binance.data_environment} emir={s.binance.exec_environment} "
           f"anahtar={masked} | emir KAPALI | durdurmak için Ctrl+C")
     flag = s.paths.data_dir / "control" / STOP_FLAG_NAME
-    if flag.exists():                      # önceki çalıştırmadan kalmış bayrak yeni açılışı durdurmasın
-        os.remove(flag)
-    node = build_node(s)
+    if shard == 0 and flag.exists():       # önceki çalıştırmadan kalmış bayrak yeni açılışı durdurmasın
+        try:
+            os.remove(flag)
+        except OSError:
+            pass
+    node = build_node(s, shard)
     loop = node.get_event_loop()
     _watch_stop_flag(loop, node, flag)
     if args.sure:
@@ -323,6 +328,7 @@ def main(argv=None) -> int:
     rp.set_defaults(fn=cmd_n1_rapor)
     run = sub.add_parser("calistir")
     run.add_argument("--sure", type=int, default=0, help="saniye; verilirse sonra temiz kapanır")
+    run.add_argument("--parca", type=int, default=0, help="çok süreç: parça numarası (0 = ana süreç)")
     run.set_defaults(fn=cmd_calistir)
     args = ap.parse_args(argv)
     try:

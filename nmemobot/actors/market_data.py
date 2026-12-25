@@ -62,6 +62,8 @@ class MarketDataConfig(ActorConfig, frozen=True):
     status_interval_s: int = 10
     data_dir: str = "data"
     status_path: str = "data/status/feed.json"
+    shard_index: int = 0                       # çok süreç: coinler crc32(sembol) % shard_count ile paylaşılır
+    shard_count: int = 1
     metrics_dir: str = "data/metrics"
     data_environment: str = "MAINNET"
     exec_environment: str = "DEMO"
@@ -71,6 +73,12 @@ def bar_type_for(instrument_id: str, minutes: int) -> BarType:
     if minutes % 60 == 0:
         return BarType.from_str(f"{instrument_id}-{minutes // 60}-HOUR-LAST-EXTERNAL")
     return BarType.from_str(f"{instrument_id}-{minutes}-MINUTE-LAST-EXTERNAL")
+
+
+def shard_of(symbol: str, count: int) -> int:
+    """Sembolün parçası: kararlı (sıra değişse de coin aynı süreçte kalır; devir/çift abonelik yok)."""
+    import zlib
+    return zlib.crc32(symbol.encode("utf-8")) % count if count > 1 else 0
 
 
 def _iso(ns: int | None) -> str | None:
@@ -155,6 +163,8 @@ class MarketData(Actor):
         self._proc = None
         self.res = {"rss_mb": None, "cpu_pct": None}
         self._status_path = Path(config.status_path)
+        self._sfx = f"_s{config.shard_index}" if config.shard_count > 1 else ""
+        self.universe_all: set[str] = set()     # tüm parçaların ortak evreni (histerezis bunun üzerinden; parçalar tutarlı)
         self._metrics_dir = Path(config.metrics_dir)
         self._started_ns = 0
 
@@ -167,7 +177,8 @@ class MarketData(Actor):
         self.log.info(f"Piyasa verisi: veri={cfg.data_environment} hesap={cfg.exec_environment} "
                       f"evren={'ilk ' + str(cfg.universe_size) if cfg.universe_enabled else 'yalnız çekirdek'} "
                       f"zaman dilimleri={cfg.timeframes_min} (emir YOK)")
-        self._apply_members(set(cfg.core_symbols), reason="çekirdek")
+        self._apply_members({c for c in cfg.core_symbols if shard_of(c, cfg.shard_count) == cfg.shard_index},
+                            reason="çekirdek")
         try:
             import psutil
             self._proc = psutil.Process()
@@ -242,12 +253,16 @@ class MarketData(Actor):
                     if qty:
                         self.log.warning(f"Evren dışı (Nautilus miktar sınırı, 1s/4s mum temsil edilemez): {'; '.join(qty)}")
                         self._event("universe_qty_excluded", items=qty)
-                new, added, removed = select_members(rows, self.members, cfg.core_symbols, cfg.universe_size,
-                                                     cfg.universe_hysteresis)
+                full, _, _ = select_members(rows, self.universe_all, cfg.core_symbols, cfg.universe_size,
+                                            cfg.universe_hysteresis)
+                self.universe_all = full
+                new = {x for x in full if shard_of(x, cfg.shard_count) == cfg.shard_index}
+                added, removed = new - self.members, self.members - new
                 self.universe_state.update(status="GÜNCEL", fetched_ms=fetched_ms, problems=problems, error=None)
                 if added or removed:
                     self._apply_members(new, reason="evren")
-                    path = archive_universe(cfg.data_dir, fetched_ms, self.members, rows)
+                    path = (archive_universe(cfg.data_dir, fetched_ms, full, rows)         # arşiv: tüm evren, yalnız parça 0
+                            if cfg.shard_index == 0 else None)
                     self._event("universe", size=len(self.members), added=sorted(added), removed=sorted(removed),
                                 archived=bool(path))
             elif kind == "universe_err":
@@ -261,7 +276,8 @@ class MarketData(Actor):
         keep = []
         for s in removed:                       # açık pozisyonu olan coin aboneliği bırakılmaz
             iid = InstrumentId.from_str(f"{s}-PERP.BINANCE")
-            if s in self.config.core_symbols or self.cache.positions_open(instrument_id=iid):
+            if ((s in self.config.core_symbols and shard_of(s, self.config.shard_count) == self.config.shard_index)
+                    or self.cache.positions_open(instrument_id=iid)):
                 keep.append(s)
         removed = [s for s in removed if s not in keep]
         self.members = (self.members | set(added)) - set(removed)
@@ -616,10 +632,11 @@ class MarketData(Actor):
         self._prev_counts = dict(c)
         d = {k: c.get(k, 0) - prev.get(k, 0) for k in ("quotes", "trades", "marks", "books", "bars")}
         n_stale = sum(1 for st in self.syms.values() if st.stale)
-        self.log.info(f"[ÖZET] {len(self.syms)} coin | dk: tik {d['quotes'] + d['trades']} mark {d['marks']} defter "
+        self.log.info(f"[ÖZET] parça {self.config.shard_index}/{self.config.shard_count}: {len(self.syms)} coin | dk: tik {d['quotes'] + d['trades']} mark {d['marks']} defter "
                       f"{d['books']} mum {d['bars']} | döngü maks {self._loop_lag.max:.0f} ms | bayat coin {n_stale} | "
                       f"RAM {self.res.get('rss_mb')} MB")
-        self._metric({"t": "min", "at": _iso(self.clock.timestamp_ns()), "symbols": len(self.syms),
+        self._metric({"t": "min", "at": _iso(self.clock.timestamp_ns()), "shard": self.config.shard_index,
+                      "symbols": len(self.syms),
                       "loop_lag": self._loop_lag.snapshot_reset(), "tick_lag": self._tick_lag.snapshot_reset(),
                       "bars": len(bl), "counts": dict(self._counts), **self.res,
                       "offset_ms": self.offset_ms, "sub_queue": len(self._sub_q), "warmup_queue": len(self._warm_q),
@@ -630,7 +647,7 @@ class MarketData(Actor):
             try:
                 fdir = Path(self.config.data_dir) / "market" / "features"
                 fdir.mkdir(parents=True, exist_ok=True)
-                with open(fdir / f"book_{datetime.now(timezone.utc):%Y%m%d}.jsonl", "a", encoding="utf-8") as fh:
+                with open(fdir / f"book_{datetime.now(timezone.utc):%Y%m%d}{self._sfx}.jsonl", "a", encoding="utf-8") as fh:
                     fh.write("\n".join(self._features_buf) + "\n")
                 self._features_buf.clear()
             except OSError as e:
@@ -641,7 +658,7 @@ class MarketData(Actor):
         try:
             self._metrics_dir.mkdir(parents=True, exist_ok=True)
             day = datetime.now(timezone.utc).strftime("%Y%m%d")
-            with open(self._metrics_dir / f"n1_{day}.jsonl", "a", encoding="utf-8") as fh:
+            with open(self._metrics_dir / f"n1_{day}{self._sfx}.jsonl", "a", encoding="utf-8") as fh:
                 fh.write("\n".join(self._metrics_buf) + "\n")
             self._metrics_buf.clear()
         except OSError as e:

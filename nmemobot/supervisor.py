@@ -111,11 +111,32 @@ def clear_flag() -> None:
         pass
 
 
-def feed_mtime() -> float | None:
+def shard_count() -> int:
+    """market_data.shards (her güncellemede yeniden okunur); okunamazsa 1."""
     try:
-        return os.path.getmtime(FEED)
-    except OSError:
-        return None
+        from nmemobot.settings import load_settings
+        return load_settings().market_data.shards
+    except Exception:   # noqa: BLE001
+        return 1
+
+
+def feed_paths(k: int | None = None) -> list[str]:
+    k = shard_count() if k is None else k
+    if k <= 1:
+        return [FEED]
+    d = os.path.dirname(FEED)
+    return [os.path.join(d, f"feed_s{i}.json") for i in range(k)]
+
+
+def feed_mtime(k: int | None = None) -> float | None:
+    """En eski parçanın sağlık dosyası zamanı (biri yoksa None): bir parça asılıysa bütün grup asılı sayılır."""
+    ms = []
+    for f in feed_paths(k):
+        try:
+            ms.append(os.path.getmtime(f))
+        except OSError:
+            return None
+    return min(ms) if ms else None
 
 
 # ------------------------------------------------------------------ güncelleme
@@ -273,6 +294,66 @@ class Bot:
         return m is not None and m >= self.started
 
 
+class BotGroup:
+    """Çok süreç (market_data.shards): her parça ayrı 'calistir --parca i' süreci, ayrı çekirdek.  Bekçi için tek bot
+    gibi davranır: biri düşerse hepsi durdurulur ve birlikte yeniden başlatılır (parçalar birbirinden bağımsız ama
+    kabul ve sağlık bütün evren için)."""
+
+    def __init__(self, py: str, cmd=None, k: int | None = None):
+        self.py = py
+        self.k = shard_count() if k is None else k
+        base = cmd or [py, "-m", "nmemobot", "calistir"]
+        self.bots = [Bot(py, base + (["--parca", str(i)] if self.k > 1 else [])) for i in range(self.k)]
+        self.started = 0.0
+
+    @property
+    def tail(self) -> list[str]:
+        return [ln for b in self.bots for ln in b.tail][-80:]
+
+    def start(self) -> None:
+        self.started = time.time()
+        for b in self.bots:
+            b.start()
+
+    def poll(self):
+        for b in self.bots:
+            rc = b.poll()
+            if rc is not None:
+                return rc
+        return None
+
+    def wait(self, timeout=None):
+        end = time.time() + (timeout or 0)
+        while True:
+            rc = self.poll()
+            if rc is not None:
+                if any(b.poll() is None for b in self.bots):        # bir parça düştü: diğerlerini de kapat
+                    log(f"bir parça kapandı (kod {rc}); diğer parçalar durduruluyor")
+                    self._stop_rest("BEKCI:PARCA_DUSTU")
+                return rc
+            if timeout is not None and time.time() >= end:
+                return None
+            time.sleep(min(0.5, max(0.0, end - time.time())) if timeout is not None else 0.5)
+
+    def _stop_rest(self, reason: str) -> None:
+        write_flag(reason)
+        for b in self.bots:
+            if b.poll() is None:
+                b.stop(reason)
+
+    def stop(self, reason: str) -> int | None:
+        rcs = []
+        if any(b.poll() is None for b in self.bots):
+            write_flag(reason)
+        for b in self.bots:
+            rcs.append(b.stop(reason))
+        return next((r for r in rcs if r not in (0, None)), rcs[0] if rcs else None)
+
+    def ready(self) -> bool:
+        m = feed_mtime(self.k)
+        return m is not None and m >= self.started
+
+
 def supervise_once(bot: Bot, st: dict, py: str, *, verifying: bool, poll_s=POLL_S, health_s=HEALTH_S,
                    hang_s=HANG_S, tick=5.0, clock=time.time, sleep=time.sleep,
                    kw_backup=None) -> tuple[str, int | None]:
@@ -360,7 +441,7 @@ def run(py: str | None = None, cmd=None, sleep=time.sleep, max_cycles=None, bot_
     crashes, cycles = 0, 0
     while max_cycles is None or cycles < max_cycles:
         cycles += 1
-        bot = (bot_factory or Bot)(py, cmd)
+        bot = (bot_factory or BotGroup)(py, cmd)
         verifying = bool(st.get("pending_verify"))
         log("bot başlatılıyor" + (" (yeni sürüm, sağlık kontrolü)" if verifying else ""))
         clear_flag()
@@ -406,7 +487,7 @@ def main() -> int:
         log("başka bir bekçi zaten çalışıyor (data/control/bekci.pid). Bu pencere kapanıyor.")
         return 2
     try:
-        rc = run(bot_factory=lambda py, cmd: _track(bot_holder, Bot(py, cmd)))
+        rc = run(bot_factory=lambda py, cmd: _track(bot_holder, BotGroup(py, cmd)))
         if rc != EXIT_RESTART_SUPERVISOR:
             release_lock()
         return rc

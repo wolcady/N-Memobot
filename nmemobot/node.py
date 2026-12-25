@@ -54,8 +54,20 @@ def exec_environment(settings: Settings) -> BinanceEnvironment:
     return BinanceEnvironment.DEMO
 
 
-def build_node_config(settings: Settings) -> TradingNodeConfig:
+def shard_trader_id(base: str, shard: int) -> str:
+    """Parça 0 ana süreçtir (emir istemcisi, ek veriler): taban kimlik.  Diğerleri AD-00(1+i)."""
+    if shard == 0:
+        return base
+    name, num = base.rsplit("-", 1)
+    return f"{name}-{int(num) + shard:03d}"
+
+
+def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
     b = settings.binance
+    k = settings.market_data.shards
+    if not 0 <= shard < k:
+        raise NodeBuildError(f"parça {shard} geçersiz (market_data.shards={k})")
+    sfx = f"_s{shard}" if k > 1 else ""
     # Tüm USD-M instrument'ları yüklenir: evren dinamik (ilk 100 değişir) ve hesaptaki dış pozisyonlar da
     # görünür olmalı (24.12.2026: INITUSDT pozisyonu instrument yüklü olmadığı için Portfolio'da görünmedi; N2-05).
     provider = BinanceInstrumentProviderConfig(load_all=True)
@@ -94,7 +106,7 @@ def build_node_config(settings: Settings) -> TradingNodeConfig:
             "universe_refresh_s": md.universe_refresh_s,
             "timeframes_min": list(md.timeframes_min),
             "warmup_bars": list(md.warmup_bars),
-            "warmup_requests_per_s": md.warmup_requests_per_s,
+            "warmup_requests_per_s": max(1, md.warmup_requests_per_s // k),   # REST ağırlığı parçalar arasında bölünür
             "subscribe_msgs_per_s": md.subscribe_msgs_per_s,
             "ws_batch": batch_ok,
             "quote_ticks": md.quote_ticks,
@@ -108,14 +120,16 @@ def build_node_config(settings: Settings) -> TradingNodeConfig:
             "book_speed_ms": md.book_speed_ms,
             "book_bands_bps": list(md.book_bands_bps),
             "data_dir": str(settings.paths.data_dir),
-            "status_path": str(settings.paths.status_dir / "feed.json"),   # bekçinin sağlık dosyası (adı sabit)
+            "status_path": str(settings.paths.status_dir / f"feed{sfx}.json"),   # bekçinin sağlık dosyası
+            "shard_index": shard,
+            "shard_count": k,
             "metrics_dir": str(settings.paths.data_dir / "metrics"),
             "data_environment": b.data_environment,
             "exec_environment": b.exec_environment,
         },
     )]
     ex = settings.market_extras
-    if ex.k1_enabled or ex.funding_enabled or ex.oi_enabled or ex.liquidations:
+    if shard == 0 and (ex.k1_enabled or ex.funding_enabled or ex.oi_enabled or ex.liquidations):   # yalnız ana süreç
         actors.append(ImportableActorConfig(
             actor_path="nmemobot.actors.market_extras:MarketExtras",
             config_path="nmemobot.actors.market_extras:MarketExtrasConfig",
@@ -130,7 +144,7 @@ def build_node_config(settings: Settings) -> TradingNodeConfig:
         log_level=lg.level,
         log_level_file=lg.file_level,
         log_directory=str(settings.paths.log_dir),
-        log_file_name="nmemobot",
+        log_file_name=f"nmemobot{sfx}",
         log_file_format=None,
         log_file_max_size=lg.file_max_mb * 1024 * 1024,
         log_file_max_backup_count=lg.file_backups,
@@ -138,14 +152,14 @@ def build_node_config(settings: Settings) -> TradingNodeConfig:
     )
 
     return TradingNodeConfig(
-        trader_id=TraderId(settings.trader_id),
+        trader_id=TraderId(shard_trader_id(settings.trader_id, shard)),
         cache=CacheConfig(tick_capacity=1_000, bar_capacity=2_000),   # 100+ coin: RAM bütçesi (canlı <= 4 GB)
         logging=logging,
         data_engine=LiveDataEngineConfig(),
         risk_engine=LiveRiskEngineConfig(bypass=False),
-        exec_engine=LiveExecEngineConfig(reconciliation=True, reconciliation_lookback_mins=1440),
+        exec_engine=LiveExecEngineConfig(reconciliation=shard == 0, reconciliation_lookback_mins=1440),
         data_clients={BINANCE: data_client},
-        exec_clients={BINANCE: exec_client},
+        exec_clients={BINANCE: exec_client} if shard == 0 else {},   # emir yolu yalnız ana süreçte (tek node, çift emir yok)
         actors=actors,
         strategies=[],            # N0: strateji yok (orders.enabled=false)
         timeout_connection=settings.timeouts.connection,
@@ -172,7 +186,7 @@ def load_demo_credentials(settings: Settings, store=None) -> str:
     return mask_key(key)
 
 
-def build_node(settings: Settings) -> TradingNode:
+def build_node(settings: Settings, shard: int = 0) -> TradingNode:
     if settings.orders_enabled:
         raise NodeBuildError("orders.enabled=true N0'da desteklenmiyor (emir yolu N2'de, onayla)")
     for k in MAINNET_KEY_ENVS:                 # mainnet anahtarı bu süreçte bulunmasın
@@ -182,9 +196,10 @@ def build_node(settings: Settings) -> TradingNode:
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
-    node = TradingNode(config=build_node_config(settings), loop=loop)
+    node = TradingNode(config=build_node_config(settings, shard), loop=loop)
     node.add_data_client_factory(BINANCE, BinanceLiveDataClientFactory)
-    node.add_exec_client_factory(BINANCE, BinanceLiveExecClientFactory)
+    if shard == 0:
+        node.add_exec_client_factory(BINANCE, BinanceLiveExecClientFactory)
     node.build()
     if node.trader.strategy_ids():
         raise NodeBuildError("N0'da strateji kayıtlı olmamalı")

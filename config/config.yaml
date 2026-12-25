@@ -27,6 +27,7 @@ orders:
   enabled: false
 
 market_data:                       # N1: evren + abonelik + ısınma + veri kalitesi + ölçüm (emir gönderemez)
+  shards: 4                       # çok süreç: coinler 4 sürece paylaşılır (her biri ayrı çekirdek); 1 = tek süreç
   universe_enabled: true           # false: yalnız binance.symbols (çekirdek)
   universe_size: 100               # 24 saatlik USDT hacmine göre ilk N USD-M perpetual (çekirdek dahil)
   universe_hysteresis: 10          # evrendeki coin sırası N+10'dan kötüleşmedikçe çıkarılmaz

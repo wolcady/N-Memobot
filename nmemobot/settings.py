@@ -79,6 +79,7 @@ class MarketDataSettings:
     book_depth: int = 20
     book_speed_ms: int = 500
     book_bands_bps: tuple[int, ...] = (10, 25)
+    shards: int = 1
 
 
 @dataclass(frozen=True)
@@ -295,7 +296,10 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
         book_depth=_take(m, "book_depth", w),
         book_speed_ms=_take(m, "book_speed_ms", w),
         book_bands_bps=tuple(_take(m, "book_bands_bps", w) or ()),
+        shards=_pos_int(_take(m, "shards", w) if "shards" in m else 1, f"{w}.shards"),
     )
+    if not 1 <= md.shards <= 8:
+        raise SettingsError("market_data.shards 1..8 olmalı (her parça ayrı süreç / çekirdek)")
     if md.book_depth not in (5, 10, 20):
         raise SettingsError("market_data.book_depth 5, 10 ya da 20 olmalı (Binance kısmi defter)")
     if md.book_speed_ms not in (100, 250, 500):

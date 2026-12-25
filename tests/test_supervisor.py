@@ -15,6 +15,7 @@ def isolate(tmp_path, monkeypatch):
     monkeypatch.setattr(sv, "STATE", str(data / "bekci_state.json"))
     monkeypatch.setattr(sv, "LOG", str(data / "bekci.log"))
     monkeypatch.setattr(sv, "FEED", str(data / "status" / "feed.json"))
+    monkeypatch.setattr(sv, "shard_count", lambda: 1)
     monkeypatch.setattr(sv, "ensure_requirements", lambda py, force=False: (True, "güncel"))
     monkeypatch.setattr(sv, "remote_ahead", lambda st: None)
     return data
@@ -209,3 +210,15 @@ def test_pid_alive_requires_supervisor_cmdline(monkeypatch):
     monkeypatch.setattr(psutil, "Process", P)
     assert sv._pid_alive(1) is True
     assert sv._pid_alive(2) is False
+
+
+def test_feed_mtime_multi_shard(tmp_path, monkeypatch):
+    st = tmp_path / "status"
+    st.mkdir()
+    monkeypatch.setattr(sv, "FEED", str(st / "feed.json"))
+    (st / "feed_s0.json").write_text("{}")
+    assert sv.feed_mtime(2) is None                    # parça 1 yok: hazır değil
+    (st / "feed_s1.json").write_text("{}")
+    assert sv.feed_mtime(2) is not None
+    g = sv.BotGroup("py", ["py", "-m", "nmemobot", "calistir"], k=3)
+    assert [b.cmd[-1] for b in g.bots] == ["0", "1", "2"] and g.bots[0].cmd[-2] == "--parca"

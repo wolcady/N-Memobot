@@ -103,9 +103,10 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
 
     def merge(key):
         buckets, counts, mx = None, None, 0.0
+        latest = next((m[key]["buckets_ms"] for m in reversed(mins) if (m.get(key) or {}).get("counts")), None)
         for m in mins:
             h = m.get(key) or {}
-            if not h.get("counts"):
+            if not h.get("counts") or h.get("buckets_ms") != latest:      # kova düzeni değişmiş eski kayıt karışmaz
                 continue
             buckets = h["buckets_ms"]
             counts = h["counts"] if counts is None else [a + b for a, b in zip(counts, h["counts"])]
@@ -117,12 +118,25 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
                 "p99_ms": cap(hist_pct(buckets, counts, 99)), "max_ms": round(mx, 1)}
 
     loop, tick = merge("loop_lag"), merge("tick_lag")
-    rss = [m["rss_mb"] for m in mins if m.get("rss_mb") is not None]
-    cpu = [m["cpu_pct"] for m in mins if m.get("cpu_pct") is not None]
-    syms = [m.get("symbols", 0) for m in mins]
+    # çok süreç: her dakika kaydı bir parçanın; kaynak/kapsam dakika başına toplanır, sayaçlar parça başına
+    by_min: dict[str, dict] = {}
+    for m in mins:
+        a = by_min.setdefault((m.get("at") or "")[:16], {"rss": 0.0, "cpu": 0.0, "syms": 0, "n": 0})
+        a["rss"] += m.get("rss_mb") or 0
+        a["cpu"] += m.get("cpu_pct") or 0
+        a["syms"] += m.get("symbols", 0)
+        a["n"] += 1
+    n_shards = len({m.get("shard", 0) for m in mins}) or 1
+    full = [a for a in by_min.values() if a["n"] >= n_shards]           # bütün parçaların yazdığı dakikalar
+    rss = [round(a["rss"], 1) for a in full if a["rss"]]
+    cpu = [round(a["cpu"], 1) for a in full if a["cpu"]]
+    syms = [a["syms"] for a in full] or [m.get("symbols", 0) for m in mins]
     gaps = [e for e in events if e["kind"] == "gap"]
     filled = [e for e in events if e["kind"] == "gap_filled"]
-    pending_last = mins[-1].get("pending_gaps") if mins else None
+    last_by_shard = {}
+    for m in mins:
+        last_by_shard[m.get("shard", 0)] = m
+    pending_last = sum(m.get("pending_gaps") or 0 for m in last_by_shard.values()) if mins else None
     stale = [e for e in events if e["kind"] == "stale_start"]
     stale_by_cause = {}
     for e in stale:
@@ -133,11 +147,19 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
     last = _ts(next((r.get("at") or r.get("close") for r in reversed(recs) if (r.get("at") or r.get("close"))), None))
     span_h = round((last - first).total_seconds() / 3600, 2) if first and last else 0.0
 
-    last_counts = (mins[-1].get("counts") or {}) if mins else {}
-    first_counts = (mins[0].get("counts") or {}) if len(mins) > 1 else {}
-
     def delta(k):
-        return (last_counts.get(k, 0) - first_counts.get(k, 0)) if last_counts else None
+        """Parça başına artış toplamı; süreç yeniden başlayınca sayaç sıfırlanır (azalma = yeni başlangıç)."""
+        if not mins:
+            return None
+        tot = 0
+        prev: dict = {}
+        for m in mins:
+            sh, v = m.get("shard", 0), (m.get("counts") or {}).get(k, 0)
+            p = prev.get(sh)
+            if p is not None:
+                tot += v - p if v >= p else v
+            prev[sh] = v
+        return tot
 
     recon_total, recon_match = delta("recon_total"), delta("recon_match")
     mism = [e for e in events if e["kind"] == "recon_mismatch"]
@@ -173,6 +195,7 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
         "overall": ("YETERSİZ SÜRE" if not coverage_ok else
                     "GEÇTİ" if all(v == "GEÇTİ" for v in acceptance.values()) else "KALDI"),
         "metrics": m,
+        "shards": n_shards,
         "bars": {"n": len(bars), "n_offset_unknown": len(bars) - len(close_ok),
                  "close_to_dec": {"p50_ms": pct(close_ok, 50), "p95_ms": pct(close_ok, 95), "max_ms": max(close_ok) if close_ok else None},
                  "pkt_to_dec": {"p50_ms": pct(pkt, 50), "p95_ms": pct(pkt, 95), "max_ms": max(pkt) if pkt else None},
@@ -203,7 +226,7 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
 def format_report(rep: dict) -> str:
     w = rep["window"]
     lines = [f"N1 veri raporu  {w['first']} -> {w['last']}  ({w['span_h']} sa; istenen {w['requested_h']} sa)",
-             f"GENEL: {rep['overall']}", ""]
+             f"GENEL: {rep['overall']}  (süreç/parça: {rep.get('shards', 1)})", ""]
     for k, v in rep["acceptance"].items():
         lines.append(f"  {v:9s} {k}")
     m, b = rep["metrics"], rep["bars"]

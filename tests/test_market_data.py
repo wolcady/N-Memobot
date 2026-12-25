@@ -114,7 +114,7 @@ def test_clock_offset_midpoint():
 def actor(tmp_path, monkeypatch):
     monkeypatch.setenv(nodemod.DEMO_KEY_ENV, "TESTKEY_ORNEK_0000000")
     monkeypatch.setenv(nodemod.DEMO_SECRET_ENV, "TESTSECRET_ORNEK_000000")
-    r = deep_merge(copy.deepcopy(BASE), {"paths": {"data_dir": str(tmp_path / "data"),
+    r = deep_merge(copy.deepcopy(BASE), {"market_data": {"shards": 1}, "paths": {"data_dir": str(tmp_path / "data"),
                                                     "log_dir": str(tmp_path / "data" / "logs"),
                                                     "secrets_dir": str(tmp_path / "data" / "secrets")}})
     n = nodemod.build_node(parse_settings(r, root=tmp_path))
@@ -262,7 +262,7 @@ def test_subscription_pacing_without_batch(tmp_path, monkeypatch):
     """Yama kapalı: coin başı 7 akış, bütçe 6 msj/sn -> tur başına 1 coin (market 5 + public 2 mesaj)."""
     monkeypatch.setenv(nodemod.DEMO_KEY_ENV, "TESTKEY_ORNEK_0000000")
     monkeypatch.setenv(nodemod.DEMO_SECRET_ENV, "TESTSECRET_ORNEK_000000")
-    r = deep_merge(copy.deepcopy(BASE), {"paths": {"data_dir": str(tmp_path / "data"),
+    r = deep_merge(copy.deepcopy(BASE), {"market_data": {"shards": 1}, "paths": {"data_dir": str(tmp_path / "data"),
                                                     "log_dir": str(tmp_path / "data" / "logs"),
                                                     "secrets_dir": str(tmp_path / "data" / "secrets")},
                                           "market_data": {"ws_batch_subscriptions": False}})
@@ -415,3 +415,25 @@ def test_performance_cpus_picks_p_cores():
     buf = core(1, 0b11) + core(1, 0b1100) + core(0, 0b10000) + core(0, 0b100000)   # 2 P (HT) + 2 E
     assert performance_cpus(buf) == [0, 1, 2, 3]
     assert performance_cpus(core(0, 1) + core(0, 2)) == []                        # hibrit değil
+
+
+def test_sharding_stable_and_complete():
+    from nmemobot.actors.market_data import shard_of
+    syms = [f"C{i}USDT" for i in range(100)] + ["BTCUSDT", "ETHUSDT", "龙虾USDT"]
+    parts = [[s for s in syms if shard_of(s, 4) == i] for i in range(4)]
+    assert sum(map(len, parts)) == len(syms) and all(10 <= len(p) <= 45 for p in parts)
+    assert all(shard_of(s, 4) == shard_of(s, 4) for s in syms) and shard_of("X", 1) == 0
+
+
+def test_node_config_shards():
+    from nmemobot.node import build_node_config, shard_trader_id
+    from nmemobot.settings import load_settings
+    s = load_settings()
+    assert s.market_data.shards == 4
+    c0, c2 = build_node_config(s, 0), build_node_config(s, 2)
+    assert str(c0.trader_id) == "NMEMOBOT-001" and str(c2.trader_id) == "NMEMOBOT-003"
+    assert c0.exec_clients and not c2.exec_clients
+    assert len(c0.actors) == 2 and len(c2.actors) == 1                 # ek veriler yalnız ana süreçte
+    md2 = c2.actors[0].config
+    assert md2["shard_index"] == 2 and md2["shard_count"] == 4 and md2["status_path"].endswith("feed_s2.json")
+    assert shard_trader_id("AB-001", 3) == "AB-004"

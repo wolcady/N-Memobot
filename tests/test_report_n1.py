@@ -72,3 +72,16 @@ def test_recon_below_target_fails_and_binance_delay_reported():
     assert rep["acceptance"]["mum-aggTrade mutabakatı >= %99,9"] == "KALDI"
     assert rep["bars"]["binance_close_msg_delay"]["p95_ms"] == 899.0
     assert rep["agg_gaps"]["missing_trades"] == 3 and rep["recon"]["mismatch_events"] == 1
+
+
+def test_report_multi_shard_sums():
+    def m(at, sh, syms, rt, rm):
+        r = mk_min(at, [60] + [0] * 11, syms=syms, recon=(rt, rm))
+        r["shard"] = sh
+        return r
+    recs = [m("2026-12-25T00:00:00Z", 0, 50, 0, 0), m("2026-12-25T00:00:01Z", 1, 50, 0, 0),
+            m("2026-12-26T00:00:00Z", 0, 50, 500, 500), m("2026-12-26T00:00:01Z", 1, 50, 30, 30),
+            m("2026-12-26T00:01:00Z", 1, 50, 520, 520)]          # parça 1 yeniden başladı (sayaç azaldı)
+    rep = build_report(recs, hours=24)
+    assert rep["metrics"]["symbols_max"] == 100 and rep["shards"] == 2
+    assert rep["recon"]["total"] == 500 + 30 + 490
