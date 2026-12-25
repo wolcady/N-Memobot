@@ -47,7 +47,8 @@ def bar_type_str(symbol: str, interval: str) -> str:
 
 
 def parse_kline_csv(raw: bytes, interval_ms: int) -> list[tuple]:
-    """[(open_ms, close_ms, o, h, l, c, v)] (Decimal).  Hata: history.ArchiveError(BAD_CSV)."""
+    """[(open_ms, close_ms, o, h, l, c, v, quote_v, count, taker_buy_base, taker_buy_quote)] (Decimal/int).
+    Hata: history.ArchiveError(BAD_CSV)."""
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as e:
@@ -71,6 +72,8 @@ def parse_kline_csv(raw: bytes, interval_ms: int) -> list[tuple]:
                 raise H.ArchiveError(H.BAD_CSV, f"satır {i}: karışık zaman birimi")
             ot, ct = ot // div, ct // div
             o, h, low, c, v = (Decimal(r[k]) for k in (1, 2, 3, 4, 5))
+            qv, tbb, tbq = Decimal(r[7]), Decimal(r[9]), Decimal(r[10])
+            cnt = int(r[8])
         except H.ArchiveError:
             raise
         except (ValueError, InvalidOperation) as e:
@@ -88,7 +91,7 @@ def parse_kline_csv(raw: bytes, interval_ms: int) -> list[tuple]:
                 raise H.ArchiveError(H.BAD_CSV, f"satır {i}: aynı mum için iki farklı satır")
             continue
         seen[ot] = key
-        out.append((ot, ct, o, h, low, c, v))
+        out.append((ot, ct, o, h, low, c, v, qv, cnt, tbb, tbq))
     return out
 
 
@@ -104,15 +107,17 @@ def read_zip(path: Path) -> bytes:
 
 
 def to_bars(rows: list[tuple], symbol: str, interval: str, price_prec: int, size_prec: int) -> list:
-    from nautilus_trader.model.data import Bar, BarType
+    """BinanceBar (canlı Binance kline'ı ile aynı tür): USDT hacmi ve taker alış hacmi dahil (S06 VWAP, S10 CVD)."""
+    from nautilus_trader.adapters.binance.common.types import BinanceBar
+    from nautilus_trader.model.data import BarType
     from nautilus_trader.model.objects import Price, Quantity
 
     bt = BarType.from_str(bar_type_str(symbol, interval))
     bars = []
-    for ot, ct, o, h, low, c, v in rows:
+    for ot, ct, o, h, low, c, v, qv, cnt, tbb, tbq in rows:
         ts = ct * 1_000_000
-        bars.append(Bar(bt, Price(o, price_prec), Price(h, price_prec), Price(low, price_prec), Price(c, price_prec),
-                        Quantity(v, size_prec), ts, ts))
+        bars.append(BinanceBar(bt, Price(o, price_prec), Price(h, price_prec), Price(low, price_prec),
+                               Price(c, price_prec), Quantity(v, size_prec), qv, cnt, tbb, tbq, ts, ts))
     return bars
 
 

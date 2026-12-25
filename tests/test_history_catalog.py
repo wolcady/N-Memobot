@@ -90,7 +90,8 @@ def test_import_to_catalog_and_idempotent(tmp_path):
     prec = {"BTCUSDT": (1, 3)}
     r = C.import_klines(dest, cat, ["BTCUSDT", "ETHUSDT"], ["15m"], prec, log=lambda m: None)
     assert r["bars"] == 4 and r["files"] == 1 and r["no_precision"] == ["ETHUSDT"]
-    bars = ParquetDataCatalog(str(cat)).bars([C.bar_type_str("BTCUSDT", "15m")])
+    from nautilus_trader.adapters.binance.common.types import BinanceBar
+    bars = ParquetDataCatalog(str(cat)).query(BinanceBar, identifiers=[C.bar_type_str("BTCUSDT", "15m")])
     assert len(bars) == 4 and str(bars[0].close) == "101.0" and bars[0].ts_event == (T0 + STEP - 1) * 1_000_000
     r2 = C.import_klines(dest, cat, ["BTCUSDT"], ["15m"], prec, log=lambda m: None)
     assert r2["bars"] == 0 and r2["skipped"] == 1                       # aynı dosya iki kez yazılmaz
