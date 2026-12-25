@@ -351,8 +351,9 @@
     "id": "N5-04",
     "task": "Bulut backtest",
     "kind": "TAŞI",
-    "status": "BEKLİYOR",
-    "note": "Eski repodaki otomatik-backtest workflow'u devre dışı."
+    "status": "YAZILDI (test)",
+    "note": "cloud/ (crypto, job, sync) + bulut-backtest.yml + UI Ayarlar bulut kartı; zamanlanmış koşu main'de çalışır; ilk gerçek koşu kullanıcı kurulumu (token, Secret) sonrası doğrulanır",
+    "branch": "n4-bulut"
    },
    {
     "id": "N5-05",

@@ -1,10 +1,10 @@
 {
  "meta": {
-  "generated_utc": "2026-12-25T15:50:40+00:00",
+  "generated_utc": "2026-12-25T16:33:08+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 405,
-   "BEKLİYOR": 27
+   "GERÇEK": 420,
+   "BEKLİYOR": 25
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -16,7 +16,7 @@
    "label": "Kaydet",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/appearance › #R#RDaylightAçık gri / mavi",
@@ -25,7 +25,7 @@
    "label": "appearance › #R#RDaylightAçık gri / mavi",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/appearance › #R#RGraphite ✓Mevcut koyu terminal",
@@ -34,7 +34,7 @@
    "label": "appearance › #R#RGraphite ✓Mevcut koyu terminal",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/appearance › #R#RMidnightDerin lacivert",
@@ -43,7 +43,7 @@
    "label": "appearance › #R#RMidnightDerin lacivert",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/appearance › #R#ROceanKoyu petrol / turkuaz",
@@ -52,7 +52,7 @@
    "label": "appearance › #R#ROceanKoyu petrol / turkuaz",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/appearance › #R#RSlateOrta tonlu çelik",
@@ -61,7 +61,7 @@
    "label": "appearance › #R#RSlateOrta tonlu çelik",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/appearance › Değiştir",
@@ -70,7 +70,7 @@
    "label": "appearance › Değiştir",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/appearance › Temanın varsayılan rengine dön",
@@ -79,7 +79,7 @@
    "label": "appearance › Temanın varsayılan rengine dön",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/appearance › ■ Kill Switch",
@@ -88,7 +88,7 @@
    "label": "appearance › ■ Kill Switch",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/backup › Şimdi yedekle (gerçek)",
@@ -97,7 +97,7 @@
    "label": "backup › Şimdi yedekle (gerçek)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/backup › ■ Kill Switch",
@@ -106,7 +106,16 @@
    "label": "backup › ■ Kill Switch",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
+  },
+  {
+   "id": "ayarlar/button/connections › Anahtar üret",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "connections › Anahtar üret",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/connections › Anahtarı kaydet (gerçek)",
@@ -115,7 +124,34 @@
    "label": "connections › Anahtarı kaydet (gerçek)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
+  },
+  {
+   "id": "ayarlar/button/connections › Kaydet",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "connections › Kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
+  },
+  {
+   "id": "ayarlar/button/connections › Planı ve girdileri GitHub'a gönder",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "connections › Planı ve girdileri GitHub'a gönder",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
+  },
+  {
+   "id": "ayarlar/button/connections › Şimdi senkronla",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "connections › Şimdi senkronla",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/connections › ■ Kill Switch",
@@ -124,7 +160,7 @@
    "label": "connections › ■ Kill Switch",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/killswitch › ■ KILL SWITCH · ACİL DURDUR (gerçek)",
@@ -133,7 +169,7 @@
    "label": "killswitch › ■ KILL SWITCH · ACİL DURDUR (gerçek)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/killswitch › ■ Kill Switch",
@@ -142,7 +178,7 @@
    "label": "killswitch › ■ Kill Switch",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/protection › Kaydet",
@@ -151,7 +187,7 @@
    "label": "protection › Kaydet",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/protection › Önizle",
@@ -160,7 +196,7 @@
    "label": "protection › Önizle",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/protection › ■ Kill Switch",
@@ -169,7 +205,7 @@
    "label": "protection › ■ Kill Switch",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/sistem › Sıfırla",
@@ -178,7 +214,7 @@
    "label": "sistem › Sıfırla",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/sistem › ■ Kill Switch",
@@ -187,7 +223,7 @@
    "label": "sistem › ■ Kill Switch",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/Önizle",
@@ -196,7 +232,7 @@
    "label": "Önizle",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/button/■ Kill Switch",
@@ -205,7 +241,7 @@
    "label": "■ Kill Switch",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/card/backup › Son değişen yedek dosyası",
@@ -214,7 +250,7 @@
    "label": "backup › Son değişen yedek dosyası",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/card/backup › Son yedek (bekçi)",
@@ -223,7 +259,7 @@
    "label": "backup › Son yedek (bekçi)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/card/backup › Yedek sürücüsünde boş alan",
@@ -232,7 +268,7 @@
    "label": "backup › Yedek sürücüsünde boş alan",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/card/backup › Yedekteki dosya",
@@ -241,7 +277,7 @@
    "label": "backup › Yedekteki dosya",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/card/killswitch › Gerçek durum",
@@ -250,7 +286,7 @@
    "label": "killswitch › Gerçek durum",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/card/killswitch › Yürütme modu",
@@ -259,7 +295,7 @@
    "label": "killswitch › Yürütme modu",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/appearance › nmAccent",
@@ -268,7 +304,7 @@
    "label": "appearance › nmAccent",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/ayarEnvSel",
@@ -277,7 +313,7 @@
    "label": "ayarEnvSel",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/ayarLim_daily_loss_limit_pct",
@@ -286,7 +322,7 @@
    "label": "ayarLim_daily_loss_limit_pct",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/ayarLim_drawdown_lock_pct",
@@ -295,7 +331,7 @@
    "label": "ayarLim_drawdown_lock_pct",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/ayarLim_leverage",
@@ -304,7 +340,7 @@
    "label": "ayarLim_leverage",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/ayarLim_max_gross_notional_x_equity",
@@ -313,7 +349,7 @@
    "label": "ayarLim_max_gross_notional_x_equity",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/ayarLim_max_margin_per_trade_usdt",
@@ -322,7 +358,7 @@
    "label": "ayarLim_max_margin_per_trade_usdt",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/ayarLim_max_positions",
@@ -331,7 +367,7 @@
    "label": "ayarLim_max_positions",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/ayarLim_risk_per_trade_pct",
@@ -340,7 +376,7 @@
    "label": "ayarLim_risk_per_trade_pct",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/ayarLim_total_reserved_risk_pct",
@@ -349,7 +385,70 @@
    "label": "ayarLim_total_reserved_risk_pct",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClN",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClN",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClO",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClO",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClOn",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClOn",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClRepo",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClRepo",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClS",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClS",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClTok",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClTok",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClW",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClW",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/connections › nmKey",
@@ -358,7 +457,7 @@
    "label": "connections › nmKey",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/connections › nmSec",
@@ -367,7 +466,7 @@
    "label": "connections › nmSec",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/protection › ayarEnvSel",
@@ -376,7 +475,7 @@
    "label": "protection › ayarEnvSel",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/protection › ayarLim_daily_loss_limit_pct",
@@ -385,7 +484,7 @@
    "label": "protection › ayarLim_daily_loss_limit_pct",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/protection › ayarLim_drawdown_lock_pct",
@@ -394,7 +493,7 @@
    "label": "protection › ayarLim_drawdown_lock_pct",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/protection › ayarLim_leverage",
@@ -403,7 +502,7 @@
    "label": "protection › ayarLim_leverage",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/protection › ayarLim_max_gross_notional_x_equity",
@@ -412,7 +511,7 @@
    "label": "protection › ayarLim_max_gross_notional_x_equity",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/protection › ayarLim_max_margin_per_trade_usdt",
@@ -421,7 +520,7 @@
    "label": "protection › ayarLim_max_margin_per_trade_usdt",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/protection › ayarLim_max_positions",
@@ -430,7 +529,7 @@
    "label": "protection › ayarLim_max_positions",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/protection › ayarLim_risk_per_trade_pct",
@@ -439,7 +538,7 @@
    "label": "protection › ayarLim_risk_per_trade_pct",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/protection › ayarLim_total_reserved_risk_pct",
@@ -448,7 +547,7 @@
    "label": "protection › ayarLim_total_reserved_risk_pct",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/input/sistem › nmRefresh",
@@ -457,7 +556,7 @@
    "label": "sistem › nmRefresh",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/Ayarlar",
@@ -466,7 +565,7 @@
    "label": "Ayarlar",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/Değişiklik geçmişi (son #)",
@@ -475,7 +574,7 @@
    "label": "Değişiklik geçmişi (son #)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/Kayıp kilitleri",
@@ -484,7 +583,7 @@
    "label": "Kayıp kilitleri",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/Portföy",
@@ -493,7 +592,7 @@
    "label": "Portföy",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/Risk Limitleri",
@@ -502,7 +601,7 @@
    "label": "Risk Limitleri",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/appearance › Appearance · Renk teması",
@@ -511,7 +610,7 @@
    "label": "appearance › Appearance · Renk teması",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/appearance › Ayarlar",
@@ -520,7 +619,7 @@
    "label": "appearance › Ayarlar",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/appearance › Vurgu rengi",
@@ -529,7 +628,7 @@
    "label": "appearance › Vurgu rengi",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/backup › Ayarlar",
@@ -538,7 +637,7 @@
    "label": "backup › Ayarlar",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/backup › Backup · Yedekleme durumu",
@@ -547,7 +646,7 @@
    "label": "backup › Backup · Yedekleme durumu",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/connections › Ayarlar",
@@ -556,7 +655,7 @@
    "label": "connections › Ayarlar",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/connections › Binance Demo",
@@ -565,7 +664,7 @@
    "label": "connections › Binance Demo",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/connections › Binance Demo anahtarı gir / değiştir",
@@ -574,16 +673,34 @@
    "label": "connections › Binance Demo anahtarı gir / değiştir",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/connections › Bulut Senkronizasyonu (GitHub)",
    "screen": "ayarlar",
    "kind": "panel",
    "label": "connections › Bulut Senkronizasyonu (GitHub)",
-   "status": "BEKLİYOR",
-   "phase": "N7-02",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
+  },
+  {
+   "id": "ayarlar/panel/connections › Bulut backtest (GitHub Actions)",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "connections › Bulut backtest (GitHub Actions)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
+  },
+  {
+   "id": "ayarlar/panel/connections › Günlük plan",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "connections › Günlük plan",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/connections › Haber Kaynakları",
@@ -619,7 +736,7 @@
    "label": "killswitch › Ayarlar",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/killswitch › Kill Switch · Acil durdurma",
@@ -628,7 +745,7 @@
    "label": "killswitch › Kill Switch · Acil durdurma",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/protection › Ayarlar",
@@ -637,7 +754,7 @@
    "label": "protection › Ayarlar",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/protection › Değişiklik geçmişi (son #)",
@@ -646,7 +763,7 @@
    "label": "protection › Değişiklik geçmişi (son #)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/protection › Kayıp kilitleri",
@@ -655,7 +772,7 @@
    "label": "protection › Kayıp kilitleri",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/protection › Portföy",
@@ -664,7 +781,7 @@
    "label": "protection › Portföy",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/protection › Risk Limitleri",
@@ -673,7 +790,7 @@
    "label": "protection › Risk Limitleri",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/protection › İşlem başı",
@@ -682,7 +799,7 @@
    "label": "protection › İşlem başı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/sistem › Ayarlar",
@@ -691,7 +808,7 @@
    "label": "sistem › Ayarlar",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/sistem › Hızlı erişim",
@@ -700,7 +817,7 @@
    "label": "sistem › Hızlı erişim",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/sistem › Sistem tercihleri",
@@ -709,7 +826,7 @@
    "label": "sistem › Sistem tercihleri",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/panel/İşlem başı",
@@ -718,7 +835,7 @@
    "label": "İşlem başı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "ayarlar/screen",
@@ -727,7 +844,7 @@
    "label": "ayarlar",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch"
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*"
   },
   {
    "id": "backtest-auto/button/Başlat (düşük öncelik)",
@@ -1915,7 +2032,7 @@
    "label": "Aç",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Açık Pozisyon Takibi",
@@ -1924,7 +2041,7 @@
    "label": "Açık Pozisyon Takibi",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Backtest / Quant Lab",
@@ -1933,7 +2050,7 @@
    "label": "Backtest / Quant Lab",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Bilimsel Doğrulama / Aktivasyon",
@@ -1942,7 +2059,7 @@
    "label": "Bilimsel Doğrulama / Aktivasyon",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Binance Veri Akışı",
@@ -1951,7 +2068,7 @@
    "label": "Binance Veri Akışı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Haber Ajanı",
@@ -1960,7 +2077,7 @@
    "label": "Haber Ajanı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Kapat",
@@ -1969,7 +2086,7 @@
    "label": "Kapat",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Karar Motoru (Orkestratör)",
@@ -1978,16 +2095,16 @@
    "label": "Karar Motoru (Orkestratör)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Local / Cloud Router",
    "screen": "kontrol",
    "kind": "button",
    "label": "Local / Cloud Router",
-   "status": "BEKLİYOR",
-   "phase": "N7-02",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Mail / Telegram",
@@ -2005,7 +2122,7 @@
    "label": "Ortak Veri Havuzu",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Piyasa Rejimi Tespiti",
@@ -2032,7 +2149,7 @@
    "label": "Risk Motoru",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Sinyal Puanlama / Bekleyen",
@@ -2041,7 +2158,7 @@
    "label": "Sinyal Puanlama / Bekleyen",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Strateji Motoru",
@@ -2050,7 +2167,7 @@
    "label": "Strateji Motoru",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Top#Coin Tarayıcı",
@@ -2059,7 +2176,7 @@
    "label": "Top#Coin Tarayıcı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Veri Doğrulama",
@@ -2068,7 +2185,7 @@
    "label": "Veri Doğrulama",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Watchlist / Aday Coinler",
@@ -2077,7 +2194,7 @@
    "label": "Watchlist / Aday Coinler",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Yenile",
@@ -2086,7 +2203,7 @@
    "label": "Yenile",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Yürütme Ajanı",
@@ -2095,7 +2212,7 @@
    "label": "Yürütme Ajanı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Zorunlu Risk Kapıları",
@@ -2104,7 +2221,7 @@
    "label": "Zorunlu Risk Kapıları",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/düğüm detayı › ✕",
@@ -2113,7 +2230,7 @@
    "label": "düğüm detayı › ✕",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Çıkış & Mutabakat",
@@ -2122,7 +2239,7 @@
    "label": "Çıkış & Mutabakat",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/İstatistik Kütüphanesi",
@@ -2131,7 +2248,7 @@
    "label": "İstatistik Kütüphanesi",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/İşlem Defteri (Ortak)",
@@ -2140,7 +2257,7 @@
    "label": "İşlem Defteri (Ortak)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/■ Botu Durdur",
@@ -2149,7 +2266,7 @@
    "label": "■ Botu Durdur",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/card/DÜĞÜM",
@@ -2158,7 +2275,7 @@
    "label": "DÜĞÜM",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/card/HATA",
@@ -2167,7 +2284,7 @@
    "label": "HATA",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/card/ONLINE",
@@ -2176,7 +2293,7 @@
    "label": "ONLINE",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/card/UYARI / MANUEL",
@@ -2185,7 +2302,7 @@
    "label": "UYARI / MANUEL",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/input/kontrolShutdownTok",
@@ -2194,7 +2311,7 @@
    "label": "kontrolShutdownTok",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/panel/ACİL KONTROLLER",
@@ -2203,7 +2320,7 @@
    "label": "ACİL KONTROLLER",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/panel/GERÇEK ZAMANLI OLAYLAR",
@@ -2212,7 +2329,7 @@
    "label": "GERÇEK ZAMANLI OLAYLAR",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/panel/Kontrol",
@@ -2221,7 +2338,7 @@
    "label": "Kontrol",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/panel/ÇALIŞAN GÖREVLER",
@@ -2230,7 +2347,7 @@
    "label": "ÇALIŞAN GÖREVLER",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/screen",
@@ -2239,7 +2356,7 @@
    "label": "kontrol",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "pano/button/‹",

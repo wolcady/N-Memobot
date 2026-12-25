@@ -52,7 +52,10 @@ def funding_cost(t: dict, funding: dict | None) -> float | None:
     """Açık kaldığı süredeki funding (LONG pozitif oranı öder).  Nominal = giriş fiyatı x miktar (mark yerine giriş:
     yaklaşım, raporda yazılı).  Sembolün funding geçmişi yoksa None (sıfır sayılmaz)."""
     rows = (funding or {}).get(t.get("sym"))
-    if rows is None:
+    if not rows:
+        return None
+    gap = 9 * 3_600_000                                  # funding aralığı en çok 8 saat: kapsam dışı = bilinmiyor
+    if rows[0][0] > (t.get("opened_ms") or 0) + gap or rows[-1][0] < (t.get("at_ms") or 0) - gap:
         return None
     sd = 1 if t.get("side") == "LONG" else -1
     n = float(t.get("qty") or 0) * float(t.get("avg_px_open") or 0)

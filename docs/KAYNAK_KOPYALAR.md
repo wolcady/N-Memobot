@@ -27,3 +27,7 @@ Kaynak repo: `wolcady/Memobot` (yalnız okunur). Her satır: hedef ← kaynak @ 
 | `nmemobot/optimize/runner.py` | `optimizer/runner.py` (akış) | mqtp @ 4513deb | Motor: nmemobot.backtest.run (Nautilus, tek motor); IS/OOS bölme; ayar yazılmaz |
 | `nmemobot/optimize/tuner.py` | `memobot/tuner.py` | mqtp @ 4513deb | Backtest-ayarı katmanı yok (aday kayıtta bekler); approve strategy_settings.json'a yazar; rollback eklendi; Telegram N7'de |
 | `nmemobot/universe_hist.py` (Membership.on / members_fn / coverage) | `memobot/market.py` universe_on + `backtest/opt004.py` members_fn, universe_coverage | mqtp @ 4513deb | İki kaynak (canlı arşiv + Binance public 1d'den yeniden kurulan, listeden çıkmışlar dahil — YENİ) |
+| `nmemobot/cloud/crypto.py` | `tools/cloud_crypto.py` | mqtp @ 4513deb | NMEMOBOT_RESULT_KEY, NMC1, AAD nmemobot: |
+| `nmemobot/cloud/job.py` | `tools/cloud_optimize.py` (akış) | mqtp @ 4513deb | Motor nmemobot.optimize; funding arşivden, pencere funding kapsamına çekilir; girdiler Actions değişkeni |
+| `nmemobot/cloud/sync.py` | `memobot/cloud_sync.py` | mqtp @ 4513deb | Artifact nm-opt-<SID>; sonuç tuner'a; plan+girdiler NM_PLAN/NM_INPUTS değişkenleri |
+| `.github/workflows/bulut-backtest.yml` | `.github/workflows/otomatik-backtest.yml` | mqtp @ 4513deb | Birleştirme işi yok; hash'li kilit; strateji başına şifreli artifact |

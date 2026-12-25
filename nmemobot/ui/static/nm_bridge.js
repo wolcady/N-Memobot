@@ -347,7 +347,7 @@ window.ayarConnectionsReal=async function(){
   const body=document.getElementById('ayarConnBody'); if(!body) return;
   body.querySelectorAll('.panel').forEach(p=>{
     const h=p.querySelector('h3'); if(!h) return; const t=h.textContent;
-    const map={'Bulut':['N7-02','Bulut senkronu (GitHub) N7-02 ile gelecek.'],'Telegram':['N7-01','Telegram bildirimi N7-01 ile gelecek.'],
+    const map={'Telegram':['N7-01','Telegram bildirimi N7-01 ile gelecek.'],
       'Haber':['NEWS (Haber Actor)','Haber kaynakları (resmî RSS/duyuru) Haber Actor ile gelecek; haber kapısı (N4-09) gerçek: Haberler ekranı.'],'Rapor E-postası':['N7-01','E-posta raporu N7-01 ile gelecek.']};
     Object.keys(map).forEach(k=>{ if(t.indexOf(k)===0) p.outerHTML=pendingPanel(t,map[k][0],map[k][1]); });
   });
@@ -358,7 +358,41 @@ window.ayarConnectionsReal=async function(){
     '<input id="nmSec" type="password" autocomplete="off" placeholder="Secret Key" style="width:100%;margin:6px 0;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--panel2);color:var(--ink)">'+
     '<button class="btn" onclick="nmSaveKey()">Anahtarı kaydet (gerçek)</button><div id="nmKeyMsg" style="margin-top:8px"></div></div>';
   body.appendChild(form.firstChild);
+  const c=await fetchJSON('/api/cloud/status'), cfg=await fetchJSON('/api/backtest/config');
+  if(c){
+    const sids=((cfg&&cfg.strategies)||[]).filter(x=>x.available).map(x=>x.strategy_id);
+    const pl=c.plan||{};
+    const cf=document.createElement('div');
+    cf.innerHTML='<div class="panel" style="margin-bottom:12px"><h3>Bulut backtest (GitHub Actions) <span class="livetag">CANLI</span></h3>'+
+      '<p class="mut" style="font-size:11.5px">Optimizasyon GitHub sunucularında koşar (ev bilgisayarına yük yok); sonuç şifreli gelir, kapıdan geçen aday Otomatik Backtest\'te ONAY BEKLER. Token ve anahtar yalnız bu bilgisayardan girilir/gösterilir; DPAPI ile şifreli saklanır. '+esc(c.schedule||'')+'</p>'+
+      '<div class="togglerow"><span>Repo</span><span><input id="nmClRepo" value="'+esc(c.repo||'')+'" style="width:200px"> <select id="nmClOn"><option value="true"'+(c.enabled?' selected':'')+'>senkron açık</option><option value="false"'+(c.enabled?'':' selected')+'>kapalı</option></select> <button class="btn ghost" onclick="nmClSet()">Kaydet</button></span></div>'+
+      '<div class="togglerow"><span>GitHub token (Actions read + Variables read/write)</span><span>'+(c.token_stored?'<span class="pill ok">KAYITLI · '+esc(c.token_masked)+'</span>':'<span class="pill off">YOK</span>')+' <input id="nmClTok" type="password" autocomplete="off" placeholder="github_pat_…" style="width:180px"> <button class="btn ghost" onclick="nmClTok()">Kaydet</button></span></div>'+
+      '<div class="togglerow"><span>Sonuç anahtarı (GitHub Secret NMEMOBOT_RESULT_KEY)</span><span>'+(c.key_stored?'<span class="pill ok">VAR</span> <button class="btn ghost" onclick="nmClKey(\'reveal\')">Göster (bu bilgisayar)</button>':'<button class="btn ghost" onclick="nmClKey(\'generate\')">Anahtar üret</button>')+'</span></div>'+
+      '<div id="nmClKeyOut"></div>'+
+      '<h4 style="margin:10px 0 4px">Günlük plan</h4><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
+      '<select id="nmClS" multiple size="4" style="min-width:230px">'+sids.map(x=>'<option'+((pl.strategies||[]).includes(x)?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>'+
+      '<label class="mut">Pencere (gün) <input id="nmClW" type="number" value="'+(pl.window_days||365)+'" style="width:70px"></label>'+
+      '<label class="mut">OOS (gün) <input id="nmClO" type="number" value="'+(pl.oos_days||90)+'" style="width:60px"></label>'+
+      '<label class="mut">Deneme <input id="nmClN" type="number" value="'+(pl.n_trials||50)+'" style="width:70px"></label>'+
+      '<button class="btn" onclick="nmClPlan()">Planı ve girdileri GitHub\'a gönder</button> <button class="btn ghost" onclick="nmClSync()">Şimdi senkronla</button></div>'+
+      '<div class="mut" style="font-size:11px;margin-top:6px">Son kontrol: '+when(c.last_check_ms)+(c.last_error?' · Son hata: '+esc(c.last_error):'')+' · içe aktarılan koşu: '+esc(c.imported_count)+
+      (c.plan_pushed?' · plan: '+esc(c.plan_pushed.message):'')+(c.persistent_available?'':' · güvenli saklama yok: '+esc(c.persistent_reason))+'</div><div id="nmClMsg"></div></div>';
+    body.appendChild(cf.firstChild);
+  }
 };
+async function clPost(url,body,what,ask){
+  if(ask&&!confirm(what+' GERÇEKTEN yapılsın mı?')) return null;
+  const r=await postJSON(url,body); const m=document.getElementById('nmClMsg');
+  if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">'+what+': tamam'+(r.data&&r.data.note?' — '+esc(r.data.note):'')+'</div>':'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+(r.data&&r.data.errors?' · '+esc(r.data.errors.join('; ')):'')+'</div>';
+  return r;
+}
+window.nmClSet=()=>clPost('/api/cloud/settings',{repo:document.getElementById('nmClRepo').value.trim(),enabled:document.getElementById('nmClOn').value==='true'},'Bulut ayarı',true);
+window.nmClTok=async()=>{ const t=document.getElementById('nmClTok'); const v=t.value; t.value=''; await clPost('/api/cloud/token',{token:v},'Token kaydı',true); };
+window.nmClKey=async(a)=>{ const r=await clPost('/api/cloud/key',{action:a},a==='generate'?'Anahtar üretimi':'Anahtarı göster',a==='generate');
+  if(r&&r.ok){ const o=document.getElementById('nmClKeyOut'); if(o) o.innerHTML='<div class="callout">GitHub → Settings → Secrets and variables → Actions → New repository secret · Ad: <b>'+esc(r.data.secret_name)+'</b> · Değer: <code style="user-select:all">'+esc(r.data.key)+'</code> (sayfadan çıkınca kaybolur)</div>'; } };
+window.nmClPlan=()=>{ const sel=[...document.getElementById('nmClS').selectedOptions].map(o=>o.value);
+  clPost('/api/cloud/plan',{strategies:sel,window_days:Number(document.getElementById('nmClW').value),oos_days:Number(document.getElementById('nmClO').value),n_trials:Number(document.getElementById('nmClN').value),confirm:true},'Bulut planı gönderimi',true); };
+window.nmClSync=()=>clPost('/api/cloud/sync',{},'Senkron',false);
 window.nmSaveKey=async function(){
   const k=document.getElementById('nmKey'), s=document.getElementById('nmSec'), m=document.getElementById('nmKeyMsg');
   if(!k.value||!s.value){ m.innerHTML='<div class="callout" style="color:var(--bad)">İki alan da gerekli.</div>'; return; }
@@ -390,7 +424,6 @@ window.renderBtManuelReal=async function(){
 
 /* ---------------- Kontrol: faz bekleyen düğümler ---------------- */
 const NODE_PH={'mail-tg':['/api/reports','N7-01'],
-  'local-cloud':['/api/cloud/status','N7-02'],
   'raporlama':['/api/reports','N7-01'],'piyasa-rejimi':[null,'REG'],'istatistik-kut':[null,'RES (katalog gerçek)']};
 window.kontrolRealEval=function(id,d){
   const ph=NODE_PH[id];

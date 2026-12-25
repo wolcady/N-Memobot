@@ -438,7 +438,7 @@ def cmd_optimize(args) -> int:
     _below_normal()
     cat = args.katalog or str((Path(s.paths.archive_dir) if s.paths.archive_dir else s.paths.data_dir / "archive") / "catalog")
     sdir = s.paths.data_dir / "settings"
-    _sids, syms = B.wanted(sdir, [args.strateji], None)
+    syms = B.symbols_of(sdir, args.strateji)
     print(f"funding geçmişi alınıyor ({len(syms)} sembol)...")
     funding = B.fetch_funding(syms, args.baslangic, args.bitis)
     try:

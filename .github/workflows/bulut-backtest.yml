@@ -1,0 +1,74 @@
+# N5-04 Otomatik Backtest (bulut) - GitHub sunucularında; ev bilgisayarına / canlı bota yük yok.
+#   * Günlük: plan = Actions değişkeni NM_PLAN (bot gönderir), kayan pencere, bitiş = dün (UTC).
+#   * Elle: Actions -> "Otomatik Backtest (bulut)" -> Run workflow.
+# Aynı kod: nmemobot.optimize (Optuna) -> nmemobot.backtest (Nautilus).  Veri: data.binance.vision (SHA-256).
+# Sonuçlar ŞİFRELİ (AES-256-GCM, Secrets -> NMEMOBOT_RESULT_KEY).  Anahtar yoksa sonuç yüklenmez; log'a parametre/sonuç
+# yazılmaz.  Bot (UI süreci) sonucu indirip çözer, tuner'a işler: kapıdan geçen aday ONAY BEKLER.
+# Zamanlanmış tetik yalnız varsayılan dalda (main) çalışır.
+name: Otomatik Backtest (bulut)
+
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bulut-backtest
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-linux.lock
+      - run: python -m pip install -q --require-hashes --no-deps -r requirements-linux.lock
+      - name: Anahtar var mı
+        env:
+          NMEMOBOT_RESULT_KEY: ${{ secrets.NMEMOBOT_RESULT_KEY }}
+        run: python -c "from nmemobot.cloud import crypto as K; K.env_key(True); print('anahtar tamam')"
+      - id: p
+        env:
+          NM_PLAN: ${{ vars.NM_PLAN }}
+        run: python -m nmemobot.cloud.job plan >> "$GITHUB_OUTPUT"
+
+  optimize:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-linux.lock
+      - run: python -m pip install -q --require-hashes --no-deps -r requirements-linux.lock
+      - name: Optimize ${{ matrix.strategy }}
+        env:
+          NMEMOBOT_RESULT_KEY: ${{ secrets.NMEMOBOT_RESULT_KEY }}
+          NM_PLAN: ${{ vars.NM_PLAN }}
+          NM_INPUTS: ${{ vars.NM_INPUTS }}
+        run: python -m nmemobot.cloud.job run --require-key --strategy "${{ matrix.strategy }}" --out cloud_out
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: nm-opt-${{ matrix.strategy }}
+          path: cloud_out/*.json.enc
+          if-no-files-found: ignore
+          retention-days: 7

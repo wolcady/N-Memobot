@@ -118,6 +118,12 @@ def wanted(settings_dir: Path, strategies, symbols) -> tuple[list[str], list[str
     return sids, sorted(syms)
 
 
+def symbols_of(settings_dir: Path, sid: str) -> list[str]:
+    """Bir stratejinin ayarlı sembolleri (aktif olmasa da; optimizasyon/bulut için)."""
+    d = json.loads((Path(settings_dir) / "strategy_settings.json").read_text(encoding="utf-8"))
+    return sorted(((d.get("strategies") or {}).get(sid) or {}).get("symbols") or [])
+
+
 def run(spec: BacktestSpec) -> dict:
     from nautilus_trader.adapters.binance.common.types import BinanceBar
     from nautilus_trader.backtest.engine import BacktestEngine, BacktestEngineConfig

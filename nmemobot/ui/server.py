@@ -145,6 +145,19 @@ def main_from_settings(s) -> int:
     print(f"N-Memobot UI: http://{s.ui.host}:{s.ui.port}/  (durdurma anahtarı dosyası: {tok})")
     print(f"Uzak erişim: {'Tailscale ağı ' + ', '.join(s.ui.remote_networks) if s.ui.host not in ('127.0.0.1', '::1') else 'kapalı (host 127.0.0.1)'}"
           f" · uzaktan yazma {'açık' if s.ui.allow_remote_writes else 'kapalı'}")
+    import threading
+
+    def cloud_loop():                                   # N5-04: bulut sonuçlarını 30 dk'da bir çek (açıksa)
+        import time as _t
+        while True:
+            try:
+                cs = api.cloud()
+                if cs.due() and not cs.busy:
+                    cs.sync_once()
+            except Exception:  # noqa: BLE001 - durum dosyasında görünür
+                pass
+            _t.sleep(60)
+    threading.Thread(target=cloud_loop, name="bulut-senkron", daemon=True).start()
     try:
         serve(api, s.ui.host, s.ui.port, s.ui.remote_networks, s.ui.allow_remote_writes)
     except PortBusy as e:

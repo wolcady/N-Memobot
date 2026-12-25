@@ -45,7 +45,6 @@ RESEARCH = {"S11", "S17", "S19"}       # çok bacaklı / ayrı servis: toplu "ak
 # Henüz yazılmamış fazlara ait uçlar: 501 + pending_phase (UI 'BEKLİYOR · faz' gösterir; sahte değer yok)
 PENDING = {
     "/api/news/sources": ("NEWS (Haber Actor)", "Haber kaynakları (resmî RSS/duyuru) Haber Actor'ü ile gelecek; kapı (N4-09) gerçek"),
-    "/api/cloud/status": ("N7-02", "Bulut senkronu (GitHub) henüz N-Memobot'ta yok"),
     "/api/reports": ("N7-01", "Günlük rapor / e-posta henüz N-Memobot'ta yok"),
     "/api/reports/send": ("N7-01", "Rapor gönderimi henüz yok"),
     "/api/reports/email/test": ("N7-01", "E-posta henüz yok"),
@@ -1376,6 +1375,68 @@ class Api:
     def tuning_rollback(self, b, local):
         return self._tuning_decide(b, local, "rollback")
 
+    # ================================================================== N5-04 bulut backtest
+    def cloud(self):
+        from nmemobot.cloud import sync as CS
+        kw = {"backend": self.cfg["cloud_backend"], "reason": None} if self.cfg.get("cloud_backend") else {}
+        return CS.CloudSync(self.d, http=self.cfg.get("cloud_http") or CS.http_get,
+                            send=self.cfg.get("cloud_send") or CS.http_send, secrets_dir=self.cfg.get("secrets_dir"), **kw)
+
+    def cloud_status(self, q):
+        return self.cloud().status_view()
+
+    def cloud_settings(self, b, local):
+        code, r = self.cloud().save_settings(b)
+        self._audit({"action": "cloud_settings", "body": {k: b.get(k) for k in ("repo", "enabled")}, "local": local})
+        if code != 200:
+            raise ApiError(code, r.get("error"))
+        return r
+
+    def cloud_token(self, b, local):
+        if not local:
+            raise ApiError(403, "token yalnız bu bilgisayardan (127.0.0.1) girilir")
+        code, r = self.cloud().save_token(b.get("token"))
+        self._audit({"action": "cloud_token", "ok": code == 200, "local": local})
+        if code != 200:
+            raise ApiError(code, r.get("error"))
+        return r
+
+    def cloud_key(self, b, local):
+        if not local:
+            raise ApiError(403, "sonuç anahtarı yalnız bu bilgisayarda gösterilir")
+        cs = self.cloud()
+        code, r = cs.generate_key() if b.get("action") == "generate" else cs.reveal_key()
+        self._audit({"action": "cloud_key_" + str(b.get("action") or "reveal"), "ok": code == 200, "local": local})
+        if code != 200:
+            raise ApiError(code, r.get("error"))
+        return r
+
+    def cloud_plan(self, b, local):
+        from nmemobot.cloud.sync import collect_inputs
+        if b.get("confirm") is not True:
+            raise ApiError(400, "confirm:true gerekli")
+        xi = self.cfg.get("cloud_exchange_info")
+        if xi is None:
+            from nmemobot.binance_rest import BinanceRest
+            try:
+                xi = BinanceRest("MAINNET").exchange_info()
+            except Exception as e:  # noqa: BLE001
+                raise ApiError(502, f"exchangeInfo alınamadı: {e}") from None
+        plan = {k: b[k] for k in ("strategies", "window_days", "oos_days", "n_trials") if k in b}
+        code, r = self.cloud().push_plan(plan, collect_inputs(self.d, xi))
+        self._audit({"action": "cloud_plan", "plan": plan, "code": code, "local": local})
+        if code not in (200,):
+            raise ApiError(code, r.get("error") or "hata", errors=r.get("errors"))
+        return r
+
+    def cloud_sync(self, b, local):
+        cs = self.cloud()
+        if cs.busy:
+            raise ApiError(409, "senkron sürüyor")
+        threading.Thread(target=cs.sync_once, daemon=True).start()
+        self._audit({"action": "cloud_sync", "local": local})
+        return 202, {"ok": True, "note": "senkron başladı; durum birkaç saniye içinde güncellenir"}
+
 
 GET_ROUTES = {
     "/api/app": Api.app, "/api/trades": Api.trades, "/api/trades/decision": Api.decision,
@@ -1387,7 +1448,7 @@ GET_ROUTES = {
     "/api/backtest/result": Api.bt_result, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
     "/api/news/summary": Api.news_summary, "/api/news/window-perf": Api.news_window_perf,
-    "/api/tuning/status": Api.tuning_status,
+    "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }
 POST_ROUTES = {
@@ -1398,5 +1459,7 @@ POST_ROUTES = {
     "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,
     "/api/news/gate": Api.news_gate_save, "/api/tuning/run": Api.tuning_run, "/api/tuning/approve": Api.tuning_approve,
     "/api/tuning/reject": Api.tuning_reject, "/api/tuning/rollback": Api.tuning_rollback,
+    "/api/cloud/settings": Api.cloud_settings, "/api/cloud/token": Api.cloud_token, "/api/cloud/key": Api.cloud_key,
+    "/api/cloud/plan": Api.cloud_plan, "/api/cloud/sync": Api.cloud_sync,
     "/api/binance/save": Api.binance_save, "/api/backup/run": Api.backup_run,
 }

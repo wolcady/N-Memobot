@@ -31,7 +31,7 @@ def main(job_path: str) -> int:
         from nmemobot.optimize.runner import optimize
         from nmemobot.optimize.tuner import Tuner
         from nmemobot.risk.limits import effective
-        _sids, syms = B.wanted(Path(job["settings_dir"]), [sid], None)
+        syms = B.symbols_of(Path(job["settings_dir"]), sid)
         funding = None
         if job.get("funding"):
             _status(d, state="LOADING_DATA", strategy=sid, message="funding geçmişi alınıyor (Binance)")
