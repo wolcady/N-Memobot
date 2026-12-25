@@ -283,6 +283,33 @@ def cmd_kill(args) -> int:
     return 0
 
 
+def cmd_limit(args) -> int:
+    """İşlem limitlerini göster / ayarla (UI-V2 aynı dosyayı yazar).  Yukarı ya da aşağı: kullanıcı kararı."""
+    from decimal import Decimal
+    from nmemobot.execution.core import RiskLimits, load_limits, save_limits, validate_limits
+    s = _settings(args)
+    ex = s.execution
+    dflt = RiskLimits(Decimal(str(ex.max_order_notional_usdt)), Decimal(str(ex.max_risk_per_trade_usdt)),
+                      ex.max_open_positions, ex.leverage)
+    path = s.paths.data_dir / "settings" / "limits.json"
+    lim, src = load_limits(path, dflt)
+    if args.ayar:
+        d = dict(lim.__dict__)
+        for kv in args.ayar:
+            k, _, v = kv.partition("=")
+            if k not in d:
+                print(f"[HATA] bilinmeyen limit: {k} (geçerli: {', '.join(d)})")
+                return 2
+            d[k] = v
+        lim = validate_limits(d)
+        save_limits(path, lim, by="KULLANICI:cli")
+        src = str(path)
+    print(f"Limitler ({src}):")
+    for k, v in lim.__dict__.items():
+        print(f"  {k} = {v}")
+    return 0
+
+
 def cmd_kapat(args) -> int:
     from nmemobot.execution.core import request_close
     s = _settings(args)
@@ -360,6 +387,9 @@ def main(argv=None) -> int:
     kp = sub.add_parser("kill-switch")
     kp.add_argument("islem", choices=["ac", "kapat", "durum"])
     kp.set_defaults(fn=cmd_kill)
+    lp = sub.add_parser("limit")
+    lp.add_argument("ayar", nargs="*", help="ör. max_order_notional_usdt=100 leverage=5")
+    lp.set_defaults(fn=cmd_limit)
     cp = sub.add_parser("kapat")
     cp.add_argument("sembol", help="BTCUSDT ya da HEPSI")
     cp.set_defaults(fn=cmd_kapat)

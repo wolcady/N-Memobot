@@ -25,7 +25,7 @@ orders:
   # N0'da emir YOK: strateji kaydı yapılmaz ve RiskEngine açılışta HALTED'a alınır (her emir reddedilir).
   # Emir yolu N2'de, ayrı görev ve onayla açılır.
   enabled: false
-  execution:                       # N2 geçici tavanlar (N3'te kayıtlı risk ayarların gelir; bunlar ancak daraltılır)
+  execution:                       # varsayılan limitler; asıl değerler data/settings/limits.json (UI / 'limit' komutu, yukarı-aşağı)
     leverage: 3
     margin_type: ISOLATED
     max_order_notional_usdt: 50    # tek emir en çok 50 USDT (Demo)

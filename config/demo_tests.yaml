@@ -1,0 +1,3 @@
+# Kullanıcı onaylı Demo testleri (repo üzerinden uzaktan başlatma). Her id bir kez çalışır;
+# yapılanlar hedef PC'de data/ledger/tests_done.json'da. Yalnız orders.enabled=true iken etkilidir.
+tests: []

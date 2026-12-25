@@ -57,7 +57,7 @@ def test_control_files(tmp_path):
 
 
 # ------------------------------------------------------------------ Nautilus üzerinde
-def run_engine(tmp_path, actions, prices, kill=False):
+def run_engine(tmp_path, actions, prices, kill=False, repo_tests="yok.yaml"):
     inst = TestInstrumentProvider.btcusdt_perp_binance()
     eng = BacktestEngine(BacktestEngineConfig(trader_id=TraderId("BT-001"),
                                               logging=LoggingConfig(log_level="ERROR")))
@@ -65,7 +65,7 @@ def run_engine(tmp_path, actions, prices, kill=False):
                   base_currency=None)
     eng.add_instrument(inst)
     s = ExecutionCore(ExecutionCoreConfig(data_dir=str(tmp_path), max_order_notional_usdt=5000,
-                                          max_risk_per_trade_usdt=10))
+                                          max_risk_per_trade_usdt=10, repo_tests_path=repo_tests))
     eng.add_strategy(s)
     t0 = pd.Timestamp("2026-01-01", tz="UTC").value
     ticks = [QuoteTick(instrument_id=inst.id, bid_price=inst.make_price(p - 0.1), ask_price=inst.make_price(p + 0.1),
@@ -137,3 +137,36 @@ def test_roundtrip_passes(tmp_path):
     res = [r for r in ledger if r["t"] == "roundtrip_result"]
     assert res and res[-1]["result"] == "PASS", ledger
     assert any(r["t"] == "roundtrip_protected" for r in ledger) and not eng.cache.positions_open()
+
+
+def test_limits_file_user_sets_up_or_down(tmp_path):
+    from nmemobot.execution.core import load_limits, save_limits, validate_limits
+    p = tmp_path / "settings" / "limits.json"
+    assert load_limits(p, LIM) == (LIM, "config.yaml")
+    up = validate_limits({"max_order_notional_usdt": "500", "max_risk_per_trade_usdt": "25",
+                          "max_open_positions": 8, "leverage": 10})
+    save_limits(p, up, by="KULLANICI:test")
+    assert load_limits(p, LIM)[0] == up                              # yukarı: kullanıcının kararı
+    with pytest.raises(ValueError):
+        validate_limits({"max_order_notional_usdt": "0", "max_risk_per_trade_usdt": "1", "max_open_positions": 1,
+                         "leverage": 3})
+
+
+def test_broken_limits_file_stops_entries(tmp_path):
+    (tmp_path / "settings").mkdir()
+    (tmp_path / "settings" / "limits.json").write_text("{bozuk")
+    eng, s, out, ledger = run_engine(tmp_path, [(1, "e", lambda s: s.submit_entry(intent()))], [50000.0] * 10)
+    assert out["e"] is False and "limit dosyası" in s.rejected[-1][1]
+    assert any(r["t"] == "limits_error" for r in ledger)
+
+
+def test_repo_test_runs_once(tmp_path):
+    from nmemobot.execution import core
+    core.ROUNDTRIP_HOLD_S = 3
+    f = tmp_path / "demo_tests.yaml"
+    f.write_text("tests:\n  - {id: RT-T1, test: round-trip, symbol: BTCUSDT}\n")
+    import nmemobot.execution.core as c
+    orig = c.ExecutionCoreConfig
+    eng, s, out, ledger = run_engine(tmp_path, [], [50000.0] * 120, repo_tests=str(f))
+    done = json.loads((tmp_path / "ledger" / "tests_done.json").read_text())
+    assert done["RT-T1"]["result"] == "PASS"

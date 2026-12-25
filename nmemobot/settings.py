@@ -93,7 +93,7 @@ class MarketExtrasSettings:
 
 @dataclass(frozen=True)
 class ExecutionSettings:
-    """N2 geçici tavanları (N3'te kullanıcının kayıtlı risk ayarları gelir; bunlar ancak DARALTILABİLİR)."""
+    """Varsayılan işlem limitleri (limits.json yoksa).  Kullanıcı UI'dan yukarı ya da aşağı ayarlar."""
     leverage: int = 3
     margin_type: str = "ISOLATED"
     max_order_notional_usdt: float = 50.0
@@ -275,12 +275,12 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
     ex_raw = dict(o.pop("execution", None) or {})
     ex = ExecutionSettings(**{k: ex_raw.pop(k) for k in list(ex_raw) if k in ExecutionSettings.__dataclass_fields__})
     _no_leftovers(ex_raw, "orders.execution")
-    if not 1 <= ex.leverage <= 5:
-        raise SettingsError("orders.execution.leverage 1..5 olmalı")
+    if not 1 <= ex.leverage <= 125:
+        raise SettingsError("orders.execution.leverage 1..125 olmalı")
     if ex.margin_type not in ("ISOLATED", "CROSSED"):
         raise SettingsError("orders.execution.margin_type ISOLATED ya da CROSSED")
-    if not (0 < ex.max_order_notional_usdt <= 1000 and 0 < ex.max_risk_per_trade_usdt <= 50 and 1 <= ex.max_open_positions <= 20):
-        raise SettingsError("orders.execution sınırları geçersiz (tutar 0-1000, risk 0-50 USDT, pozisyon 1-20)")
+    if not (0 < ex.max_order_notional_usdt and 0 < ex.max_risk_per_trade_usdt and 1 <= ex.max_open_positions):
+        raise SettingsError("orders.execution sınırları pozitif olmalı")
     _no_leftovers(o, "orders")
 
     m = dict(_take(raw, "market_data", "") or {})

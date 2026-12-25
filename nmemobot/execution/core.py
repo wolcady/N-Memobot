@@ -48,7 +48,9 @@ class EntryIntent:
 
 @dataclass(frozen=True)
 class RiskLimits:
-    """N2 geçici sınırları (N3'te kullanıcının kayıtlı ayarları ve tam Risk motoru gelir; bunlar gevşetilemez tavan)."""
+    """İşlem limitleri.  Kaynak: data/settings/limits.json (kullanıcı UI'dan / 'limit' komutuyla yukarı ya da aşağı
+    ayarlar; kullanıcı kararı 25.12.2026).  Dosya yoksa config.yaml orders.execution varsayılanları.  Bot ya da
+    strateji bu dosyayı DEĞİŞTİRMEZ; her değişiklik işlem defterine yazılır."""
     max_order_notional_usdt: Decimal
     max_risk_per_trade_usdt: Decimal
     max_open_positions: int
@@ -99,6 +101,43 @@ def round_price(p: Decimal, tick: Decimal, side_up: bool) -> Decimal:
     q = p / tick
     q = q.to_integral_value(rounding="ROUND_CEILING" if side_up else "ROUND_FLOOR")
     return q * tick
+
+
+LIMIT_FIELDS = {"max_order_notional_usdt": (Decimal("1"), Decimal("100000")),
+                "max_risk_per_trade_usdt": (Decimal("0.1"), Decimal("10000")),
+                "max_open_positions": (1, 100), "leverage": (1, 125)}       # yalnız teknik geçerlilik (Binance üst sınırı)
+
+
+def validate_limits(d: dict) -> RiskLimits:
+    out = {}
+    for k, (lo, hi) in LIMIT_FIELDS.items():
+        if k not in d:
+            raise ValueError(f"limit eksik: {k}")
+        v = d[k]
+        if isinstance(v, bool):
+            raise ValueError(f"{k} sayı olmalı")
+        v = int(v) if isinstance(lo, int) else Decimal(str(v))
+        if not lo <= v <= hi:
+            raise ValueError(f"{k} {lo}..{hi} aralığında olmalı (gelen {v})")
+        out[k] = v
+    return RiskLimits(**out)
+
+
+def load_limits(path: Path, defaults: RiskLimits) -> tuple[RiskLimits, str]:
+    """Döner: (limitler, kaynak).  Dosya bozuksa varsayılana dönülmez -> hata (sessiz gevşeme/daralma yok)."""
+    if not path.exists():
+        return defaults, "config.yaml"
+    d = json.loads(path.read_text(encoding="utf-8"))
+    return validate_limits(d.get("limits", d)), str(path)
+
+
+def save_limits(path: Path, lim: RiskLimits, by: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"limits": {k: str(v) if isinstance(v, Decimal) else v for k, v in lim.__dict__.items()},
+                               "updated_at": datetime.now(timezone.utc).isoformat(), "updated_by": by},
+                              ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def kill_switch_on(control_dir: Path) -> bool:
@@ -165,6 +204,7 @@ class ExecutionCoreConfig(StrategyConfig, frozen=True):
     leverage: int = 3
     control_poll_s: int = 2
     manage_contingent_orders: bool = True        # OUO: stop ya da hedef dolunca diğeri iptal
+    repo_tests_path: str = "config/demo_tests.yaml"
 
 
 class ExecutionCore(Strategy):
@@ -175,15 +215,41 @@ class ExecutionCore(Strategy):
         super().__init__(config)
         self.control_dir = Path(config.data_dir) / "control"
         self.ledger_dir = Path(config.data_dir) / "ledger"
-        self.limits = RiskLimits(Decimal(str(config.max_order_notional_usdt)),
-                                 Decimal(str(config.max_risk_per_trade_usdt)),
-                                 config.max_open_positions, config.leverage)
+        self.default_limits = RiskLimits(Decimal(str(config.max_order_notional_usdt)),
+                                         Decimal(str(config.max_risk_per_trade_usdt)),
+                                         config.max_open_positions, config.leverage)
+        self.limits_path = Path(config.data_dir) / "settings" / "limits.json"
+        self.limits = self.default_limits
+        self._limits_mtime = None
+        self.limits_error: str | None = None
         self.rejected: list[tuple[EntryIntent, str]] = []
         self.roundtrip: dict | None = None          # {"s", "phase": WAIT_PRICE|OPEN|HOLD|CLOSING, "t"}
 
     # ---- yaşam döngüsü
+    def _reload_limits(self) -> None:
+        m = self.limits_path.stat().st_mtime if self.limits_path.exists() else None
+        if m == self._limits_mtime:
+            return
+        self._limits_mtime = m
+        try:
+            lim, src = load_limits(self.limits_path, self.default_limits)
+        except Exception as e:  # noqa: BLE001
+            # bozuk dosya: yeni giriş durur (eski ya da varsayılan limitle devam edilmez), kapanış serbest
+            self.limits_error = str(e)
+            self.log.error(f"[LİMİT] limits.json geçersiz, yeni giriş durduruldu: {e}")
+            self._ledger({"t": "limits_error", "why": str(e)})
+            return
+        self.limits_error = None
+        if lim != self.limits or src != "config.yaml":
+            self._ledger({"t": "limits", "source": src, **{k: str(v) for k, v in lim.__dict__.items()}})
+            self.log.info(f"[LİMİT] {src}: emir <= {lim.max_order_notional_usdt} USDT, risk <= "
+                          f"{lim.max_risk_per_trade_usdt} USDT, pozisyon <= {lim.max_open_positions}, kaldıraç {lim.leverage}x")
+        self.limits = lim
+
     def on_start(self) -> None:
+        self._reload_limits()
         self._apply_kill_switch()
+        self._queue_repo_tests()
         from datetime import timedelta
         self.clock.set_timer("exec_control", timedelta(seconds=self.config.control_poll_s), callback=self._on_control)
 
@@ -208,6 +274,7 @@ class ExecutionCore(Strategy):
         return getattr(self, "_kernel_risk_engine", None)
 
     def _on_control(self, _event) -> None:
+        self._reload_limits()
         self._apply_kill_switch()
         self._roundtrip_step()
         for sym in pending_close_requests(self.control_dir):
@@ -275,7 +342,32 @@ class ExecutionCore(Strategy):
             elif age_s > 60:
                 self._roundtrip_end("FAIL", f"kapanış sonrası düz değil (pozisyon={not flat}, emir={not no_orders})")
 
+    def _queue_repo_tests(self) -> None:
+        """config/demo_tests.yaml'daki testler (kullanıcı onaylı) bir kez çalışır; yapılanlar
+        data/ledger/tests_done.json'da.  Uzaktan (repo üzerinden) Demo testi başlatmanın tek yolu."""
+        import yaml
+        f = Path(self.config.repo_tests_path)
+        if not f.exists():
+            return
+        done_f = self.ledger_dir / "tests_done.json"
+        done = json.loads(done_f.read_text(encoding="utf-8")) if done_f.exists() else {}
+        for t in (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("tests", []):
+            if t.get("id") in done or t.get("test") != "round-trip":
+                continue
+            request_roundtrip(self.control_dir, t["symbol"])
+            self._pending_test_id = t["id"]
+            self._ledger({"t": "repo_test_queued", "id": t["id"], "s": t["symbol"]})
+            break                                         # aynı anda tek test
+
     def _roundtrip_end(self, result: str, why: str) -> None:
+        tid = getattr(self, "_pending_test_id", None)
+        if tid:
+            done_f = self.ledger_dir / "tests_done.json"
+            self.ledger_dir.mkdir(parents=True, exist_ok=True)
+            done = json.loads(done_f.read_text(encoding="utf-8")) if done_f.exists() else {}
+            done[tid] = {"result": result, "why": why, "at": datetime.now(timezone.utc).isoformat()}
+            done_f.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding="utf-8")
+            self._pending_test_id = None
         rt = self.roundtrip or {}
         (self.log.info if result == "PASS" else self.log.error)(f"[ROUND_TRIP] {rt.get('s')}: {result} — {why}")
         self._ledger({"t": "roundtrip_result", "s": rt.get("s"), "result": result, "why": why})
@@ -287,6 +379,8 @@ class ExecutionCore(Strategy):
         try:
             if kill_switch_on(self.control_dir):
                 raise IntentRejected("kill switch açık: yeni giriş yok")
+            if self.limits_error:
+                raise IntentRejected(f"limit dosyası geçersiz: {self.limits_error}")
             iid = InstrumentId.from_str(f"{it.symbol}-PERP.BINANCE")
             inst = self.cache.instrument(iid)
             if inst is None:

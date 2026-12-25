@@ -149,8 +149,8 @@
     "id": "N2-03",
     "task": "ROUND_TRIP bağlantı testi (kullanıcı onayıyla)",
     "kind": "TAŞI",
-    "status": "HAZIR, ONAY BEKLİYOR",
-    "note": "demo-test round-trip: en küçük miktar giriş + 2 koruma + 20 sn + elle kapat + düz; backtest PASS. Demo'da çalıştırmak için kullanıcı onayı + orders.enabled=true (config.local)"
+    "status": "ZAMANLANDI",
+    "note": "demo-test round-trip: en küçük miktar giriş + 2 koruma + 20 sn + elle kapat + düz; backtest PASS. Demo'da çalıştırmak için kullanıcı onayı + orders.enabled=true (config.local) | 26.12.2026 ~04:30 TSİ otomatik (kullanıcı önceden onayladı); XRPUSDT (BTC min tutar 100 USDT > limit 50)"
    },
    {
     "id": "N2-04",
@@ -613,6 +613,16 @@
    "at": "25.12.2026",
    "by": "kullanıcı",
    "rule": "Faz kapısı kaldırıldı: önceki faz kabulü (uzun ölçümler) beklenmeden sonraki faz görev dalında ilerler; main'e birleştirme yine testler yeşil + kullanıcı onayı. Uzun süreli testler (1 gün, 5 gün...) için hatırlatıcı kurulur; hedef PC'deki kontroller Claude tarafından yapılır."
+  },
+  {
+   "at": "25.12.2026",
+   "by": "kullanıcı",
+   "rule": "İşlem limitleri (emir tutarı, işlem riski, açık pozisyon, kaldıraç) kullanıcı tarafından UI'dan (şimdilik 'limit' komutu) yukarı ya da aşağı ayarlanır; data/settings/limits.json. Bot/strateji değiştiremez; her değişiklik işlem defterine yazılır; bozuk dosya yeni girişi durdurur."
+  },
+  {
+   "at": "25.12.2026",
+   "by": "kullanıcı",
+   "rule": "ROUND_TRIP Demo testi N1 20 saatlik ölçüm sonrası kullanıcı onayı beklenmeden yapılır (önceden onaylandı): n2-yurutme main'e, orders.enabled=true, config/demo_tests.yaml RT-001 XRPUSDT."
   }
  ]
 }
