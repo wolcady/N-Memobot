@@ -22,3 +22,4 @@ Kaynak repo: `wolcady/Memobot` (yalnız okunur). Her satır: hedef ← kaynak @ 
 | `tests/ref/multileg_bt_4513deb.py` | `backtest/multileg_bt.py` | mqtp @ 4513deb | Yalnız import yolları; yalnız eşlik testi referansı (ürün kodu değil) |
 | `nmemobot/risk/engine.py` evaluate_group | `risk_agent/manager.py` reserve_group | mqtp @ 4513deb | Defter = Nautilus hesabı (AccountView); haber/koruma engeli parametre |
 | `nmemobot/execution/groups.py` | `execution_agent/group_engine.py` (güvenlik kuralları) | mqtp @ 4513deb | Borsa çağrıları Nautilus emirleri; durumlar sadeleşti (SUBMITTED/ACTIVE/CLOSING/RECOVERY/CLOSED/FAILED) |
+| `nmemobot/news/policy.py` | `strategy_agent/policy.py` (+ `news_agent/constants.py` affects) | mqtp @ 4513deb | Ayarlar sözlük (eski strategy.policy varsayılanları); mantık aynı |

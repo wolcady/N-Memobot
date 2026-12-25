@@ -281,6 +281,8 @@ class ExecutionCore(GroupMixin, Strategy):
         self._unprotected_since: dict[str, int] = {}
         self._external_seen: set[str] = set()
         self._started_ns = 0
+        from nmemobot.news.gate import NewsGate
+        self.news_gate = NewsGate(config.data_dir)        # N4-09: varsayılan GÖLGE (karar etkilenmez)
         self._group_init()                            # S17/S19 çok bacaklı gruplar (groups.py)
 
     # ---- yaşam döngüsü
@@ -490,7 +492,7 @@ class ExecutionCore(GroupMixin, Strategy):
                 "limits_error": self.limits_error, "modes": self.modes, "guards_enabled": bool(self.guards.enabled),
                 "risk_state": {"day_key": rs.day_key, "day_start": rs.day_start, "peak": rs.peak, "dd_lock": rs.dd_lock,
                                "daily_lock_day": rs.daily_lock_day, "mode": rs.mode},
-                "groups": self.groups_view(),
+                "groups": self.groups_view(), "news_gate": self.news_gate.mode,
                 "pending_intents": sorted(x.stem for x in pend.glob("*.json")) if pend.exists() else [],
                 "roundtrip": (self.roundtrip or {}).get("phase"),
                 "brackets": "Demo leverageBracket" if getattr(self, "brackets_live", None) else "config varsayımı"}
@@ -738,14 +740,17 @@ class ExecutionCore(GroupMixin, Strategy):
                           float(inst.max_quantity.as_decimal()) if inst.max_quantity else float("inf"))
             now_ms = self.clock.timestamp_ns() // 1_000_000
             gb = self.guards.blocked(it.symbol, now_ms, it.source) if self.guards.enabled else None
+            ng = self._news_check(it.symbol, it.side, now_ms, it.source)
             dec = evaluate(symbol=it.symbol, side=it.side, entry=float(it.ref_price), stop=float(it.stop_price),
                            acct=av, lim=self.limits, state=self.risk_state, filters=flt,
                            brackets=self._brackets_for(it.symbol), now_ms=now_ms,
-                           existing_symbols={p.symbol for p in av.positions}, guard_block=gb)
+                           existing_symbols={p.symbol for p in av.positions}, guard_block=gb,
+                           news_ok=ng.get("effective") is None)
             self._ledger({"t": "risk_decision", "s": it.symbol, "side": it.side, "src": it.source,
                           "decision": dec.decision, "reasons": dec.reasons, "qty": dec.quantity,
                           "binding": dec.detail.get("binding"), "equity": dec.detail.get("equity"),
-                          "planned_risk_usdt": dec.detail.get("planned_risk_usdt")})
+                          "planned_risk_usdt": dec.detail.get("planned_risk_usdt"),
+                          "news_gate": {k: ng.get(k) for k in ("gate", "policy_mode", "block", "effective")}})
             if not dec.approved:
                 raise IntentRejected(f"Risk {dec.decision}: {', '.join(dec.reasons)}")
             qty = Decimal(str(dec.quantity))
@@ -787,6 +792,26 @@ class ExecutionCore(GroupMixin, Strategy):
             self.log.warning(f"[NİYET REDDİ] {it.symbol} {it.side} ({it.source}): {e}")
             self._ledger({"t": "intent_rejected", "s": it.symbol, "side": it.side, "src": it.source, "why": str(e)})
             return False
+
+    # ---- N4-09 haber kapısı (yalnız yeni giriş; hata kararı durdurmaz, kayda geçer)
+    def _news_check(self, symbol: str, side: str, now_ms: int, source: str | None) -> dict:
+        if source in ("ROUND_TRIP",):
+            return {"gate": "SKIP"}
+        try:
+            return self.news_gate.check(symbol, side, now_ms, source)
+        except Exception as e:  # noqa: BLE001
+            self.log.error(f"[HABER KAPISI] değerlendirilemedi {symbol}: {e}")
+            self._ledger({"t": "news_gate_error", "s": symbol, "why": str(e)})
+            return {"gate": "ERROR", "effective": "NEWS_WAIT" if self.news_gate.mode == "ON" else None}
+
+    def news_block_for(self, legs, sid) -> dict:
+        now_ms = self.clock.timestamp_ns() // 1_000_000
+        out = {}
+        for lg in legs:
+            ng = self._news_check(lg["symbol"], lg["side"], now_ms, sid)
+            if ng.get("effective"):
+                out[lg["symbol"]] = ng["effective"]
+        return out
 
     # ---- kapanış (kill switch açıkken de çalışır)
     def close_symbol(self, symbol: str | None, reason: str) -> int:
