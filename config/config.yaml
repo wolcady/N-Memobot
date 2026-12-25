@@ -25,12 +25,13 @@ orders:
   # N0'da emir YOK: strateji kaydı yapılmaz ve RiskEngine açılışta HALTED'a alınır (her emir reddedilir).
   # Emir yolu N2'de, ayrı görev ve onayla açılır.
   enabled: false
-  execution:                       # varsayılan limitler; asıl değerler data/settings/limits.json (UI / 'limit' komutu, yukarı-aşağı)
-    leverage: 3
-    margin_type: ISOLATED
-    max_order_notional_usdt: 50    # tek emir en çok 50 USDT (Demo)
-    max_risk_per_trade_usdt: 2     # stop'ta en çok 2 USDT kayıp
-    max_open_positions: 3
+  execution:                       # limitler: data/settings/risk_limits.json (UI / 'limit' komutu, yukarı-aşağı)
+    risk_import_from: "C:/Bots/Memobot-Kripto/data/risk_limits.json"   # ilk açılışta kayıtlı ayarların aynen aktarılır
+    brackets:                      # bakım marjı kademeleri (tasfiye tamponu); kaynağı yazılı olmalı
+      _source: "KONSERVATIF VARSAYIM (Binance tablosu değil): BTC/ETH eski bot 2026-11-23; diğerleri mmr 0.05, 2026-12-25. Gerçek kademeler Demo leverageBracket ile N3-06"
+      BTCUSDT: [{notional_cap: 50000, mmr: 0.025, maint_amount: 0}]
+      ETHUSDT: [{notional_cap: 50000, mmr: 0.025, maint_amount: 0}]
+      "*": [{notional_cap: 25000, mmr: 0.05, maint_amount: 0}]
 
 market_data:                       # N1: evren + abonelik + ısınma + veri kalitesi + ölçüm (emir gönderemez)
   shards: 4                       # çok süreç: coinler 4 sürece paylaşılır (her biri ayrı çekirdek); 1 = tek süreç

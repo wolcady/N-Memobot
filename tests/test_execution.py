@@ -15,35 +15,24 @@ from nautilus_trader.model.identifiers import TraderId, Venue
 from nautilus_trader.model.objects import Money
 from nautilus_trader.test_kit.providers import TestInstrumentProvider
 
-from nmemobot.execution.core import (EntryIntent, ExecutionCore, ExecutionCoreConfig, IntentRejected, RiskLimits,
-                                     pending_close_requests, request_close, set_kill_switch, size_position)
+from nmemobot.execution.core import (EntryIntent, ExecutionCore, ExecutionCoreConfig, IntentRejected,
+                                     pending_close_requests, request_close, set_kill_switch, validate_intent)
 
 D = Decimal
-LIM = RiskLimits(D("5000"), D("10"), 3, 3)
+BRACKETS = json.dumps({"_source": "test", "*": [{"notional_cap": 1e9, "mmr": 0.025, "maint_amount": 0}]})
 
 
-def intent(side="LONG", ref="50000", stop="49500", tp="51000", risk="10"):
-    return EntryIntent("BTCUSDT", side, D(ref), D(stop), D(tp) if tp else None, D(risk), "TEST")
+def intent(side="LONG", ref="50000", stop="49500", tp="51000"):
+    return EntryIntent("BTCUSDT", side, D(ref), D(stop), D(tp) if tp else None, "TEST")
 
 
 # ------------------------------------------------------------------ saf kurallar
-def test_size_is_risk_over_stop_distance_and_rounds_down():
-    assert size_position(intent(), LIM, D("0.001"), D("0.001"), D("10")) == D("0.020")      # 10 / 500
-    assert size_position(intent(stop="49000"), LIM, D("0.001"), D("0.001"), D("10")) == D("0.010")   # stop genişledi -> miktar azaldı
-    assert size_position(intent(risk="1000"), LIM, D("0.001"), D("0.001"), None) == D("0.020")      # işlem başı risk tavanı
-    lim = RiskLimits(D("100"), D("10"), 3, 3)
-    assert size_position(intent(), lim, D("0.001"), D("0.001"), None) == D("0.002")                # tutar tavanı 100 USDT
-
-
-def test_rejects_never_enlarge_or_guess():
-    with pytest.raises(IntentRejected, match="büyütülmez"):
-        size_position(intent(stop="40000", risk="1"), LIM, D("0.001"), D("0.001"), D("10"))
-    with pytest.raises(IntentRejected, match="stop"):
-        size_position(intent(stop="50500"), LIM, D("0.001"), D("0.001"), None)
-    with pytest.raises(IntentRejected, match="UNRATED"):
-        size_position(intent(risk="0"), LIM, D("0.001"), D("0.001"), None)
-    with pytest.raises(IntentRejected, match="hedef"):
-        size_position(intent(side="SHORT", stop="50500", tp="52000"), LIM, D("0.001"), D("0.001"), None)
+def test_intent_validation_never_guesses():
+    validate_intent(intent())
+    for bad, why in ((intent(stop="50500"), "stop"), (intent(side="SHORT", stop="50500", tp="52000"), "hedef"),
+                     (intent(ref="0"), "UNRATED")):
+        with pytest.raises(IntentRejected, match=why):
+            validate_intent(bad)
 
 
 def test_control_files(tmp_path):
@@ -64,8 +53,7 @@ def run_engine(tmp_path, actions, prices, kill=False, repo_tests="yok.yaml"):
     eng.add_venue(Venue("BINANCE"), OmsType.NETTING, AccountType.MARGIN, starting_balances=[Money(10000, USDT)],
                   base_currency=None)
     eng.add_instrument(inst)
-    s = ExecutionCore(ExecutionCoreConfig(data_dir=str(tmp_path), max_order_notional_usdt=5000,
-                                          max_risk_per_trade_usdt=10, repo_tests_path=repo_tests))
+    s = ExecutionCore(ExecutionCoreConfig(data_dir=str(tmp_path), brackets_json=BRACKETS, repo_tests_path=repo_tests))
     eng.add_strategy(s)
     t0 = pd.Timestamp("2026-01-01", tz="UTC").value
     ticks = [QuoteTick(instrument_id=inst.id, bid_price=inst.make_price(p - 0.1), ask_price=inst.make_price(p + 0.1),
@@ -99,7 +87,11 @@ def test_protected_entry_ouo_stop_mark_price(tmp_path):
     assert sl.trigger_type == TriggerType.MARK_PRICE and tp.trigger_type == TriggerType.MARK_PRICE
     assert sl.status == OrderStatus.FILLED and tp.status == OrderStatus.CANCELED          # OUO
     kinds = [r["t"] for r in ledger]
-    assert kinds[0] == "entry_submitted" and "position_closed" in kinds and kinds.count("fill") == 2
+    assert "entry_submitted" in kinds and "position_closed" in kinds and kinds.count("fill") == 2
+    rd = next(r for r in ledger if r["t"] == "risk_decision")
+    assert rd["decision"] == "APPROVE" and rd["binding"] == "risk_per_trade"
+    # varsayılan limitler: özsermaye 10000 x %0,25 = 25 USDT risk / (%1 stop + %0,18 maliyet) -> 0.042 BTC
+    assert str(orders[OrderType.MARKET].quantity) == "0.042"
 
 
 def test_kill_switch_blocks_entry_but_close_works(tmp_path):
@@ -123,7 +115,8 @@ def test_manual_close_request_file_and_limits(tmp_path):
             (2, "dup", lambda s: s.submit_entry(intent())),
             (3, "req", lambda s: (request_close(s.control_dir, "BTCUSDT"), s._on_control(None))[0])]
     eng, s, out, ledger = run_engine(tmp_path, acts, prices)
-    assert out["e1"] is True and out["dup"] is False and "zaten açık" in s.rejected[-1][1]
+    assert out["e1"] is True and out["dup"] is False
+    assert "bekleyen emir" in s.rejected[-1][1] or "DUPLICATE" in s.rejected[-1][1]
     assert not eng.cache.positions_open() and pending_close_requests(tmp_path / "control") == []
     assert any(r["t"] == "close_requested" for r in ledger)
 
@@ -139,24 +132,11 @@ def test_roundtrip_passes(tmp_path):
     assert any(r["t"] == "roundtrip_protected" for r in ledger) and not eng.cache.positions_open()
 
 
-def test_limits_file_user_sets_up_or_down(tmp_path):
-    from nmemobot.execution.core import load_limits, save_limits, validate_limits
-    p = tmp_path / "settings" / "limits.json"
-    assert load_limits(p, LIM) == (LIM, "config.yaml")
-    up = validate_limits({"max_order_notional_usdt": "500", "max_risk_per_trade_usdt": "25",
-                          "max_open_positions": 8, "leverage": 10})
-    save_limits(p, up, by="KULLANICI:test")
-    assert load_limits(p, LIM)[0] == up                              # yukarı: kullanıcının kararı
-    with pytest.raises(ValueError):
-        validate_limits({"max_order_notional_usdt": "0", "max_risk_per_trade_usdt": "1", "max_open_positions": 1,
-                         "leverage": 3})
-
-
 def test_broken_limits_file_stops_entries(tmp_path):
     (tmp_path / "settings").mkdir()
-    (tmp_path / "settings" / "limits.json").write_text("{bozuk")
+    (tmp_path / "settings" / "risk_limits.json").write_text("{bozuk")
     eng, s, out, ledger = run_engine(tmp_path, [(1, "e", lambda s: s.submit_entry(intent()))], [50000.0] * 10)
-    assert out["e"] is False and "limit dosyası" in s.rejected[-1][1]
+    assert out["e"] is False and "risk ayarı geçersiz" in s.rejected[-1][1]
     assert any(r["t"] == "limits_error" for r in ledger)
 
 
@@ -187,9 +167,8 @@ def test_unprotected_own_position_is_closed(tmp_path):
 
 
 def test_operator_confirm_and_manual_trade(tmp_path):
-    from nmemobot.execution.core import (APPROVE_DIR, INTENT_DIR, PENDING_DIR, intent_to_json, save_limits,
-                                         write_request)
-    save_limits(tmp_path / "settings" / "limits.json", LIM, by="test", modes={"operator_confirm": True})
+    from nmemobot.execution.core import APPROVE_DIR, INTENT_DIR, PENDING_DIR, intent_to_json, save_modes, write_request
+    save_modes(tmp_path / "settings" / "execution_modes.json", {"operator_confirm": True}, by="test")
 
     def approve(s):
         pend = sorted((s.control_dir / PENDING_DIR).glob("*.json"))
@@ -216,3 +195,23 @@ def test_fill_slippage_vs_reference():
     assert fill_vs_reference("BUY", D("100.1"), Q("99.9", "100.0"))["slip_bps"] == 10.0      # aleyhte
     assert fill_vs_reference("SELL", D("99.9"), Q("100.0", "100.1"))["slip_bps"] == 10.0
     assert fill_vs_reference("BUY", D("100"), None) == {"ref": "UNRATED"}
+
+
+def test_user_limits_profile_and_daily_lock(tmp_path):
+    """Kullanıcının profili (eski bot şeması) etkin; günlük zarar kilidi yeni girişi durdurur, kapanışı değil."""
+    from nmemobot.risk.limits import set_limits
+    p = tmp_path / "settings" / "risk_limits.json"
+    set_limits(p, {"risk_per_trade_pct": 2, "total_reserved_risk_pct": 3, "max_gross_notional_x_equity": 3,
+                   "max_margin_per_trade_usdt": 200, "daily_loss_limit_pct": 7}, by="test")
+
+    def lock(s):
+        s.risk_state.daily_lock_day = __import__("nmemobot.risk.engine", fromlist=["x"]).istanbul_day(
+            s.clock.timestamp_ns() // 1_000_000)
+        return True
+    acts = [(1, "e1", lambda s: s.submit_entry(intent())), (3, "l", lock),
+            (5, "c", lambda s: s.close_symbol(None, "T")), (8, "e2", lambda s: s.submit_entry(intent()))]
+    eng, s, out, ledger = run_engine(tmp_path, acts, [50000.0] * 20)
+    rd = [r for r in ledger if r["t"] == "risk_decision"]
+    assert rd[0]["binding"] == "margin_per_trade"            # 200 USDT x 3 = 600 USDT nominal -> 0.012 BTC
+    assert out["e1"] is True and out["e2"] is False and rd[-1]["decision"] == "HALT_NEW_ENTRIES"
+    assert out["c"] == 1 and not eng.cache.positions_open()

@@ -96,3 +96,13 @@ def test_deep_merge_does_not_mutate():
     b = {"x": {"y": 3}}
     assert deep_merge(a, b) == {"x": {"y": 3, "z": 2}}
     assert a == {"x": {"y": 1, "z": 2}}
+
+
+def test_cli_parses_all_commands():
+    import nmemobot.__main__ as m
+    import inspect
+    src = inspect.getsource(m)
+    for fn in ("cmd_islem_ekle", "cmd_onayla", "cmd_limit", "cmd_mod", "cmd_risk_sifirla", "cmd_kill", "cmd_kapat",
+               "cmd_demo_test"):
+        assert hasattr(m, fn), fn
+    assert "set_defaults(fn=cmd_islem_ekle)" in src

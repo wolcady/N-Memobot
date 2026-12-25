@@ -8,7 +8,8 @@ Kurallar (CLAUDE_NOTLAR / N_DEVAM, değişmez):
     RiskEngine REDUCING (Nautilus yalnız pozisyon azaltan emre izin verir).  Bayrak yalnız kullanıcı komutuyla silinir.
   * Elle kapatma: data/control/close/<SEMBOL>.req (ya da ALL.req) -> market reduce-only kapanış + o coinin
     bekleyen koruma emirleri iptal.  Kill switch açıkken de çalışır.
-  * Stop genişlerse miktar azalır: miktar = risk_usdt / |giriş - stop| (üst sınırlar ayrıca).
+  * Miktarı N3 Risk belirler (nmemobot.risk.engine, kullanıcının risk_limits.json profili); strateji aşamaz.
+    Stop genişlerse miktar azalır (risk / stop mesafesi).
   * Eksik veri sıfır sayılmaz: fiyat/instrument yoksa niyet reddedilir (UNRATED), tahmin yapılmaz.
   * İkinci emir motoru yok: Nautilus Strategy + ExecutionEngine + RiskEngine kullanılır.
 """
@@ -45,20 +46,9 @@ class EntryIntent:
     ref_price: Decimal
     stop_price: Decimal
     take_profit: Decimal | None
-    risk_usdt: Decimal          # stop'a gelinirse kaybedilecek tutar (komisyon hariç)
-    source: str                 # strateji / "MANUEL"
+    source: str                 # strateji / "MANUEL" / "ROUND_TRIP"
     reason: str = ""
-
-
-@dataclass(frozen=True)
-class RiskLimits:
-    """İşlem limitleri.  Kaynak: data/settings/limits.json (kullanıcı UI'dan / 'limit' komutuyla yukarı ya da aşağı
-    ayarlar; kullanıcı kararı 25.12.2026).  Dosya yoksa config.yaml orders.execution varsayılanları.  Bot ya da
-    strateji bu dosyayı DEĞİŞTİRMEZ; her değişiklik işlem defterine yazılır."""
-    max_order_notional_usdt: Decimal
-    max_risk_per_trade_usdt: Decimal
-    max_open_positions: int
-    leverage: int
+    max_qty: Decimal | None = None   # isteğe bağlı üst sınır (yalnız küçültür; ör. ROUND_TRIP en küçük miktar)
 
 
 class IntentRejected(Exception):
@@ -68,7 +58,7 @@ class IntentRejected(Exception):
 def validate_intent(it: EntryIntent) -> None:
     if it.side not in ("LONG", "SHORT"):
         raise IntentRejected(f"yön geçersiz: {it.side}")
-    for name in ("ref_price", "stop_price", "risk_usdt"):
+    for name in ("ref_price", "stop_price"):
         v = getattr(it, name)
         if v is None or v <= 0:
             raise IntentRejected(f"UNRATED: {name} eksik/sıfır")
@@ -83,23 +73,6 @@ def validate_intent(it: EntryIntent) -> None:
             raise IntentRejected("SHORT hedef girişin altında olmalı")
 
 
-def size_position(it: EntryIntent, lim: RiskLimits, step: Decimal, min_qty: Decimal,
-                  min_notional: Decimal | None) -> Decimal:
-    """Risk tabanlı miktar: risk / stop mesafesi; tavanlar: işlem başı risk, emir büyüklüğü (notional).
-    Adım boyutuna AŞAĞI yuvarlanır (yukarı yuvarlama riski aşabilir).  Alt sınırların altı -> red (büyütülmez)."""
-    validate_intent(it)
-    dist = abs(it.ref_price - it.stop_price)
-    risk = min(it.risk_usdt, lim.max_risk_per_trade_usdt)
-    qty = risk / dist
-    qty = min(qty, lim.max_order_notional_usdt / it.ref_price)
-    qty = (qty / step).to_integral_value(rounding=ROUND_DOWN) * step
-    if qty < min_qty:
-        raise IntentRejected(f"miktar {qty} < en az {min_qty} (risk/stop ile açılamaz; büyütülmez)")
-    if min_notional is not None and qty * it.ref_price < min_notional:
-        raise IntentRejected(f"tutar {qty * it.ref_price:.4f} < en az {min_notional} USDT (büyütülmez)")
-    return qty
-
-
 def round_price(p: Decimal, tick: Decimal, side_up: bool) -> Decimal:
     """Fiyatı tick'e yuvarla; koruyucu yönde (stop için güvenli taraf) seçilir."""
     q = p / tick
@@ -107,60 +80,36 @@ def round_price(p: Decimal, tick: Decimal, side_up: bool) -> Decimal:
     return q * tick
 
 
-LIMIT_FIELDS = {"max_order_notional_usdt": (Decimal("1"), Decimal("100000")),
-                "max_risk_per_trade_usdt": (Decimal("0.1"), Decimal("10000")),
-                "max_open_positions": (1, 100), "leverage": (1, 125)}       # yalnız teknik geçerlilik (Binance üst sınırı)
-
-
 MODES = {"operator_confirm": (False, True), "external_policy": ("REPORT", "CLOSE")}
 DEFAULT_MODES = {"operator_confirm": False, "external_policy": "REPORT"}
 
 
 def load_modes(path: Path) -> dict:
-    """N2-09 / N2-05 çalışma modları (limits.json içinde, kullanıcı ayarlar).  operator_confirm: strateji niyetleri
-    onay bekler.  external_policy: bot dışı pozisyon REPORT (izle, o coinde işlem yok) ya da CLOSE (kapat)."""
+    """N2-09 / N2-05 çalışma modları (data/settings/execution_modes.json, kullanıcı ayarlar).  operator_confirm:
+    strateji niyetleri onay bekler (varsayılan KAPALI).  external_policy: bot dışı pozisyon REPORT ya da CLOSE."""
     out = dict(DEFAULT_MODES)
     if path.exists():
-        d = json.loads(path.read_text(encoding="utf-8")).get("modes", {})
-        for k, v in d.items():
+        for k, v in json.loads(path.read_text(encoding="utf-8")).items():
+            if k in ("updated_at", "updated_by"):
+                continue
             if k not in MODES or v not in MODES[k]:
                 raise ValueError(f"mod geçersiz: {k}={v} (geçerli: {MODES.get(k)})")
             out[k] = v
     return out
 
 
-def validate_limits(d: dict) -> RiskLimits:
-    out = {}
-    for k, (lo, hi) in LIMIT_FIELDS.items():
-        if k not in d:
-            raise ValueError(f"limit eksik: {k}")
-        v = d[k]
-        if isinstance(v, bool):
-            raise ValueError(f"{k} sayı olmalı")
-        v = int(v) if isinstance(lo, int) else Decimal(str(v))
-        if not lo <= v <= hi:
-            raise ValueError(f"{k} {lo}..{hi} aralığında olmalı (gelen {v})")
-        out[k] = v
-    return RiskLimits(**out)
-
-
-def load_limits(path: Path, defaults: RiskLimits) -> tuple[RiskLimits, str]:
-    """Döner: (limitler, kaynak).  Dosya bozuksa varsayılana dönülmez -> hata (sessiz gevşeme/daralma yok)."""
-    if not path.exists():
-        return defaults, "config.yaml"
-    d = json.loads(path.read_text(encoding="utf-8"))
-    return validate_limits(d.get("limits", d)), str(path)
-
-
-def save_limits(path: Path, lim: RiskLimits, by: str, modes: dict | None = None) -> None:
+def save_modes(path: Path, changes: dict, by: str) -> dict:
+    cur = load_modes(path)
+    for k, v in changes.items():
+        if k not in MODES or v not in MODES[k]:
+            raise ValueError(f"mod geçersiz: {k}={v}")
+        cur[k] = v
     path.parent.mkdir(parents=True, exist_ok=True)
-    prev = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"limits": {k: str(v) if isinstance(v, Decimal) else v for k, v in lim.__dict__.items()},
-                               "modes": {**DEFAULT_MODES, **prev.get("modes", {}), **(modes or {})},
-                               "updated_at": datetime.now(timezone.utc).isoformat(), "updated_by": by},
+    tmp.write_text(json.dumps({**cur, "updated_at": datetime.now(timezone.utc).isoformat(), "updated_by": by},
                               ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(tmp, path)
+    return cur
 
 
 def kill_switch_on(control_dir: Path) -> bool:
@@ -195,8 +144,8 @@ def request_roundtrip(control_dir: Path, symbol: str) -> Path:
 
 def intent_to_json(it: EntryIntent) -> dict:
     return {"symbol": it.symbol, "side": it.side, "ref_price": str(it.ref_price), "stop_price": str(it.stop_price),
-            "take_profit": None if it.take_profit is None else str(it.take_profit), "risk_usdt": str(it.risk_usdt),
-            "source": it.source, "reason": it.reason}
+            "take_profit": None if it.take_profit is None else str(it.take_profit),
+            "source": it.source, "reason": it.reason, "max_qty": None if it.max_qty is None else str(it.max_qty)}
 
 
 def intent_from_json(d: dict) -> EntryIntent:
@@ -204,7 +153,7 @@ def intent_from_json(d: dict) -> EntryIntent:
         v = d.get(k)
         return None if v in (None, "") else Decimal(str(v))
     return EntryIntent(str(d["symbol"]).upper(), str(d["side"]).upper(), dec("ref_price"), dec("stop_price"),
-                       dec("take_profit"), dec("risk_usdt"), str(d.get("source") or "MANUEL"), str(d.get("reason") or ""))
+                       dec("take_profit"), str(d.get("source") or "MANUEL"), str(d.get("reason") or ""), dec("max_qty"))
 
 
 def write_request(control_dir: Path, sub: str, name: str, payload: dict) -> Path:
@@ -258,10 +207,8 @@ def mark_price_stop(bracket):
 # ------------------------------------------------------------------ Nautilus stratejisi
 class ExecutionCoreConfig(StrategyConfig, frozen=True):
     data_dir: str = "data"
-    max_order_notional_usdt: float = 50.0
-    max_risk_per_trade_usdt: float = 2.0
-    max_open_positions: int = 3
-    leverage: int = 3
+    risk_import_from: str | None = None          # ilk açılış: eski botun risk_limits.json'u (kullanıcı ayarları)
+    brackets_json: str | None = None             # {"SEMBOL"|"*": [{"notional_cap","mmr","maint_amount"}], "_source": ...}
     control_poll_s: int = 2
     manage_contingent_orders: bool = True        # OUO: stop ya da hedef dolunca diğeri iptal
     repo_tests_path: str = "config/demo_tests.yaml"
@@ -275,13 +222,15 @@ class ExecutionCore(Strategy):
         super().__init__(config)
         self.control_dir = Path(config.data_dir) / "control"
         self.ledger_dir = Path(config.data_dir) / "ledger"
-        self.default_limits = RiskLimits(Decimal(str(config.max_order_notional_usdt)),
-                                         Decimal(str(config.max_risk_per_trade_usdt)),
-                                         config.max_open_positions, config.leverage)
-        self.limits_path = Path(config.data_dir) / "settings" / "limits.json"
-        self.limits = self.default_limits
-        self._limits_mtime = None
+        from nmemobot.risk.engine import RiskState
+        self.risk_limits_path = Path(config.data_dir) / "settings" / "risk_limits.json"
+        self.modes_path = Path(config.data_dir) / "settings" / "execution_modes.json"
+        self.risk_state = RiskState(Path(config.data_dir) / "risk" / "state.json")
+        self.limits: dict | None = None
+        self.limits_info: dict = {}
+        self._limits_mtime = ("?",)
         self.limits_error: str | None = None
+        self.brackets = json.loads(config.brackets_json) if config.brackets_json else {}
         self.rejected: list[tuple[EntryIntent, str]] = []
         self.roundtrip: dict | None = None          # {"s", "phase": WAIT_PRICE|OPEN|HOLD|CLOSING, "t"}
         self.modes = dict(DEFAULT_MODES)
@@ -291,34 +240,66 @@ class ExecutionCore(Strategy):
 
     # ---- yaşam döngüsü
     def _reload_limits(self) -> None:
-        m = self.limits_path.stat().st_mtime if self.limits_path.exists() else None
-        if m == self._limits_mtime:
+        from nmemobot.risk.limits import LimitsError, effective
+        mt = tuple(p.stat().st_mtime if p.exists() else None for p in (self.risk_limits_path, self.modes_path))
+        if mt == self._limits_mtime:
             return
-        self._limits_mtime = m
+        self._limits_mtime = mt
         try:
-            lim, src = load_limits(self.limits_path, self.default_limits)
-        except Exception as e:  # noqa: BLE001
+            lim, info = effective(self.risk_limits_path)
+            self.modes = load_modes(self.modes_path)
+        except (LimitsError, ValueError, OSError) as e:
             # bozuk dosya: yeni giriş durur (eski ya da varsayılan limitle devam edilmez), kapanış serbest
             self.limits_error = str(e)
-            self.log.error(f"[LİMİT] limits.json geçersiz, yeni giriş durduruldu: {e}")
+            self.log.error(f"[LİMİT] risk ayarı geçersiz, yeni giriş durduruldu: {e}")
             self._ledger({"t": "limits_error", "why": str(e)})
             return
-        try:
-            self.modes = load_modes(self.limits_path)
-        except Exception as e:  # noqa: BLE001
-            self.limits_error = str(e)
-            self.log.error(f"[LİMİT] mod geçersiz, yeni giriş durduruldu: {e}")
-            return
         self.limits_error = None
-        if lim != self.limits or src != "config.yaml":
-            self._ledger({"t": "limits", "source": src, **{k: str(v) for k, v in lim.__dict__.items()}})
-            self.log.info(f"[LİMİT] {src}: emir <= {lim.max_order_notional_usdt} USDT, risk <= "
-                          f"{lim.max_risk_per_trade_usdt} USDT, pozisyon <= {lim.max_open_positions}, kaldıraç {lim.leverage}x")
-        self.limits = lim
+        if lim != self.limits:
+            self._ledger({"t": "limits", "source": info.get("source"), "version": info.get("version"), **lim,
+                          "modes": self.modes})
+            self.log.info(f"[LİMİT] v{info.get('version')} ({info.get('source')}): risk %{lim['risk_per_trade_pct']}, "
+                          f"günlük %{lim['daily_loss_limit_pct']}, toplam %{lim['total_reserved_risk_pct']}, brüt "
+                          f"{lim['max_gross_notional_x_equity']}x, teminat {lim['max_margin_per_trade_usdt']} USDT, "
+                          f"pozisyon {lim['max_positions']}, kaldıraç {lim['leverage']}x, düşüş kilidi %{lim['drawdown_lock_pct']}")
+        self.limits, self.limits_info = lim, info
+
+    # ---- hesap görünümü (Nautilus hesabı + cache; ikinci defter yok)
+    def account_view(self):
+        from nmemobot.risk.engine import AccountView, OpenPos
+        from nautilus_trader.model.identifiers import Venue
+        eq = None
+        acct = self.portfolio.account(Venue("BINANCE"))
+        if acct is not None:
+            from nautilus_trader.model.currencies import USDT
+            bal = acct.balance_total(USDT)
+            if bal is not None:
+                upnl = self.portfolio.unrealized_pnls(Venue("BINANCE")) or {}
+                eq = float(bal.as_decimal()) + sum(float(m.as_decimal()) for c, m in upnl.items() if str(c) == "USDT")
+        poss = []
+        for p in self.cache.positions_open():
+            stops = [o for o in self.cache.orders_open(instrument_id=p.instrument_id)
+                     if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET]
+            poss.append(OpenPos(p.instrument_id.symbol.value.removesuffix("-PERP"), 1 if p.side.name == "LONG" else -1,
+                                float(p.quantity), float(p.avg_px_open),
+                                float(stops[0].trigger_price) if stops else None))
+        return AccountView(eq, poss)
+
+    def _brackets_for(self, symbol: str):
+        return self.brackets.get(symbol) or self.brackets.get("*")
 
     def on_start(self) -> None:
+        from nmemobot.risk.limits import import_legacy
         self._started_ns = self.clock.timestamp_ns()
+        try:
+            src = import_legacy(self.risk_limits_path, self.config.risk_import_from)
+            if src:
+                self.log.warning(f"[LİMİT] kayıtlı risk ayarların eski bottan aynen aktarıldı: {src}")
+                self._ledger({"t": "limits_imported", "from": src})
+        except Exception as e:  # noqa: BLE001
+            self.log.error(f"[LİMİT] eski risk ayarı aktarılamadı: {e}")
         self._reload_limits()
+        self._risk_update()
         self._apply_kill_switch()
         self._queue_repo_tests()
         from datetime import timedelta
@@ -344,8 +325,29 @@ class ExecutionCore(Strategy):
         """node.build() sonrası build_node bağlar (Strategy'nin RiskEngine'e doğrudan erişimi yok)."""
         return getattr(self, "_kernel_risk_engine", None)
 
+    def _risk_update(self) -> None:
+        if self.limits is None:
+            return
+        av = self.account_view()
+        for code in self.risk_state.update(av.equity, self.clock.timestamp_ns() // 1_000_000, self.limits):
+            lvl = self.log.error if code in ("DRAWDOWN_LOCK", "DAILY_LOSS_LIMIT") else self.log.info
+            lvl(f"[RİSK] {code} (özsermaye {av.equity})")
+            self._ledger({"t": "risk_state", "code": code, "equity": av.equity, "day_start": self.risk_state.day_start,
+                          "peak": self.risk_state.peak, "mode": self.risk_state.mode})
+
     def _on_control(self, _event) -> None:
         self._reload_limits()
+        rr = self.control_dir / "risk" / "reset.json"
+        if rr.exists():                                     # yalnız kullanıcı komutu yazar
+            req = json.loads(rr.read_text(encoding="utf-8"))
+            rr.unlink()
+            av = self.account_view()
+            prev = self.risk_state.dd_lock
+            self.risk_state.manual_reset(av.equity)
+            self.log.warning(f"[RİSK] düşüş kilidi elle sıfırlandı ({req.get('by')}); zirve = {av.equity}")
+            self._ledger({"t": "risk_manual_reset", "by": req.get("by"), "note": req.get("note"), "prev_lock": prev,
+                          "equity": av.equity})
+        self._risk_update()
         self._apply_kill_switch()
         self._watch_positions()
         self._process_manual()
@@ -445,8 +447,8 @@ class ExecutionCore(Strategy):
             qty_need = max(min_qty, (mn * Decimal("1.05") / mid / inst.size_increment.as_decimal()).to_integral_value(
                 rounding="ROUND_CEILING") * inst.size_increment.as_decimal())
             dist = mid * Decimal("0.01")                                  # stop/hedef %1
-            it = EntryIntent(rt["s"], "LONG", mid, mid - dist, mid + dist, qty_need * dist * Decimal("1.0001"),
-                             "ROUND_TRIP", "N2-03 bağlantı testi")
+            it = EntryIntent(rt["s"], "LONG", mid, mid - dist, mid + dist, "ROUND_TRIP", "N2-03 bağlantı testi",
+                             max_qty=qty_need)
             ok = self.submit_entry(it)
             if not ok:
                 return self._roundtrip_end("FAIL", self.rejected[-1][1] if self.rejected else "giriş reddi")
@@ -515,23 +517,37 @@ class ExecutionCore(Strategy):
         try:
             if kill_switch_on(self.control_dir):
                 raise IntentRejected("kill switch açık: yeni giriş yok")
-            if self.limits_error:
-                raise IntentRejected(f"limit dosyası geçersiz: {self.limits_error}")
             iid = InstrumentId.from_str(f"{it.symbol}-PERP.BINANCE")
             inst = self.cache.instrument(iid)
             if inst is None:
                 raise IntentRejected(f"UNRATED: instrument yok ({iid})")
-            open_n = len(self.cache.positions_open())
-            if open_n >= self.limits.max_open_positions:
-                raise IntentRejected(f"açık pozisyon sınırı ({open_n}/{self.limits.max_open_positions})")
-            if self.cache.positions_open(instrument_id=iid):
-                raise IntentRejected("bu coinde zaten açık pozisyon var")
+            validate_intent(it)
+            if self.limits_error or self.limits is None:
+                raise IntentRejected(f"risk ayarı geçersiz: {self.limits_error}")
             if self.cache.orders_open(instrument_id=iid) or self.cache.orders_inflight(instrument_id=iid):
                 raise IntentRejected("bu coinde bekleyen emir var (çift giriş önlendi)")
-            min_notional = Decimal(str(inst.min_notional.as_decimal())) if inst.min_notional else None
-            qty = size_position(it, self.limits, inst.size_increment.as_decimal(),
-                                inst.min_quantity.as_decimal() if inst.min_quantity else inst.size_increment.as_decimal(),
-                                min_notional)
+            from nmemobot.risk.engine import Filters, evaluate
+            av = self.account_view()
+            mq = inst.min_quantity.as_decimal() if inst.min_quantity else inst.size_increment.as_decimal()
+            flt = Filters(float(inst.size_increment.as_decimal()), float(mq),
+                          float(inst.min_notional.as_decimal()) if inst.min_notional else None,
+                          float(inst.max_quantity.as_decimal()) if inst.max_quantity else float("inf"))
+            dec = evaluate(symbol=it.symbol, side=it.side, entry=float(it.ref_price), stop=float(it.stop_price),
+                           acct=av, lim=self.limits, state=self.risk_state, filters=flt,
+                           brackets=self._brackets_for(it.symbol), now_ms=self.clock.timestamp_ns() // 1_000_000,
+                           existing_symbols={p.symbol for p in av.positions})
+            self._ledger({"t": "risk_decision", "s": it.symbol, "side": it.side, "src": it.source,
+                          "decision": dec.decision, "reasons": dec.reasons, "qty": dec.quantity,
+                          "binding": dec.detail.get("binding"), "equity": dec.detail.get("equity"),
+                          "planned_risk_usdt": dec.detail.get("planned_risk_usdt")})
+            if not dec.approved:
+                raise IntentRejected(f"Risk {dec.decision}: {', '.join(dec.reasons)}")
+            qty = Decimal(str(dec.quantity))
+            if it.max_qty is not None and it.max_qty < qty:
+                step = inst.size_increment.as_decimal()
+                qty = (it.max_qty / step).to_integral_value(rounding=ROUND_DOWN) * step
+                if qty < mq:
+                    raise IntentRejected(f"max_qty {it.max_qty} en küçük miktarın altında")
             long_ = it.side == "LONG"
             tick = inst.price_increment.as_decimal()
             sl = round_price(it.stop_price, tick, side_up=not long_)      # LONG stop aşağı, SHORT stop yukarı
@@ -551,7 +567,7 @@ class ExecutionCore(Strategy):
                 self.subscribe_quote_ticks(iid)             # N2-10: doluş anındaki mainnet fiyatı için
             self.submit_order_list(bracket)
             self._ledger({"t": "entry_submitted", "s": it.symbol, "side": it.side, "qty": str(qty), "sl": str(sl),
-                          "tp": str(tp), "ref": str(it.ref_price), "risk_usdt": str(it.risk_usdt),
+                          "tp": str(tp), "ref": str(it.ref_price),
                           "src": it.source, "reason": it.reason,
                           "orders": [str(o.client_order_id) for o in bracket.orders]})
             return True

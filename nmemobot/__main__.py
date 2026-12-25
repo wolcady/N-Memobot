@@ -284,29 +284,50 @@ def cmd_kill(args) -> int:
 
 
 def cmd_limit(args) -> int:
-    """İşlem limitlerini göster / ayarla (UI-V2 aynı dosyayı yazar).  Yukarı ya da aşağı: kullanıcı kararı."""
-    from decimal import Decimal
-    from nmemobot.execution.core import RiskLimits, load_limits, save_limits, validate_limits
+    """Risk limitlerini göster / ayarla (UI-V2 aynı dosyayı yazar).  Yukarı ya da aşağı: kullanıcı kararı.
+    Değişiklik yön ile geçmişe yazılır; bot 2 sn içinde yeni değeri kullanır."""
+    from nmemobot.risk.limits import FIELDS, LimitsError, effective, import_legacy, set_limits
     s = _settings(args)
-    ex = s.execution
-    dflt = RiskLimits(Decimal(str(ex.max_order_notional_usdt)), Decimal(str(ex.max_risk_per_trade_usdt)),
-                      ex.max_open_positions, ex.leverage)
-    path = s.paths.data_dir / "settings" / "limits.json"
-    lim, src = load_limits(path, dflt)
+    path = s.paths.data_dir / "settings" / "risk_limits.json"
+    try:
+        import_legacy(path, s.execution.risk_import_from)
+        if args.ayar:
+            ch = {}
+            for kv in args.ayar:
+                k, _, v = kv.partition("=")
+                ch[k] = v
+            set_limits(path, ch, by="KULLANICI:cli", note=args.not_ or "")
+        lim, info = effective(path)
+    except LimitsError as e:
+        print(f"[HATA] {e}")
+        return 2
+    print(f"Risk limitleri (BINANCE_DEMO, sürüm {info.get('version')}, {info.get('source')}):")
+    for k, (label, *_r) in FIELDS.items():
+        print(f"  {k:30s} = {lim[k]:<10}  {label}")
+    return 0
+
+
+def cmd_mod(args) -> int:
+    from nmemobot.execution.core import load_modes, save_modes
+    s = _settings(args)
+    path = s.paths.data_dir / "settings" / "execution_modes.json"
     if args.ayar:
-        d = dict(lim.__dict__)
+        ch = {}
         for kv in args.ayar:
             k, _, v = kv.partition("=")
-            if k not in d:
-                print(f"[HATA] bilinmeyen limit: {k} (geçerli: {', '.join(d)})")
-                return 2
-            d[k] = v
-        lim = validate_limits(d)
-        save_limits(path, lim, by="KULLANICI:cli")
-        src = str(path)
-    print(f"Limitler ({src}):")
-    for k, v in lim.__dict__.items():
+            ch[k] = {"true": True, "false": False}.get(v.lower(), v.upper())
+        save_modes(path, ch, by="KULLANICI:cli")
+    for k, v in load_modes(path).items():
         print(f"  {k} = {v}")
+    return 0
+
+
+def cmd_risk_sifirla(args) -> int:
+    """Düşüş kilidini elle kaldırma isteği (yalnız kullanıcı; zirve güncel özsermayeye çekilir)."""
+    from nmemobot.execution.core import write_request
+    s = _settings(args)
+    f = write_request(s.paths.data_dir / "control", "risk", "reset", {"by": "KULLANICI:cli", "note": args.not_ or ""})
+    print(f"düşüş kilidi sıfırlama isteği yazıldı: {f}")
     return 0
 
 
@@ -316,7 +337,7 @@ def cmd_islem_ekle(args) -> int:
     from nmemobot.execution.core import INTENT_DIR, write_request
     s = _settings(args)
     payload = {"symbol": args.sembol.upper(), "side": args.yon.upper(), "ref_price": args.fiyat, "stop_price": args.stop,
-               "take_profit": args.hedef, "risk_usdt": args.risk, "source": "MANUEL", "reason": args.neden or ""}
+               "take_profit": args.hedef, "source": "MANUEL", "reason": args.neden or ""}
     f = write_request(s.paths.data_dir / "control", INTENT_DIR,
                       f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S}_{payload['symbol']}", payload)
     print(f"elle işlem isteği yazıldı: {f.name} (sonuç: data/ledger)")
@@ -425,15 +446,21 @@ def main(argv=None) -> int:
     ip.add_argument("--fiyat", required=True, help="referans giriş fiyatı")
     ip.add_argument("--stop", required=True)
     ip.add_argument("--hedef", required=True)
-    ip.add_argument("--risk", required=True, help="stop'ta kaybedilecek USDT")
     ip.add_argument("--neden", default="")
     ip.set_defaults(fn=cmd_islem_ekle)
     op = sub.add_parser("onayla")
     op.add_argument("kimlik", nargs="?")
     op.set_defaults(fn=cmd_onayla)
     lp = sub.add_parser("limit")
-    lp.add_argument("ayar", nargs="*", help="ör. max_order_notional_usdt=100 leverage=5")
+    lp.add_argument("ayar", nargs="*", help="ör. risk_per_trade_pct=1 leverage=5")
+    lp.add_argument("--not", dest="not_", default="")
     lp.set_defaults(fn=cmd_limit)
+    mp = sub.add_parser("mod")
+    mp.add_argument("ayar", nargs="*", help="ör. operator_confirm=false external_policy=REPORT")
+    mp.set_defaults(fn=cmd_mod)
+    rsp = sub.add_parser("risk-sifirla")
+    rsp.add_argument("--not", dest="not_", default="")
+    rsp.set_defaults(fn=cmd_risk_sifirla)
     cp = sub.add_parser("kapat")
     cp.add_argument("sembol", help="BTCUSDT ya da HEPSI")
     cp.set_defaults(fn=cmd_kapat)

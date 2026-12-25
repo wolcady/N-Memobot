@@ -6,7 +6,8 @@
   "K2": "wolcady/N-Memobot, özel",
   "K3": "S20 Supertrend (ATR 10 × 3)",
   "K4": "Başta Redis yok",
-  "RAW_TICKS": "Kullanıcı 25.12.2026: ham tik diske yazılmaz (backtest mumla sorunsuzsa). Mum backtest'i Binance arşivi (klines; taker hacmi dahil -> CVD) ile tam; defter dengesizliği ve likidasyon arşivde birebir olmadığı için yalnız mum başı özetleri kaydediliyor (günde birkaç MB)."
+  "RAW_TICKS": "Kullanıcı 25.12.2026: ham tik diske yazılmaz (backtest mumla sorunsuzsa). Mum backtest'i Binance arşivi (klines; taker hacmi dahil -> CVD) ile tam; defter dengesizliği ve likidasyon arşivde birebir olmadığı için yalnız mum başı özetleri kaydediliyor (günde birkaç MB).",
+  "NEWS_GATE": "25.12.2026: haber ajanı yokken Risk NEWS_WAIT uygulamaz (news_ok=True); haber kapısı N4-09 EVENT_GATED_V1 ile bağlanır"
  },
  "phases": {
   "N0": [
@@ -207,45 +208,50 @@
     "id": "N3-01",
     "task": "Boyutlandırma %0,25 risk + ayarlanabilir marjin (~200 USDT, 3x)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR",
-    "note": "Varsayılanlar kullanıcının gerçek data\\risk_limits.json dosyasından (mqtp_ref değil); dosya henüz gelmedi."
+    "status": "TAMAM (test)",
+    "note": "nmemobot/risk: eski Risk ajanı TAŞI (4513deb manager.evaluate/sizing). Miktar = min(işlem riski, kalan toplam risk, kalan brüt nominal, serbest teminat x kaldıraç, işlem başı teminat); maliyet payı (5/2/5/1 bps); kullanıcı profili data/settings/risk_limits.json (eski bottan aynen aktarılır: risk %2, günlük %7, toplam %3, brüt 3x, teminat 200 USDT)"
    },
    {
     "id": "N3-02",
     "task": "Slot ve maruziyet",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "note": "slot (max_positions, profil), açık pozisyon riski stop'tan; stopsuz pozisyon tam nominal risk"
    },
    {
     "id": "N3-03",
     "task": "Günlük kayıp %1,5, %3 azaltılmış mod, %6 düşüş kilidi",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "note": "günlük zarar kilidi (İstanbul günü, kendiliğinden kalkar), %3 azaltılmış mod (histerezis %2), düşüş kilidi (yalnız 'risk-sifirla'); durum data/risk/state.json"
    },
    {
     "id": "N3-04",
     "task": "Takip eden stop 0,5R, ATR14×0,75",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "BEKLİYOR",
+    "note": "takip eden stop (trailing.py/trail_methods.py) N4 S20 ile"
    },
    {
     "id": "N3-05",
     "task": "Giriş korumaları (varsayılan kullanıcının son ayarı)",
     "kind": "TAŞI",
     "status": "BEKLİYOR",
-    "note": "Varsayılan: kullanıcının data\\entry_guards.json'u (henüz gelmedi)."
+    "note": "eski risk_agent/guards.py (varsayılan kapalı) TAŞI kalan"
    },
    {
     "id": "N3-06",
     "task": "Nautilus RiskEngine sınırları",
     "kind": "HAZIR",
-    "status": "BEKLİYOR"
+    "status": "KISMİ",
+    "note": "kill switch -> Nautilus RiskEngine REDUCING; emir yolu kapalıyken HALTED. Gerçek bakım marjı kademeleri (Demo leverageBracket, imzalı) KALAN; şimdilik config'te kaynağı yazılı muhafazakâr varsayım"
    },
    {
     "id": "N3-07",
     "task": "Tasfiye fiyatı tamponu (sizing.liquidation_price, Binance kademeleri)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "note": "sizing.liquidation_price + %0,5 tampon; kademe yoksa LIQUIDATION_BUFFER_UNKNOWN"
    }
   ],
   "N4": [

@@ -93,12 +93,9 @@ class MarketExtrasSettings:
 
 @dataclass(frozen=True)
 class ExecutionSettings:
-    """Varsayılan işlem limitleri (limits.json yoksa).  Kullanıcı UI'dan yukarı ya da aşağı ayarlar."""
-    leverage: int = 3
-    margin_type: str = "ISOLATED"
-    max_order_notional_usdt: float = 50.0
-    max_risk_per_trade_usdt: float = 2.0
-    max_open_positions: int = 3
+    """Emir yolu yapılandırması.  Limitlerin kendisi data/settings/risk_limits.json'da (kullanıcı, UI)."""
+    risk_import_from: str | None = None      # ilk açılış: eski botun risk_limits.json'u (aynen aktarılır)
+    brackets: dict = field(default_factory=dict)   # bakım marjı kademeleri {"SEMBOL"|"*": [...], "_source": "..."}
 
 
 @dataclass(frozen=True)
@@ -273,14 +270,16 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
     o = dict(_take(raw, "orders", "") or {})
     orders_enabled = _bool(_take(o, "enabled", "orders"), "orders.enabled")
     ex_raw = dict(o.pop("execution", None) or {})
-    ex = ExecutionSettings(**{k: ex_raw.pop(k) for k in list(ex_raw) if k in ExecutionSettings.__dataclass_fields__})
+    ex = ExecutionSettings(risk_import_from=ex_raw.pop("risk_import_from", None),
+                           brackets=dict(ex_raw.pop("brackets", None) or {}))
     _no_leftovers(ex_raw, "orders.execution")
-    if not 1 <= ex.leverage <= 125:
-        raise SettingsError("orders.execution.leverage 1..125 olmalı")
-    if ex.margin_type not in ("ISOLATED", "CROSSED"):
-        raise SettingsError("orders.execution.margin_type ISOLATED ya da CROSSED")
-    if not (0 < ex.max_order_notional_usdt and 0 < ex.max_risk_per_trade_usdt and 1 <= ex.max_open_positions):
-        raise SettingsError("orders.execution sınırları pozitif olmalı")
+    for k, v in ex.brackets.items():
+        if k.startswith("_"):
+            continue
+        if not isinstance(v, list) or not v or any(not {"notional_cap", "mmr"} <= set(b) for b in v):
+            raise SettingsError(f"orders.execution.brackets.{k}: [{{notional_cap, mmr, maint_amount}}] listesi olmalı")
+    if ex.brackets and not ex.brackets.get("_source"):
+        raise SettingsError("orders.execution.brackets._source zorunlu (kaynağı belirtilmemiş kademe kullanılmaz)")
     _no_leftovers(o, "orders")
 
     m = dict(_take(raw, "market_data", "") or {})

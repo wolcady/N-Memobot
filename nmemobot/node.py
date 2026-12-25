@@ -10,6 +10,7 @@ Kilitler (ayar dosyasından bağımsız, kodda):
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 
 from nautilus_trader.adapters.binance import (
@@ -57,6 +58,20 @@ def exec_environment(settings: Settings) -> BinanceEnvironment:
     return BinanceEnvironment.DEMO
 
 
+def _user_leverage(settings: Settings) -> int:
+    """Kullanıcının risk profilindeki kaldıraç (yoksa eski bottan aktarılacak dosya, o da yoksa varsayılan 3)."""
+    from pathlib import Path
+    from nmemobot.risk.limits import DEFAULTS, LimitsError, effective
+    for p in (settings.paths.data_dir / "settings" / "risk_limits.json",
+              Path(settings.execution.risk_import_from) if settings.execution.risk_import_from else None):
+        if p is not None and p.exists():
+            try:
+                return int(effective(p)[0]["leverage"])
+            except LimitsError:
+                break
+    return int(DEFAULTS["leverage"])
+
+
 def shard_trader_id(base: str, shard: int) -> str:
     """Parça 0 ana süreçtir (emir istemcisi, ek veriler): taban kimlik.  Diğerleri AD-00(1+i)."""
     if shard == 0:
@@ -92,10 +107,10 @@ def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
         use_reduce_only=True,
         # N2-01: kaldıraç/marjin türü yalnız emir yolu açıkken ve yalnız çekirdek semboller için bağlantıda yazılır;
         # evrendeki diğer coinler için ilk girişten önce (N2-01 kalan, register'da)
-        futures_leverages=({BinanceSymbol(s): settings.execution.leverage for s in b.symbols}
+        futures_leverages=({BinanceSymbol(s): _user_leverage(settings) for s in b.symbols}
                            if settings.orders_enabled else None),
-        futures_margin_types=({BinanceSymbol(s): BinanceFuturesMarginType(settings.execution.margin_type)
-                               for s in b.symbols} if settings.orders_enabled else None),
+        futures_margin_types=({BinanceSymbol(s): BinanceFuturesMarginType.ISOLATED for s in b.symbols}
+                              if settings.orders_enabled else None),
     )
 
     md = settings.market_data
@@ -153,10 +168,8 @@ def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
         strategies.append(ImportableStrategyConfig(
             strategy_path="nmemobot.execution.core:ExecutionCore",
             config_path="nmemobot.execution.core:ExecutionCoreConfig",
-            config={"data_dir": str(settings.paths.data_dir), "max_order_notional_usdt": ex.max_order_notional_usdt,
-                    "max_risk_per_trade_usdt": ex.max_risk_per_trade_usdt,
-                    "max_open_positions": ex.max_open_positions, "leverage": ex.leverage,
-                    "order_id_tag": "001"},
+            config={"data_dir": str(settings.paths.data_dir), "risk_import_from": ex.risk_import_from,
+                    "brackets_json": json.dumps(ex.brackets) if ex.brackets else None, "order_id_tag": "001"},
         ))
 
     lg = settings.logging
