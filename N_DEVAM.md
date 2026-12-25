@@ -83,6 +83,8 @@ node + 15m mum/fiyat akışı + Demo hesap DOĞRULANDI (24.12.2026). Bekçi 23:4
 
 ## Bekleyenler
 - Kullanıcı: hedef PC'de kurulum + Demo anahtarı + çalıştırma → BTCUSDT/ETHUSDT 15m mum + fiyat akışı görülünce N0-01..04 kapanır.
+- **25.12.2026 kullanıcı kararı: faz kapısı kaldırıldı.** Uzun ölçümler (N1 20 sa, N8 Demo koşusu…) sürerken sonraki faz görev dalında ilerler; main'e birleştirme yine testler yeşil + kullanıcı onayı. Uzun testler için hatırlatıcı kurulur; hedef PC kontrolleri Claude yapar (data klasörü okuma izni).
+- N1 çok süreç (market_data.shards=4, 25.12.2026): parça 0 = ana süreç (emir istemcisi + MarketExtras), coin -> parça crc32 % k. N2'de stratejiler ana süreçte: mumlar ana süreçte tüm evren için ayrıca alınır (hafif), tikten türeyen özellikler süreçler arası taşınır (N2 tasarım adımı).
 - N0 faz kapısı: (1) hedef PC'de node açılıp temiz kapanıyor + 15m mum/fiyat akışı (TAMAM, 24.12.2026), (2) CI iki OS yeşil (TAMAM),
   (3) anahtar düz metin değil (DPAPI) (TAMAM), (4) bekçi main'den yeni commit çekip yeniden başlatıyor (TAMAM, 23:46).
 - `n0-kurulum`'da main'e girmemiş: 9aa2dd3 bekçi kilidi PID kontrolü (zararsız iyileştirme) + bu kayıt güncellemesi.

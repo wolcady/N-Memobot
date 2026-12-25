@@ -599,7 +599,15 @@
   }
  ],
  "n1_measurement": {
-  "start": "25.12.2026 01:30 TSİ (d6dc343)",
-  "plan": "kullanıcı ~20 saatte rapor alabilir; ölçütler temizse kabul kullanıcı kararı"
- }
+  "start": "25.12.2026 08:08 TSİ (5552ece, 4 süreç)",
+  "report_20h": "26.12.2026 ~04:10 TSİ",
+  "note": "ilk 10 dk: döngü maks 30-40 ms, mark akıyor, bayat 0, 100 coin, RAM 1,1 GB"
+ },
+ "rules_changes": [
+  {
+   "at": "25.12.2026",
+   "by": "kullanıcı",
+   "rule": "Faz kapısı kaldırıldı: önceki faz kabulü (uzun ölçümler) beklenmeden sonraki faz görev dalında ilerler; main'e birleştirme yine testler yeşil + kullanıcı onayı. Uzun süreli testler (1 gün, 5 gün...) için hatırlatıcı kurulur; hedef PC'deki kontroller Claude tarafından yapılır."
+  }
+ ]
 }
