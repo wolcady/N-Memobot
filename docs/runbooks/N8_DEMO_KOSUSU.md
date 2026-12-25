@@ -49,7 +49,7 @@ Ayrıca bak (UI › Risk):
 | Mutabakat hatası | 0 (`external_position`, `order_rejected`, `order_denied`, `group_leg_failed`) |
 | Bekçi çökme / yeniden başlatma | 0 (UPDATED hariç) |
 | N1 veri kabulü | aynı pencerede GEÇTİ |
-| Kesinti testleri (N8-02) | internet kopması, PC yeniden başlatma, Binance bakımı: stoplar borsada kalır, bot kendini toparlar |
+| Kesinti testleri (N8-02) | KT-1 internet, KT-2 PC yeniden başlatma, KT-3 Binance bakımı: üçü de GEÇTİ (`n8-kesinti`; adımlar `N8_KESINTI_TESTLERI.md`) |
 
 Sonuç GEÇTİ → kullanıcı onayı → MS-N1. Koşu arka planda sürer; diğer işler görev dallarında devam eder, yalnız canary bekler.
 Hatırlatıcı: koşu açıldığında 24 sa, 72 sa ve 7. gün `n8-rapor` kontrolü kurulur.

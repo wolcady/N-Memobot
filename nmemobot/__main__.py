@@ -169,6 +169,16 @@ def cmd_n8_rapor(args) -> int:
     return 0
 
 
+def cmd_n8_kesinti(args) -> int:
+    from nmemobot.report_n8 import format_outage, outage_run, parse_local
+
+    s = _settings(args)
+    rep, path = outage_run(s.paths.data_dir, args.test, parse_local(args.baslangic), parse_local(args.bitis))
+    print(format_outage(rep))
+    print(f"\nJSON: {path}")
+    return 0 if rep["overall"] in ("GEÇTİ", "BEKLİYOR") else 1
+
+
 def _below_normal() -> None:
     """Ağır yerel iş canlı yolu boğmasın (MQTP_DONANIM kural 1)."""
     try:
@@ -600,6 +610,11 @@ def main(argv=None) -> int:
     n8 = sub.add_parser("n8-rapor", help="N8: kesintisiz Demo kabul raporu")
     n8.add_argument("--gun", type=float, default=7.0)
     n8.set_defaults(fn=cmd_n8_rapor)
+    kt = sub.add_parser("n8-kesinti", help="N8-02: kesinti testi ölçümü (salt okunur; kesintiyi kullanıcı yapar)")
+    kt.add_argument("--test", required=True, choices=["KT-1", "KT-2", "KT-3"])
+    kt.add_argument("--baslangic", required=True, help="kesinti başlangıcı, İstanbul saati: '2026-12-27 10:00'")
+    kt.add_argument("--bitis", required=True, help="kesinti bitişi (bağlantı geri geldi / PC açıldı)")
+    kt.set_defaults(fn=cmd_n8_kesinti)
     kp = sub.add_parser("kill-switch")
     kp.add_argument("islem", choices=["ac", "kapat", "durum"])
     kp.set_defaults(fn=cmd_kill)

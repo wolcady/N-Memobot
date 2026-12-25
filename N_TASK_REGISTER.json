@@ -584,7 +584,10 @@
     "id": "N8-02",
     "task": "Kesinti testleri",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "HAZIRLIK YAZILDI (test)",
+    "branch": "n7-kesinti-risk",
+    "tests": "tests/test_report_n8.py",
+    "note": "docs/runbooks/N8_KESINTI_TESTLERI.md (KT-1 internet, KT-2 PC yeniden başlatma, KT-3 Binance bakımı/güvenlik duvarı benzetimi); n8-kesinti (salt okunur ölçüm, 30 dk toparlanma penceresi); n8-rapor kabul satırı. Testi kullanıcı yapar. Bulgu: bekçi oturum açılınca başlar (otomatik oturum açma/başlangıç görevi kullanıcı kararı)."
    },
    {
     "id": "N8-03",

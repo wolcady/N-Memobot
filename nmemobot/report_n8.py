@@ -183,12 +183,16 @@ def build(d: Path, days: float, now_ms: int | None = None, n1: dict | None = Non
         "bekçi çökme/yeniden başlatma 0": PASS if not crashes else (WARN if all(e.get("kind") == "ROLLED_BACK" for e in crashes) else FAIL),
         "N1 veri kabulü korunuyor": NODATA if not n1 else PASS if n1.get("overall") == "GEÇTİ" else FAIL,
     }
+    kt = outage_summary(d)
+    acc["kesinti testleri (N8-02)"] = PASS if all(v == PASS for v in kt.values()) else \
+        FAIL if FAIL in kt.values() else NODATA
     if not L:
         acc = {k: NODATA for k in acc}
     overall = NODATA if not L else ("YETERSİZ SÜRE" if acc["kesintisiz süre"] != PASS else
-                                    PASS if all(v == PASS for v in acc.values()) else FAIL)
+                                    PASS if all(v == PASS for v in acc.values()) else
+                                    FAIL if FAIL in acc.values() else "EKSİK (kesinti testleri)")
     return {"window_days": days, "coverage_days": round(cover_days, 3), "acceptance": acc, "overall": overall,
-            "errors": errors, "protection_failed_closes": prot_fail, "events": by, "strategies": strat,
+            "errors": errors, "protection_failed_closes": prot_fail, "events": by, "strategies": strat, "outage_tests": kt,
             "supervisor_events": [{k: e.get(k) for k in ("kind", "at_ms", "code", "reason")} for e in crashes][-20:],
             "entries": by.get("entry_submitted", 0), "rejected_intents": by.get("intent_rejected", 0),
             "note": "Kabul -> kullanıcı onayı -> MS-N1.  Koşu arka planda sürer; yalnız canary'yi bekletir."}
@@ -223,4 +227,153 @@ def format_report(r: dict) -> str:
     L += ["", f"Sonuç: {r['overall']}", f"Giriş {r['entries']} · reddedilen niyet {r['rejected_intents']} · hata olayları {r['errors']}"]
     for s, x in sorted(r["strategies"].items()):
         L.append(f"  {s}: {x['n']} kapanış, net {x['net']:.2f} USDT ({x['net_known']} bilinen)")
+    return "\n".join(L)
+
+
+# ------------------------------------------------------------------------------------------------ N8-02 kesinti testleri
+# Adımlar: docs/runbooks/N8_KESINTI_TESTLERI.md.  Kesintiyi KULLANICI yapar (ağ kablosu / yeniden başlatma / güvenlik
+# duvarı kuralı); bu analiz salt okunurdur: pencere [başlangıç, bitiş] + toparlanma süresi boyunca defteri, N1 metriklerini
+# ve bekçi olaylarını okur.  Veri yoksa VERİ YOK (geçti sayılmaz).
+OUTAGE_TESTS = {
+    "KT-1": "İnternet kopması (ağ bağdaştırıcısı kapalı)",
+    "KT-2": "PC yeniden başlatma (Windows yeniden başlat, bekçi otomatik başlar)",
+    "KT-3": "Binance bakımı / borsa erişilemez (gerçek bakım ya da güvenlik duvarı benzetimi)",
+}
+RECOVER_MAX_S = {"KT-1": 300, "KT-2": 600, "KT-3": 300}     # kesinti bitişinden veri akışına dönüş üst sınırı
+SETTLE_S = 1800                                              # toparlanma gözlem penceresi (boşluk doldurma dahil)
+OUTAGE_ERRORS = ("unprotected_close", "external_position", "order_rejected", "order_denied", "group_leg_failed",
+                 "strategy_msg_error", "limits_error")
+
+
+def _iso_ms(s) -> int | None:
+    if not s:
+        return None
+    try:
+        return int(datetime.strptime(str(s)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp() * 1000)
+    except ValueError:
+        return None
+
+
+def parse_local(s: str) -> int:
+    """'2026-12-27 10:00' (İstanbul) ya da saat dilimli ISO -> ms."""
+    from zoneinfo import ZoneInfo
+    t = datetime.fromisoformat(s.strip().replace(" ", "T"))
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=ZoneInfo("Europe/Istanbul"))
+    return int(t.timestamp() * 1000)
+
+
+def _metrics(d: Path, a_ms: int, b_ms: int) -> list[dict]:
+    md = d / "metrics"
+    out = []
+    for f in sorted(md.glob("n1_*.jsonl")) if md.exists() else []:
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                t = _iso_ms(r.get("at"))
+                if t is not None and a_ms <= t <= b_ms:
+                    r["_ms"] = t
+                    out.append(r)
+    return out
+
+
+def outage(d: Path, test: str, start_ms: int, end_ms: int, now_ms: int | None = None) -> dict:
+    """Tek kesinti testinin ölçümü.  Kabul: veri akışı süre sınırında döner, çözülmemiş mum boşluğu 0, korumasız /
+    mutabakat hatası 0, açık pozisyonlar korumalı, (KT-2) bot kendiliğinden başladı, bekçi çökmesi 0."""
+    d = Path(d)
+    now_ms = now_ms or int(time.time() * 1000)
+    if test not in OUTAGE_TESTS or end_ms <= start_ms:
+        raise ValueError("test KT-1/KT-2/KT-3 ve bitiş > başlangıç olmalı")
+    settle_end = end_ms + SETTLE_S * 1000
+    complete = now_ms >= settle_end
+    M = _metrics(d, start_ms - 3_600_000, settle_end)
+    mins = [r for r in M if r.get("t") == "min"]
+    before = [r for r in mins if r["_ms"] < start_ms]
+    after = [r for r in mins if r["_ms"] >= end_ms]
+    shards = sorted({r.get("shard", 0) for r in before}) or sorted({r.get("shard", 0) for r in after})
+    first_after = {}
+    for r in after:
+        first_after.setdefault(r.get("shard", 0), r["_ms"])
+    recover_s = None
+    if shards and all(s in first_after for s in shards):
+        recover_s = round((max(first_after[s] for s in shards) - end_ms) / 1000, 1)
+    ev = [r for r in M if r.get("t") == "event" and start_ms <= r["_ms"] <= settle_end]
+    gaps, filled = {}, set()
+    for e in ev:
+        k = (e.get("s"), e.get("tf"))
+        if e.get("kind") == "gap":
+            gaps[k] = gaps.get(k, 0) + int(e.get("missing") or 0)
+        elif e.get("kind") == "gap_filled":
+            filled.add(k)
+    unresolved = sorted(f"{s} {tf}" for (s, tf) in gaps if (s, tf) not in filled)
+    last_pending = after[-1].get("pending_gaps") if after else None
+    stale = sum(1 for e in ev if e.get("kind") == "stale_start")
+    L = [r for r in _ledger(d, start_ms) if r["_ms"] <= settle_end]
+    errs = {k: sum(1 for r in L if r.get("t") == k) for k in OUTAGE_ERRORS}
+    closes = [r for r in L if r.get("t") == "position_closed"]
+    prot_fail = [r.get("sym") or r.get("s") for r in closes if "PROTECTION" in str(r.get("why") or "").upper()]
+    sv = _json(d / "bekci_state.json") or {}
+    bev = [e for e in sv.get("events") or [] if start_ms <= (e.get("at_ms") or 0) <= settle_end]
+    crashes = [e for e in bev if e.get("kind") not in ("UPDATED",)]
+    st = _json(d / "status" / "execution.json")
+    started = (st or {}).get("started_ms")
+    poss = (st or {}).get("positions") or []
+    unp = [p["symbol"] for p in poss if not p.get("protected")]
+    acc = {"veri akışı döndü (≤ %d sn)" % RECOVER_MAX_S[test]:
+           NODATA if not mins else (FAIL if recover_s is None and complete else
+                                    "BEKLİYOR" if recover_s is None else PASS if recover_s <= RECOVER_MAX_S[test] else FAIL),
+           "çözülmemiş mum boşluğu 0": NODATA if not mins else ("BEKLİYOR" if not complete else
+                                                               PASS if not unresolved and not last_pending else FAIL),
+           "korumasız / mutabakat hatası 0": PASS if not any(errs.values()) and not prot_fail else FAIL,
+           "açık pozisyonlar korumalı (şimdi)": NODATA if st is None else PASS if not unp else FAIL,
+           "bekçi çökmesi 0": PASS if not crashes else FAIL}
+    if test == "KT-2":
+        acc["bot kendiliğinden başladı"] = NODATA if not started else PASS if started >= start_ms else FAIL
+    if not M and not L:
+        acc = {k: NODATA for k in acc}
+    vals = list(acc.values())
+    overall = (NODATA if all(v == NODATA for v in vals) else FAIL if FAIL in vals else
+               "BEKLİYOR" if "BEKLİYOR" in vals or not complete else NODATA if NODATA in vals else PASS)
+    return {"test": test, "what": OUTAGE_TESTS[test], "start_ms": start_ms, "end_ms": end_ms,
+            "outage_s": round((end_ms - start_ms) / 1000, 1), "settle_until_ms": settle_end, "complete": complete,
+            "acceptance": acc, "overall": overall, "recover_s": recover_s, "shards": shards,
+            "gaps": {f"{s} {tf}": n for (s, tf), n in gaps.items()}, "unresolved_gaps": unresolved,
+            "pending_gaps_last": last_pending, "stale_starts": stale, "errors": errs, "protection_failed": prot_fail,
+            "closes_in_window": [{k: r.get(k) for k in ("sym", "why", "net", "at_ms")} for r in closes][-20:],
+            "supervisor_events": [{k: e.get(k) for k in ("kind", "at_ms", "code", "reason")} for e in bev][-20:],
+            "bot_started_ms": started, "unprotected_now": unp,
+            "manual_checks": ["Binance Demo web: açık pozisyonun reduce-only STOP emri kesinti boyunca yerinde mi",
+                              "Telegram: 'bot yanıt vermiyor' ve 'düzeldi' bildirimleri geldi mi (açıksa)"]}
+
+
+def outage_run(data_dir: Path, test: str, start_ms: int, end_ms: int) -> tuple[dict, Path]:
+    rep = outage(Path(data_dir), test, start_ms, end_ms)
+    out = Path(data_dir) / "reports"
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"n8_kesinti_{test}_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
+    path.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+    return rep, path
+
+
+def outage_summary(d: Path) -> dict:
+    """Her test için son tamamlanmış rapor -> {test: sonuç}; n8-rapor kabul satırı için."""
+    out = {}
+    rd = Path(d) / "reports"
+    for t in OUTAGE_TESTS:
+        reps = sorted(rd.glob(f"n8_kesinti_{t}_*.json")) if rd.exists() else []
+        done = [r for r in (_json(p) for p in reps) if r and r.get("complete")]
+        out[t] = done[-1]["overall"] if done else NODATA
+    return out
+
+
+def format_outage(r: dict) -> str:
+    L = [f"N8-02 {r['test']} — {r['what']}: kesinti {r['outage_s']} sn, toparlanma {r['recover_s']} sn"
+         + ("" if r["complete"] else " (gözlem penceresi sürüyor: 30 dk sonra yeniden çalıştır)"), ""]
+    L += [f"  {v:<9} {k}" for k, v in r["acceptance"].items()]
+    L += ["", f"Sonuç: {r['overall']}", f"Boşluk: {r['gaps'] or 'yok'} · çözülmemiş: {r['unresolved_gaps'] or 'yok'} · "
+          f"hata olayları: { {k: v for k, v in r['errors'].items() if v} or 'yok'}",
+          "Elle bak: " + " · ".join(r["manual_checks"])]
     return "\n".join(L)
