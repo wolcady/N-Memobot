@@ -323,13 +323,15 @@
     "id": "N5-01",
     "task": "BacktestNode + katalog + maliyet modeli",
     "kind": "HAZIR",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "note": "nmemobot/backtest.py + 'backtest' komutu: Nautilus BacktestEngine + katalog BinanceBar + StrategyHost/Koordinatör/ExecutionCore/Risk/takip stopu (canlıyla aynı kod); ayarlar kopyalanır; instrument exchangeInfo'dan; ücret 5 bps, kayma 1 tick (FillModel); rapor strateji başına işlem/kazanma/PF/net, kapanış bazlı düşüş, Risk red kodları. KALAN: funding maliyeti, gerçek kademeler"
    },
    {
     "id": "N5-02",
     "task": "Backtest'te giriş korumaları kapalı",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "TAMAM",
+    "note": "backtest kopyasında entry_guards.json yok -> giriş korumaları kapalı"
    },
    {
     "id": "N5-03",

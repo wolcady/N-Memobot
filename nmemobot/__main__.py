@@ -382,6 +382,30 @@ def cmd_demo_test(args) -> int:
     return 0
 
 
+def cmd_backtest(args) -> int:
+    """N5-01: canlıyla aynı kodla backtest (katalog + kayıtlı ayarlar; ayar dosyaların değişmez)."""
+    from nmemobot import backtest as B
+    s = _settings(args)
+    _below_normal()
+    cat = args.katalog or str((Path(s.paths.archive_dir) if s.paths.archive_dir else s.paths.data_dir / "archive") / "catalog")
+    rep = B.run(B.BacktestSpec(catalog_dir=cat, start=args.baslangic, end=args.bitis,
+                               settings_dir=str(s.paths.data_dir / "settings"),
+                               strategies=args.stratejiler.split(",") if args.stratejiler else None,
+                               symbols=args.semboller.split(",") if args.semboller else None,
+                               balance_usdt=args.bakiye, out_dir=str(s.paths.data_dir / "reports" / "backtest")))
+    if rep.get("error"):
+        print(f"[HATA] {rep['error']}; atlanan: {rep.get('skipped')}")
+        return 2
+    print(f"Backtest {args.baslangic} -> {args.bitis}: {rep['trades']} işlem, net {rep['net_usdt']} USDT, "
+          f"bitiş bakiyesi {rep['end_balance_usdt']}, en büyük düşüş %{rep['max_drawdown_pct_closed']}")
+    for sid, b in sorted(rep["by_strategy"].items()):
+        print(f"  {sid:32s} işlem {b['trades']:4d}  kazanma {b['win_rate']}  PF {b['profit_factor']}  net {b['net']}")
+    if rep["symbols_skipped"]:
+        print(f"  atlanan semboller: {rep['symbols_skipped']}")
+    print(f"Rapor: {rep.get('files')}")
+    return 0
+
+
 def cmd_calistir(args) -> int:
     from nmemobot.node import build_node, load_demo_credentials
 
@@ -468,6 +492,14 @@ def main(argv=None) -> int:
     dp.add_argument("test", choices=["round-trip"])
     dp.add_argument("--sembol", default="BTCUSDT")
     dp.set_defaults(fn=cmd_demo_test)
+    bp = sub.add_parser("backtest")
+    bp.add_argument("--baslangic", required=True)
+    bp.add_argument("--bitis", required=True)
+    bp.add_argument("--stratejiler", default="")
+    bp.add_argument("--semboller", default="")
+    bp.add_argument("--bakiye", type=float, default=5000.0)
+    bp.add_argument("--katalog", default="")
+    bp.set_defaults(fn=cmd_backtest)
     run = sub.add_parser("calistir")
     run.add_argument("--sure", type=int, default=0, help="saniye; verilirse sonra temiz kapanır")
     run.add_argument("--parca", type=int, default=0, help="çok süreç: parça numarası (0 = ana süreç)")
