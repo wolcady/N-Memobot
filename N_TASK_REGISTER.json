@@ -473,17 +473,18 @@
     "id": "UI-13",
     "task": "İstatistik Kütüphanesi (RES-001/002/008)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR",
-    "result": "RES; katalog (/api/stats/models) gerçek gösteriliyor",
-    "branch": "n6-ui"
+    "status": "YAZILDI (test)",
+    "result": "statlib SM01-35 gerçek: mod OFF/OBSERVE/SHADOW (engine.apply), global anahtar, sentetik test, açık modeller her 15m kapanışında BTC/ETH gerçek mumlarında gözlem (statlib/observe.py, UI süreci); işlem/backtest girdili modeller fiyatta koşturulmaz; Kontrol Piyasa Rejimi = SM18/SM28 gözlemi",
+    "branch": "n5-rapor-haber",
+    "tests": "tests/test_statlib_observe.py"
    },
    {
     "id": "UI-14",
     "task": "Quant Lab (RES + REP-001/002; statik/gerçek kullanıcı kararı)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR",
-    "result": "Kullanıcı kararı 25.12.2026: gerçeğe bağlanacak; veri RES + REP-001/002 ile gelir",
-    "branch": "n6-ui"
+    "status": "YAZILDI (test)",
+    "result": "/api/quant: champion (canlı ayar) – challenger (onay bekleyen), canlı 30g, faktörler (statlib gözlem), optimizasyon, doğrulama (kapılar/olgunluk/PBO/DSR/backtest), öğrenme (S11 kararları + kapı kararları), registry (tuner sürümleri + model kaydı); yazma yok",
+    "branch": "n5-rapor-haber"
    },
    {
     "id": "UI-15",

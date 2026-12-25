@@ -23,12 +23,15 @@ SOURCES = {   # ekran -> gerçek veri kaynağı (uçlar)
     "perf-core": "/api/trades", "perf-risk": "/api/trades + /api/risk/panel", "perf-dynamics": "/api/trades",
     "perf-timing": "/api/trades, /api/news/window-perf", "perf-ai": "/api/trades", "perf-summaries": "/api/trades + /api/risk/panel",
     "strat-temel": "/api/strategies, POST /api/strategies/*", "strat-teknik": "/api/strategies, POST /api/strategies/*",
-    "istatistik": "/api/stats/models (katalog)", "backtest-dash": "/api/backtest/config|list|status|result",
+    "istatistik": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe", "backtest-dash": "/api/backtest/config|list|status|result",
     "backtest-manuel": "/api/backtest/config, POST /api/backtest/run",
     "backtest-auto": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback", "risk": "/api/risk/panel|limits|entry-guards, /api/trailing, /api/modes (multileg_enabled dahil)",
-    "kontrol": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown",
+    "kontrol": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown",
     "bildirimler": "/api/health, /api/notify, POST /api/notify/*", "ayarlar": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)",
     "rapor": "/api/reports, /api/reports/item, POST /api/reports/send|email/test|settings|password|generate",
+    "ql-overview": "/api/quant", "ql-factors": "/api/quant (statlib gözlem)", "ql-opt": "/api/quant (tuning)",
+    "ql-validate": "/api/quant (kapılar, olgunluk, backtest)", "ql-learn": "/api/quant (S11 kararları, kapı kararları)",
+    "ql-registry": "/api/quant (sürümler, model kaydı)",
     "topbar": "/api/app, /api/health, /api/system, /api/risk/limits",
 }
 

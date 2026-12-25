@@ -594,11 +594,89 @@ class Api:
             counts[it["kind"]] = counts.get(it["kind"], 0) + 1
         return {"items": items, "counts": counts, "total": len(items), "source": "data/ledger"}
 
+    # ---- RES (UI-13): istatistik kütüphanesi — yapılandırma + gerçek veride gözlem (karara etkisi yok)
+    def stat_engine(self):
+        with self._lock:
+            if getattr(self, "_stat", None) is None:
+                from nmemobot.statlib.engine import StatEngine
+                from nmemobot.statlib.observe import StatObserver
+                self._stat = StatEngine(str(self.d))
+                self._statobs = StatObserver(self.d, self._stat, self.candles)
+            return self._stat
+
+    def stat_observer(self):
+        self.stat_engine()
+        return self._statobs
+
     def stats_models(self, q):
-        from nmemobot.statlib.engine import StatEngine
-        v = StatEngine(str(self.d)).view()
-        v["note"] = "Katalog gerçek (statlib taşındı); canlı model çalıştırma RES fazında (UI-13)"
+        e = self.stat_engine()
+        v = e.view()
+        for m in v["models"]:
+            m.pop("fn", None)
+        ob = self.stat_observer()
+        v["observe"] = ob.latest()
+        v["observe_error"] = ob.last_error
+        v["backtest_validation"] = {sid: {"dsr": ((r.get("best") or [{}])[0].get("dsr") or {}).get("dsr")
+                                          if isinstance((r.get("best") or [{}])[0].get("dsr"), dict) else None,
+                                          "pbo": (r.get("pbo") or {}).get("pbo"), "created_utc": r.get("created_utc")}
+                                    for sid, r in self._tuning_latest().items()}
+        v["note"] = ("Gerçek: yapılandırma data/stat_models.json; açık modeller her 15m kapanışında BTCUSDT/ETHUSDT gerçek "
+                     "mumlarında koşar (UI süreci). OBSERVE/SHADOW: hiçbir model emir/risk kararını değiştirmez.")
         return v
+
+    def _tuning_latest(self) -> dict:
+        out = {}
+        for f in sorted((self.d / "tuning").glob("latest_*.json")) if (self.d / "tuning").exists() else []:
+            r = self._json(f) or {}
+            out[r.get("strategy") or f.stem[7:]] = r
+        return out
+
+    # ---- RES/REP (UI-14): Quant Lab — mevcut gerçek kaynakların tek görünümü (yeni hesap yok, uydurma yok)
+    def quant(self, q):
+        from nmemobot.reports.daily import perf
+        tu = self.tuning_status({})
+        st = self.stats_models({})
+        cut = now_ms() - 30 * 86_400_000
+        by = {}
+        for t in self.closed_trades():
+            if (t.get("exit_ms") or 0) >= cut:
+                by.setdefault(t.get("strategy_id") or "?", []).append(t)
+        ss, _, _ = self._sset()
+        live_params = {sid: (c or {}).get("params") for sid, c in (ss.get("strategies") or {}).items()}
+        s11 = self._tail(self.d / "strategy" / "s11_decisions.jsonl", 60)
+        return {"tuning": tu, "live_perf_30d": {k: perf(v) for k, v in by.items()}, "live_params": live_params,
+                "active": {sid: bool((c or {}).get("active")) for sid, c in (ss.get("strategies") or {}).items()},
+                "stats": {"summary": st.get("summary"), "global_enabled": st.get("global_enabled"),
+                          "observe": st.get("observe"), "backtest_validation": st.get("backtest_validation"),
+                          "models": [{k: m.get(k) for k in ("model_id", "model_name", "category", "execution_mode",
+                                                            "health_status", "economic_validation", "version",
+                                                            "configuration_hash", "implementation_status")} for m in st.get("models", [])]},
+                "backtests": self.bt_list({})[-30:], "cloud": self.cloud_status({}),
+                "s11": {"decisions": list(reversed(s11)), "file": "data/strategy/s11_decisions.jsonl"},
+                "note": "Champion = canlıdaki ayar (strategy_settings.json; onaylı sürüm), challenger = kapıdan geçip onay bekleyen sürüm. "
+                        "Hiçbir şey burada değiştirilmez; canlıya alma yalnız Otomatik Backtest ekranında kullanıcı onayıyla."}
+
+    def stats_apply(self, b, local):
+        by = str(b.get("by") or "").strip() or "kullanıcı (UI)"
+        body = {k: b[k] for k in ("global_enabled", "models", "links", "cascade", "confirm") if k in b}
+        code, r = self.stat_engine().apply(body, by=by)
+        self._audit({"action": "stats_apply", "code": code, "local": local,
+                     "body": {k: body[k] for k in body if k != "confirm"}})
+        if code != 200:
+            raise ApiError(code, r.get("error") or "hata")
+        return {"ok": True, "record": r["record"]}
+
+    def stats_test(self, b, local):
+        from nmemobot.statlib import registry as R
+        mid = str(b.get("model_id") or "")
+        if mid not in R.BY_ID:
+            raise ApiError(400, "bilinmeyen model")
+        return self.stat_engine().test(mid)
+
+    def stats_observe(self, b, local):
+        r = self.stat_observer().run_once(force=True)
+        self._audit({"action": "stats_observe", "code": 200, "local": local, "ran": r.get("ran")})
+        return r
 
     def binance_status(self, q):
         info = {"stored": False, "masked": None}
@@ -1576,7 +1654,7 @@ GET_ROUTES = {
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
     "/api/news/summary": Api.news_summary, "/api/news/sources": Api.news_sources, "/api/news/window-perf": Api.news_window_perf,
     "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status,
-    "/api/notify": Api.notify_view, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item,
+    "/api/notify": Api.notify_view, "/api/quant": Api.quant, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }
 POST_ROUTES = {
@@ -1591,6 +1669,7 @@ POST_ROUTES = {
     "/api/cloud/plan": Api.cloud_plan, "/api/cloud/sync": Api.cloud_sync,
     "/api/notify/settings": Api.notify_settings, "/api/notify/token": Api.notify_token, "/api/notify/test": Api.notify_test,
     "/api/notify/chats": Api.notify_chats,
+    "/api/stats/models": Api.stats_apply, "/api/stats/test": Api.stats_test, "/api/stats/observe": Api.stats_observe,
     "/api/reports/send": Api.reports_send, "/api/reports/email/test": Api.reports_test,
     "/api/reports/settings": Api.reports_settings, "/api/reports/password": Api.reports_password,
     "/api/reports/generate": Api.reports_generate,

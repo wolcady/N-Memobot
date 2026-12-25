@@ -36,11 +36,86 @@ function pendingScreen(secId,title,ph,why,extra){
 }
 
 /* ---------------- tüm ekran BEKLİYOR ---------------- */
-const QL=[['renderQlOverview','scr-ql-overview','Quant Lab · Genel Bakış'],['renderQlFactors','scr-ql-factors','Quant Lab · Faktörler'],
-  ['renderQlOpt','scr-ql-opt','Quant Lab · Optimizasyon'],['renderQlValidate','scr-ql-validate','Quant Lab · Doğrulama'],
-  ['renderQlLearn','scr-ql-learn','Quant Lab · Öğrenme'],['renderQlRegistry','scr-ql-registry','Quant Lab · Model Registry']];
-QL.forEach(([fn,id,t])=>{ window[fn]=function(){ pendingScreen(id,t,'RES + REP-001/002 (UI-14)',
-  'Champion–challenger, model registry ve doğrulama sonuçları RES/VAL/ML/REP fazlarında üretilecek; ekran o veriye bağlanacak (kullanıcı kararı 25.12.2026: gerçek). Şimdilik örnek gösterilmez.'); }; });
+/* ---------------- Quant Lab (RES/REP · UI-14): gerçek kaynaklar (/api/quant) ---------------- */
+async function qlLoad(id,title,sub){
+  const sec=document.getElementById(id); if(!sec) return null;
+  if(!sec.dataset.nm) sec.innerHTML='<p class="mut">Yükleniyor…</p>'; sec.dataset.nm='1';
+  const q=await fetchJSON('/api/quant');
+  const head='<div style="margin-bottom:14px"><p class="hello" style="font-size:20px">'+esc(title)+' <span class="livetag">CANLI</span></p><p class="sub">'+esc(sub)+'</p></div>';
+  if(!q){ sec.innerHTML=head+'<div class="panel"><p class="mut">VERİ YOK — /api/quant okunamadı</p></div>'; return null; }
+  return {sec,q,head};
+}
+const qv=x=>x==null?'—':(typeof x==='number'?Number(x).toFixed(3):esc(typeof x==='object'?JSON.stringify(x):x));
+const qpill=s=>'<span class="pill '+({PASSED:'ok',FAILED:'bad',APPROVED:'ok',PENDING:'warn',REJECTED:'bad',RETIRED:'off',UNRATED:'off'}[s]||'off')+'">'+esc(s||'—')+'</span>';
+function qlEmpty(t){ return '<p class="mut" style="font-size:12.5px">'+t+'</p>'; }
+window.renderQlOverview=async function(){
+  const L=await qlLoad('scr-ql-overview','Quant Lab · Genel Bakış','Champion (canlı ayar) – challenger (onay bekleyen sürüm) · canlı Demo performansı · istatistik ve bulut durumu'); if(!L) return;
+  const {q}=L, t=q.tuning||{}, h=t.history||{}, pend=t.pending||[], lp=q.live_perf_30d||{}, st=q.stats||{}, sm=st.summary||{};
+  const sids=[...new Set([...Object.keys(q.active||{}).filter(k=>q.active[k]),...Object.keys(t.latest||{}),...pend.map(p=>p.strategy_id)])].sort();
+  let x=L.head+'<div class="grid4"><div class="card"><div class="lbl">Aktif strateji</div><div class="val">'+Object.values(q.active||{}).filter(Boolean).length+'</div></div>'+
+    '<div class="card"><div class="lbl">Optimizasyon koşusu</div><div class="val">'+Object.keys(t.latest||{}).length+'</div><div class="ctx">strateji başına son</div></div>'+
+    '<div class="card"><div class="lbl">Onay bekleyen</div><div class="val">'+pend.length+'</div><div class="ctx">challenger</div></div>'+
+    '<div class="card"><div class="lbl">İstatistik gözlem</div><div class="val">'+esc(sm.running==null?'—':sm.running)+'</div><div class="ctx">ekonomik doğrulanmış '+esc(sm.validated==null?'—':sm.validated)+'</div></div></div>';
+  x+='<div class="panel"><h3>Champion – challenger</h3><p class="mut" style="font-size:11.5px">'+esc(q.note)+'</p>'+(sids.length?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Strateji</th><th>Champion (canlı sürüm)</th><th>Canlı 30g</th><th>Challenger</th><th>Challenger OOS net %</th><th>Olgunluk</th></tr></thead><tbody>'+
+    sids.map(sid=>{ const c=pend.find(p=>p.strategy_id===sid), p=lp[sid]||{};
+      return '<tr><td><b>'+esc(sid)+'</b></td><td>v'+esc((h.live_version||{})[sid]||0)+' <span class="mut">'+esc(JSON.stringify((q.live_params||{})[sid]||{})).slice(0,60)+'</span></td><td>'+(p.n?p.n+' işlem · net '+fmt(p.net_usdt)+(p.small_sample?' <span class="mut">(az örnek)</span>':''):'<span class="mut">işlem yok</span>')+'</td>'+
+        '<td>'+(c?'v'+esc(c.version)+' '+qpill('PENDING'):'—')+'</td><td>'+(c?qv(((c.holdout||{}).metrics||{}).net_return_pct):'—')+'</td><td>'+(c?esc((c.maturity||{}).status||'—'):'—')+'</td></tr>'; }).join('')+'</tbody></table></div>':qlEmpty('Henüz aktif strateji ya da optimizasyon koşusu yok.'))+'</div>';
+  const cl=q.cloud||{};
+  x+='<div class="panel"><h3>Bulut optimizasyonu</h3><div class="togglerow"><span>Senkron</span><span class="mut">'+(cl.enabled?'açık':'kapalı')+' · son kontrol '+when(cl.last_check_ms)+' · içe aktarılan '+esc(cl.imported_count==null?'—':cl.imported_count)+(cl.last_error?' · hata: '+esc(cl.last_error):'')+'</span></div></div>';
+  L.sec.innerHTML=x;
+};
+window.renderQlFactors=async function(){
+  const L=await qlLoad('scr-ql-factors','Quant Lab · Faktörler','İstatistik modellerinin BTCUSDT/ETHUSDT gerçek 15m mumlarındaki son gözlem çıktıları (OBSERVE/SHADOW; karara etkisi yok)'); if(!L) return;
+  const st=L.q.stats||{}, ob=st.observe||{}, om=ob.models||{}, ms=st.models||{};
+  const byCat={}; (st.models||[]).forEach(m=>{ if(om[m.model_id]) (m.category||['—']).slice(0,1).forEach(c=>(byCat[c]=byCat[c]||[]).push(m)); });
+  let x=L.head+'<div class="panel"><h3>Gözlem kaynağı</h3><p class="mut" style="font-size:11.5px">Son gözlem: '+when(ob.at_ms)+' · mum kapanışı '+when(ob.bar_close_ms)+' · '+esc(ob.source||'—')+' · global '+(st.global_enabled?'AÇIK':'KAPALI')+'</p><button class="btn ghost" onclick="goNav(\'istatistik\')">İstatistik Kütüphanesi ›</button></div>';
+  x+=Object.keys(byCat).length?Object.entries(byCat).map(([c,list])=>'<div class="panel"><h3>'+esc(c)+'</h3>'+list.map(m=>'<div class="togglerow"><span><b>'+esc(m.model_id)+'</b> '+esc(m.model_name)+'</span><span style="max-width:62%;text-align:right">'+stShort(om[m.model_id])+'</span></div>').join('')+'</div>').join('')
+    :'<div class="panel">'+qlEmpty('Gözlem çıktısı yok: İstatistik Kütüphanesi\'nde global anahtar + model(ler) OBSERVE/SHADOW açılınca her 15m kapanışında burada görünür.')+'</div>';
+  L.sec.innerHTML=x;
+};
+window.renderQlOpt=async function(){
+  const L=await qlLoad('scr-ql-opt','Quant Lab · Optimizasyon','Optuna (TPE) koşuları — Otomatik Backtest ve bulut koşularının sonuçları; başlatma/onay Otomatik Backtest ekranında'); if(!L) return;
+  const t=L.q.tuning||{}, job=t.job||{}, lat=t.latest||{};
+  let x=L.head+'<div class="panel"><div class="togglerow"><span>Yerel iş</span><span class="mut">'+esc(job.state||'IDLE')+(job.strategy?' · '+esc(job.strategy):'')+(job.total?' · '+job.done+'/'+job.total:'')+(job.error?' · '+esc(job.error):'')+'</span></div><button class="btn ghost" onclick="goNav(\'backtest-auto\')">Otomatik Backtest ›</button></div>';
+  x+=Object.keys(lat).length?Object.entries(lat).map(([sid,r])=>'<div class="panel"><h3>'+esc(sid)+' <span class="mut" style="font-size:11px">'+esc(r.created_utc||'')+'</span></h3>'+
+    '<p class="mut" style="font-size:11.5px">IS '+esc((r.window||{}).start)+' → OOS '+esc((r.window||{}).oos_start)+' → '+esc((r.window||{}).end)+' · deneme '+esc(r.n_completed)+'/'+esc(r.n_trials)+'</p>'+
+    '<table class="newstable" style="font-size:11.5px"><thead><tr><th>#</th><th>Parametreler</th><th>Sharpe (IS)</th><th>DSR</th><th>Tutarlılık</th><th>Karar</th></tr></thead><tbody>'+(r.best||[]).map(b=>'<tr><td>'+esc(b.rank)+'</td><td class="mut">'+esc(JSON.stringify(b.params))+'</td><td>'+qv(b.objective)+'</td><td>'+qv(b.dsr)+'</td><td>'+qv(b.consistency)+'</td><td>'+esc(b.verdict||'—')+'</td></tr>').join('')+'</tbody></table>'+
+    '<p class="mut" style="font-size:11px;margin-top:6px">Parametre önemi: '+esc(Object.entries(r.importances||{}).map(([k,v])=>k+' '+Number(v).toFixed(2)).join(', ')||'—')+'</p></div>').join('')
+    :'<div class="panel">'+qlEmpty('Henüz optimizasyon koşusu yok (Otomatik Backtest ya da bulut planı).')+'</div>';
+  L.sec.innerHTML=x;
+};
+window.renderQlValidate=async function(){
+  const L=await qlLoad('scr-ql-validate','Quant Lab · Doğrulama','7 kabul kapısı, §9.3 olgunluk, PBO / DSR (gerçek koşulardan) ve manuel backtest sonuçları'); if(!L) return;
+  const t=L.q.tuning||{}, lat=t.latest||{}, bts=L.q.backtests||[];
+  const ck=c=>'<div class="togglerow"><span>'+esc(c.label)+'</span><span>'+qv(c.value)+' / '+qv(c.threshold)+' '+qpill(c.status||(c.ok?'PASSED':'FAILED'))+'</span></div>';
+  let x=L.head;
+  x+=Object.keys(lat).length?Object.entries(lat).map(([sid,r])=>{ const g=r.gates||{}, m=(r.maturity||{}).candidate||{};
+    return '<div class="panel"><h3>'+esc(sid)+' · kapılar '+qpill(g.status)+' · olgunluk '+qpill(m.status)+'</h3><p class="mut" style="font-size:11.5px">PBO '+qv((r.pbo||{}).pbo)+' · OOS (dokunulmamış) net % '+qv(((r.holdout||{}).metrics||{}).net_return_pct)+' · temel çizgi net % '+qv(((r.baseline||{}).metrics||{}).net_return_pct)+'</p>'+
+      (g.checks||[]).map(ck).join('')+'<h4 style="margin:8px 0 4px">§9.3 olgunluk</h4>'+(m.checks||[]).map(ck).join('')+'</div>'; }).join('')
+    :'<div class="panel">'+qlEmpty('Henüz doğrulanacak optimizasyon koşusu yok.')+'</div>';
+  x+='<div class="panel"><h3>Manuel backtest sonuçları ('+bts.length+')</h3>'+(bts.length?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Koşu</th><th>Strateji</th><th>Dönem</th><th>İşlem</th><th>Net</th><th>Durum</th></tr></thead><tbody>'+
+    bts.slice().reverse().map(b=>{ const p=b.params||{}, m=(b.portfolio||{}).metrics||{}; return '<tr><td>'+esc(b.id)+'</td><td>'+esc((p.strategies||[]).join(', ')||'—')+'</td><td class="mut">'+esc((p.start||'')+' → '+(p.end||''))+'</td><td>'+esc(m.trades==null?'—':m.trades)+'</td><td>'+fmt(m.net_pnl_usdt)+' USDT ('+fmt(m.net_return_pct)+'%)</td><td>'+esc(b.integrity_status||'—')+'</td></tr>'; }).join('')+'</tbody></table></div>':qlEmpty('Henüz manuel backtest yok.'))+'</div>';
+  L.sec.innerHTML=x;
+};
+window.renderQlLearn=async function(){
+  const L=await qlLoad('scr-ql-learn','Quant Lab · Öğrenme','Öğrenen bileşenler: S11 öncü-gecikmeli model kararları ve onaylı ayar sürümlerinin zaman çizgisi (geçmişe uydurma kapıları ile)'); if(!L) return;
+  const s11=(L.q.s11||{}).decisions||[], h=(L.q.tuning||{}).history||{};
+  let x=L.head+'<div class="panel"><h3>S11 modeli · son kararlar ('+s11.length+')</h3><p class="mut" style="font-size:11.5px">Model her 10 dk sınırından önce ayrı süreçte eğitilir; eksik veri / yakınsamama = tahmin yok. Kaynak: '+esc((L.q.s11||{}).file)+'</p>'+
+    (s11.length?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Karar</th><th>Durum</th><th>Aday</th><th>İletilmeyen</th><th>Gerekçe</th></tr></thead><tbody>'+
+      s11.slice(0,30).map(d=>'<tr><td>'+when(d.decision_ms)+'</td><td>'+esc(d.status)+'</td><td>'+esc((d.candidates||[]).length)+'</td><td>'+esc((d.not_forwarded||[]).length)+'</td><td class="mut">'+esc(d.reason||'')+'</td></tr>').join('')+'</tbody></table></div>':qlEmpty('S11 kararı yok (S11 kapalı ya da henüz çalışmadı).'))+'</div>';
+  const ds=h.decisions||[];
+  x+='<div class="panel"><h3>Ayar öğrenme döngüsü · kapı kararları ('+ds.length+')</h3>'+(ds.length?ds.slice(0,30).map(d=>'<div class="togglerow"><span>'+when(d.at_ms)+' · '+esc(d.strategy_id)+(d.version?' → aday v'+esc(d.version):'')+' <span class="mut">deneme '+esc((d.trials||[]).join('/'))+'</span></span><span>'+qpill(d.status)+' <span class="mut">'+esc((d.reasons||[]).slice(0,2).join('; '))+'</span></span></div>').join(''):qlEmpty('Henüz optimizasyon sonucu işlenmedi.'))+'</div>';
+  L.sec.innerHTML=x;
+};
+window.renderQlRegistry=async function(){
+  const L=await qlLoad('scr-ql-registry','Quant Lab · Model Registry','Strateji ayar sürümleri (tuner) ve istatistik modeli sürümleri/yapılandırma özetleri'); if(!L) return;
+  const h=(L.q.tuning||{}).history||{}, vs=h.versions||[], ms=(L.q.stats||{}).models||[];
+  let x=L.head+'<div class="panel"><h3>Strateji ayar sürümleri ('+vs.length+')</h3>'+(vs.length?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Strateji</th><th>Sürüm</th><th>Durum</th><th>Tarih</th><th>Değişen</th><th>OOS net %</th><th>Karar veren</th></tr></thead><tbody>'+
+    vs.slice(0,80).map(v=>'<tr><td>'+esc(v.strategy_id)+'</td><td>v'+esc(v.version)+((h.best||{})[v.strategy_id]&&h.best[v.strategy_id].version===v.version?' <span class="pill ok">en iyi</span>':'')+'</td><td>'+qpill(v.live)+'</td><td>'+when(v.at_ms)+'</td><td class="mut">'+esc(Object.entries(v.diff||{}).map(([k,ab])=>k+' '+ab[0]+'→'+ab[1]).join(', ')||'—')+'</td><td>'+qv(((v.holdout||{}).metrics||{}).net_return_pct)+'</td><td>'+esc(v.decided_by||'—')+'</td></tr>').join('')+'</tbody></table></div>':qlEmpty('Henüz sürüm yok.'))+'</div>';
+  x+='<div class="panel"><h3>İstatistik modelleri ('+ms.length+')</h3><div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Model</th><th>Sürüm</th><th>Yapılandırma özeti</th><th>Mod</th><th>Ekonomik</th></tr></thead><tbody>'+
+    ms.map(m=>'<tr><td>'+esc(m.model_id)+' '+esc(m.model_name)+'</td><td>'+esc(m.version)+'</td><td class="mut">'+esc(m.configuration_hash)+'</td><td>'+esc(m.execution_mode)+'</td><td>'+esc(m.economic_validation)+'</td></tr>').join('')+'</tbody></table></div></div>';
+  L.sec.innerHTML=x;
+};
 window.renderBtAuto=async function(){
   const s=document.getElementById('scr-backtest-auto'); if(!s) return;
   if(!s.dataset.nm) s.innerHTML='<p class="mut">Yükleniyor…</p>';
@@ -141,17 +216,55 @@ window.nmRapGen=async()=>{ const d=document.getElementById('nmRpDay').value; con
 window.nmRapView=async(id)=>{ const v=await fetchJSON('/api/reports/item?id='+encodeURIComponent(id)); const p=document.getElementById('nmRapPrev'); if(!p) return;
   p.style.display=''; p.innerHTML='<h3>'+esc(id)+' <button class="chip2" onclick="this.closest(\'.panel\').style.display=\'none\'">Kapat</button></h3>'+
     (v?'<pre style="white-space:pre-wrap;font-size:11.5px;max-height:520px;overflow:auto">'+esc(v.markdown)+'</pre>':'<p class="mut">VERİ YOK</p>'); p.scrollIntoView({behavior:'smooth'}); };
+/* İstatistik Kütüphanesi (RES · UI-13): statlib SM01–SM35 gerçek yapılandırma + gerçek mumlarda gözlem çıktısı */
+const ST_PILL={MATHEMATICALLY_VALIDATED:'ok',NOT_IMPLEMENTED:'off',READY:'ok',DISABLED:'off',ERROR:'bad',DEGRADED:'warn',INSUFFICIENT_SAMPLE:'warn',
+  NOT_EVALUATED:'off',OOS_VALIDATED:'ok',OOS_FAILED:'bad'};
+const stp=s=>'<span class="pill '+(ST_PILL[s]||'off')+'">'+esc(s||'—')+'</span>';
+function stShort(o){ if(!o) return '—'; if(o.status&&o.status!=='OK'&&!o.result) return esc(o.status)+(o.input?' · girdi: '+esc(o.input):'');
+  const r=o.result||{}; const keys=Object.keys(r).filter(k=>!['model_id','model_version','config_hash','mode','latency_ms','status','n'].includes(k)).slice(0,4);
+  return esc(o.input||'')+': '+keys.map(k=>{ const v=r[k]; const t=(v&&typeof v==='object')?(v.son!==undefined?v.son:JSON.stringify(v).slice(0,40)):v;
+    return '<b>'+esc(k)+'</b> '+esc(typeof t==='number'?Number(t).toPrecision(4):t); }).join(' · '); }
+window.NM_ST=null;
 window.renderLibList=async function(){
-  const v=await fetchJSON('/api/stats/models');
-  let tbl='<p class="mut" style="font-size:12px;margin-top:10px">Model kataloğu okunamadı — VERİ YOK</p>';
-  if(v&&v.models){
-    tbl='<div style="overflow-x:auto;margin-top:12px"><table class="newstable" style="font-size:11.5px;min-width:520px"><thead><tr><th>Kimlik</th><th>Model</th><th>Uygulama</th><th>Çalışıyor</th></tr></thead><tbody>'+
-      v.models.map(m=>'<tr><td>'+esc(m.id||m.model_id)+'</td><td>'+esc(m.name)+'</td><td>'+esc(m.implementation_status||m.status||'—')+'</td><td>'+((m.running||m.enabled)?'evet':'hayır')+'</td></tr>').join('')+
-      '</tbody></table></div><p class="mut" style="font-size:11px;margin-top:6px">Katalog gerçek ('+esc(v.library_version||'statlib')+'); hiçbir model karar vermez (OBSERVE/SHADOW kuralı).</p>';
-  }
-  pendingScreen('scr-istatistik','İstatistik Kütüphanesi','RES (UI-13)',
-    'Model durum paneli (çalışan modeller, gölge çıktıları, ekonomik doğrulama) RES-001/002/008 ile gelecek. Aşağıdaki katalog gerçektir.',tbl);
+  const sec=document.getElementById('scr-istatistik'); if(!sec) return;
+  const v=await fetchJSON('/api/stats/models'); window.NM_ST=v;
+  if(!v){ sec.innerHTML='<h2 style="font-size:22px">İstatistik Kütüphanesi</h2><p class="mut">VERİ YOK — /api/stats/models okunamadı</p>'; return; }
+  const sm=v.summary||{}, ob=v.observe||{}, om=ob.models||{};
+  const cats=['Tümü'].concat(v.categories||[]), f=window.NM_ST_F||'Tümü';
+  const rows=(v.models||[]).filter(m=>f==='Tümü'||(m.category||[]).includes(f));
+  let h='<div style="margin-bottom:14px"><p class="hello" style="font-size:20px">İstatistik Kütüphanesi <span class="livetag">CANLI</span></p><p class="sub">'+esc(v.library_version)+' · '+esc(v.policy)+'</p></div>'+
+    '<div class="grid4"><div class="card"><div class="lbl">Model</div><div class="val">'+esc(sm.total)+'</div><div class="ctx">uygulanmış '+esc(sm.implemented)+'</div></div>'+
+    '<div class="card"><div class="lbl">Çalışan (gözlem)</div><div class="val">'+esc(sm.running)+'</div><div class="ctx">açık '+esc(sm.enabled)+' · global '+(v.global_enabled?'AÇIK':'KAPALI')+'</div></div>'+
+    '<div class="card"><div class="lbl">Matematik doğrulamalı</div><div class="val">'+esc(sm.mathematically_validated)+'</div><div class="ctx">birim testleri</div></div>'+
+    '<div class="card"><div class="lbl">Ekonomik doğrulanmış</div><div class="val">'+esc(sm.validated)+'</div><div class="ctx">OOS kanıtı olmadan karar yok</div></div></div>'+
+    '<div class="panel"><div class="togglerow"><span>Global anahtar (gözlem koşusu)</span><span><select id="nmStG"><option value="true"'+(v.global_enabled?' selected':'')+'>açık</option><option value="false"'+(v.global_enabled?'':' selected')+'>kapalı</option></select> <button class="btn ghost" onclick="nmStGlobal()">Kaydet</button> <button class="btn ghost" onclick="nmStObs()">Şimdi hesapla</button></span></div>'+
+    '<p class="mut" style="font-size:11.5px">'+esc(v.note)+' Son gözlem: '+when(ob.at_ms)+(ob.source?' · '+esc(ob.source):'')+(v.observe_error?' · <span style="color:var(--bad)">'+esc(v.observe_error)+'</span>':'')+(v.load_error?' · ayar hatası: '+esc(v.load_error):'')+'</p>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap">'+cats.map(c=>'<button class="chip2'+(c===f?' on':'')+'" onclick="window.NM_ST_F=\''+esc(c)+'\';renderLibList()">'+esc(c)+'</button>').join('')+'</div><div id="nmStMsg"></div></div>'+
+    '<div class="panel"><div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px;min-width:900px"><thead><tr><th>Model</th><th>Uygulama</th><th>Sağlık</th><th>Ekonomik</th><th>Mod</th><th>Son gerçek çıktı</th><th></th></tr></thead><tbody>'+
+    rows.map(m=>{ const ni=m.implementation_status==='NOT_IMPLEMENTED';
+      return '<tr><td><b>'+esc(m.model_id)+'</b> '+esc(m.model_name)+'<div class="mut" style="font-size:10.5px">'+esc((m.category||[]).join(', '))+' · '+esc(m.interpretation||'')+'</div></td><td>'+stp(m.implementation_status)+'</td><td>'+stp(m.health_status)+(m.calls?'<div class="mut" style="font-size:10px">'+m.calls+' çağrı · '+(m.avg_latency_ms!=null?Number(m.avg_latency_ms).toFixed(1)+' ms':'')+'</div>':'')+'</td><td>'+stp(m.economic_validation)+'</td>'+
+        '<td>'+(ni?'—':'<select class="nmStMode" data-id="'+esc(m.model_id)+'">'+['OFF','OBSERVE','SHADOW'].map(x=>'<option'+(x===m.execution_mode?' selected':'')+'>'+x+'</option>').join('')+'</select>')+'</td>'+
+        '<td style="max-width:360px">'+stShort(om[m.model_id])+'</td><td>'+(ni?'':'<button class="chip2" onclick="nmStTest(\''+esc(m.model_id)+'\')">Test (sentetik)</button>')+'</td></tr>'; }).join('')+
+    '</tbody></table></div><div style="margin-top:8px"><button class="btn" onclick="nmStModes()">Mod değişikliklerini kaydet</button> <span class="mut" style="font-size:11px">ACTIVE yok: hiçbir model doğrulanmadı. Bağımlılıklar (ör. SM02→SM01) birlikte açılmalı.</span></div></div>'+
+    '<div class="panel" id="nmStOut" style="display:none"></div>';
+  const bv=v.backtest_validation||{};
+  if(Object.keys(bv).length) h+='<div class="panel"><h3>SM31 DSR / SM32 PBO · Otomatik Backtest koşularından (gerçek)</h3>'+Object.entries(bv).map(([sid,x])=>'<div class="togglerow"><span>'+esc(sid)+' <span class="mut">'+esc(x.created_utc||'')+'</span></span><span class="num">DSR '+fmt(x.dsr,3)+' · PBO '+fmt(x.pbo,3)+'</span></div>').join('')+'</div>';
+  sec.innerHTML=h;
 };
+async function stPost(url,body,what){ const r=await postJSON(url,body); const m=document.getElementById('nmStMsg');
+  if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">'+what+': tamam</div>':'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>'; return r; }
+window.nmStGlobal=async()=>{ const on=document.getElementById('nmStG').value==='true'; if(!confirm('İstatistik global anahtarı '+(on?'AÇILSIN':'KAPANSIN')+' mı? (gözlem; karara etkisi yok)')) return;
+  const r=await stPost('/api/stats/models',{global_enabled:on,confirm:true},'Global anahtar'); if(r.ok) renderLibList(); };
+window.nmStModes=async()=>{ const models={}; (window.NM_ST.models||[]).forEach(m=>{ const s=document.querySelector('.nmStMode[data-id="'+m.model_id+'"]');
+    if(s&&s.value!==m.execution_mode) models[m.model_id]=s.value==='OFF'?{enabled:false}:{enabled:true,mode:s.value}; });
+  if(!Object.keys(models).length){ stPost('/api/stats/models',{confirm:false},'Değişiklik yok'); return; }
+  if(!confirm(Object.keys(models).length+' modelin modu kaydedilsin mi?')) return;
+  const r=await stPost('/api/stats/models',{models,confirm:true},'Modlar'); if(r.ok) renderLibList(); };
+window.nmStObs=async()=>{ const r=await stPost('/api/stats/observe',{},'Gözlem koşusu'); if(r.ok) setTimeout(renderLibList,200); };
+window.nmStTest=async(id)=>{ const r=await postJSON('/api/stats/test',{model_id:id}); const o=document.getElementById('nmStOut'); if(!o) return;
+  o.style.display=''; o.innerHTML='<h3>'+esc(id)+' · matematik testi <button class="chip2" onclick="this.closest(\'.panel\').style.display=\'none\'">Kapat</button></h3>'+
+    (r.ok?'<p class="mut" style="font-size:11.5px">'+esc(r.data.data)+'</p><pre style="white-space:pre-wrap;font-size:11px;max-height:360px;overflow:auto">'+esc(JSON.stringify(r.data.result,null,1)).slice(0,6000)+'</pre>':'<p class="mut">'+esc((r.data&&r.data.error)||'hata')+'</p>');
+  o.scrollIntoView({behavior:'smooth'}); };
 
 /* ---------------- Ana Sayfa alt sayfaları (UI-17): gerçek işlemlerle ---------------- */
 let REAL_TRADES_VIEW=null;
@@ -508,11 +621,17 @@ window.renderBtManuelReal=async function(){
 };
 
 /* ---------------- Kontrol: faz bekleyen düğümler ---------------- */
-const NODE_PH={'piyasa-rejimi':[null,'REG'],'istatistik-kut':[null,'RES (katalog gerçek)']};
+const NODE_PH={};
 window.kontrolRealEval=function(id,d){
   const ph=NODE_PH[id];
   if(ph && (ph[0]===null ? (id==='piyasa-rejimi') : NM_PENDING[ph[0]]))
     return {state:'PENDING',rows:[['Durum','BEKLİYOR · '+ph[1]],['Not','Bu bileşen N-Memobot\'ta henüz yok; sahte durum gösterilmez.']]};
+  if(id==='piyasa-rejimi'){ const om=((d.stats||{}).observe||{}).models||{}, a=om.SM18, b=om.SM28;
+    if(!a&&!b) return {state:'UNKNOWN',rows:[['Durum','SM18 (rejim) / SM28 (HMM) gözlemde değil'],['Açmak','İstatistik Kütüphanesi › global + SM18 OBSERVE']]};
+    const r=(a&&a.result)||{};
+    return {state:'OK',rows:[['Piyasa rejimi (SM18, BTC 15m)',r.market_regime||'—'],['Volatilite rejimi',r.volatility_regime||'—'],
+      ['HMM (SM28)',b&&b.result?('durum '+(b.result.state_now!=null?b.result.state_now:'—')+' (0 = en sakin)'):'kapalı'],
+      ['Son gözlem',when(((d.stats||{}).observe||{}).at_ms)],['Not','gözlem: karar yolu okumaz']]}; }
   if(id==='haber-ajan'){ const n=d.news; if(!n) return {state:'UNKNOWN',rows:[['Durum','/api/news/summary ulaşılamadı']]};
     const act=(n.windows||[]).filter(w=>w.active);
     return {state:(/^(YOK|KAPALI)/.test(n.news_source||'')||(n.sources_failing||[]).length)?'WARN':'OK',rows:[['Kapı modu',n.mode+' · '+n.scenario],['Haber kaynağı',n.news_source],
@@ -520,7 +639,6 @@ window.kontrolRealEval=function(id,d){
       ['Kaynak sağlığı',n.sources_enabled?(n.sources_healthy+'/'+n.sources_enabled+' sağlıklı'+((n.sources_failing||[]).length?' · başarısız '+n.sources_failing.join(', '):'')):'Haber Actor kapalı'],
       ['Son başarılı kontrol',when(n.last_successful_check_ms)]]}; }
   const ev=O.kontrolRealEval(id,d);
-  if(id==='istatistik-kut'&&ev.state!=='UNKNOWN') ev.rows.push(['Faz','canlı model çalıştırma RES fazında']);
   return ev;
 };
 window.hcCls=s=>s==='PENDING'?'off':O.hcCls(s);

@@ -1,10 +1,10 @@
 {
  "meta": {
-  "generated_utc": "2026-12-25T17:43:14+00:00",
+  "generated_utc": "2026-12-25T17:54:50+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 464,
-   "BEKLİYOR": 18
+   "GERÇEK": 508,
+   "BEKLİYOR": 3
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -2134,22 +2134,211 @@
    "source": "/api/trades, /candles, /decision"
   },
   {
-   "id": "istatistik/panel/İstatistik Kütüphanesi",
+   "id": "istatistik/button/Anomaly & Structural Change",
    "screen": "istatistik",
-   "kind": "panel",
-   "label": "İstatistik Kütüphanesi",
-   "status": "BEKLİYOR",
-   "phase": "RES (UI-13)",
-   "source": null
+   "kind": "button",
+   "label": "Anomaly & Structural Change",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Correlation & Dependence",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Correlation & Dependence",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Cross-Asset Ranking",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Cross-Asset Ranking",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Descriptive Statistics",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Descriptive Statistics",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Kaydet",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Market Regime",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Market Regime",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Mean Reversion & Stationarity",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Mean Reversion & Stationarity",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Mod değişikliklerini kaydet",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Mod değişikliklerini kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Model Validation & Research",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Model Validation & Research",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Portfolio & Risk",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Portfolio & Risk",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Probability & Calibration",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Probability & Calibration",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Test (sentetik)",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Test (sentetik)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Trend & Regression",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Trend & Regression",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Tümü",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Tümü",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Volatility Forecasting",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Volatility Forecasting",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Şimdi hesapla",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Şimdi hesapla",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/card/Ekonomik doğrulanmış",
+   "screen": "istatistik",
+   "kind": "card",
+   "label": "Ekonomik doğrulanmış",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/card/Matematik doğrulamalı",
+   "screen": "istatistik",
+   "kind": "card",
+   "label": "Matematik doğrulamalı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/card/Model",
+   "screen": "istatistik",
+   "kind": "card",
+   "label": "Model",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/card/Çalışan (gözlem)",
+   "screen": "istatistik",
+   "kind": "card",
+   "label": "Çalışan (gözlem)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/input/nmStG",
+   "screen": "istatistik",
+   "kind": "input",
+   "label": "nmStG",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/input/select-one",
+   "screen": "istatistik",
+   "kind": "input",
+   "label": "select-one",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
   },
   {
    "id": "istatistik/screen",
    "screen": "istatistik",
    "kind": "screen",
    "label": "istatistik",
-   "status": "BEKLİYOR",
-   "phase": "RES (UI-13)",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
   },
   {
    "id": "kontrol/button/Aç",
@@ -2158,7 +2347,7 @@
    "label": "Aç",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Açık Pozisyon Takibi",
@@ -2167,7 +2356,7 @@
    "label": "Açık Pozisyon Takibi",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Backtest / Quant Lab",
@@ -2176,7 +2365,7 @@
    "label": "Backtest / Quant Lab",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Bilimsel Doğrulama / Aktivasyon",
@@ -2185,7 +2374,7 @@
    "label": "Bilimsel Doğrulama / Aktivasyon",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Binance Veri Akışı",
@@ -2194,7 +2383,7 @@
    "label": "Binance Veri Akışı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Haber Ajanı",
@@ -2203,7 +2392,7 @@
    "label": "Haber Ajanı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Kapat",
@@ -2212,7 +2401,7 @@
    "label": "Kapat",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Karar Motoru (Orkestratör)",
@@ -2221,7 +2410,7 @@
    "label": "Karar Motoru (Orkestratör)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Local / Cloud Router",
@@ -2230,7 +2419,7 @@
    "label": "Local / Cloud Router",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Mail / Telegram",
@@ -2239,7 +2428,7 @@
    "label": "Mail / Telegram",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Ortak Veri Havuzu",
@@ -2248,16 +2437,16 @@
    "label": "Ortak Veri Havuzu",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Piyasa Rejimi Tespiti",
    "screen": "kontrol",
    "kind": "button",
    "label": "Piyasa Rejimi Tespiti",
-   "status": "BEKLİYOR",
-   "phase": "REG",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Raporlama Ajanı",
@@ -2266,7 +2455,7 @@
    "label": "Raporlama Ajanı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Risk Motoru",
@@ -2275,7 +2464,7 @@
    "label": "Risk Motoru",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Sinyal Puanlama / Bekleyen",
@@ -2284,7 +2473,7 @@
    "label": "Sinyal Puanlama / Bekleyen",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Strateji Motoru",
@@ -2293,7 +2482,7 @@
    "label": "Strateji Motoru",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Top#Coin Tarayıcı",
@@ -2302,7 +2491,7 @@
    "label": "Top#Coin Tarayıcı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Veri Doğrulama",
@@ -2311,7 +2500,7 @@
    "label": "Veri Doğrulama",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Watchlist / Aday Coinler",
@@ -2320,7 +2509,7 @@
    "label": "Watchlist / Aday Coinler",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Yenile",
@@ -2329,7 +2518,7 @@
    "label": "Yenile",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Yürütme Ajanı",
@@ -2338,7 +2527,7 @@
    "label": "Yürütme Ajanı",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Zorunlu Risk Kapıları",
@@ -2347,7 +2536,7 @@
    "label": "Zorunlu Risk Kapıları",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/düğüm detayı › ✕",
@@ -2356,7 +2545,7 @@
    "label": "düğüm detayı › ✕",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/Çıkış & Mutabakat",
@@ -2365,7 +2554,7 @@
    "label": "Çıkış & Mutabakat",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/İstatistik Kütüphanesi",
@@ -2374,7 +2563,7 @@
    "label": "İstatistik Kütüphanesi",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/İşlem Defteri (Ortak)",
@@ -2383,7 +2572,7 @@
    "label": "İşlem Defteri (Ortak)",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/button/■ Botu Durdur",
@@ -2392,7 +2581,7 @@
    "label": "■ Botu Durdur",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/card/DÜĞÜM",
@@ -2401,7 +2590,7 @@
    "label": "DÜĞÜM",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/card/HATA",
@@ -2410,7 +2599,7 @@
    "label": "HATA",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/card/ONLINE",
@@ -2419,7 +2608,7 @@
    "label": "ONLINE",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/card/UYARI / MANUEL",
@@ -2428,7 +2617,7 @@
    "label": "UYARI / MANUEL",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/input/kontrolShutdownTok",
@@ -2437,7 +2626,7 @@
    "label": "kontrolShutdownTok",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/panel/ACİL KONTROLLER",
@@ -2446,7 +2635,7 @@
    "label": "ACİL KONTROLLER",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/panel/GERÇEK ZAMANLI OLAYLAR",
@@ -2455,7 +2644,7 @@
    "label": "GERÇEK ZAMANLI OLAYLAR",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/panel/Kontrol",
@@ -2464,7 +2653,7 @@
    "label": "Kontrol",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/panel/ÇALIŞAN GÖREVLER",
@@ -2473,7 +2662,7 @@
    "label": "ÇALIŞAN GÖREVLER",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "kontrol/screen",
@@ -2482,7 +2671,7 @@
    "label": "kontrol",
    "status": "GERÇEK",
    "phase": null,
-   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, kill-switch/close/reset-lock/shutdown"
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
   },
   {
    "id": "pano/button/‹",
@@ -3124,112 +3313,184 @@
    "source": "/api/trades, /api/news/window-perf"
   },
   {
-   "id": "ql-factors/panel/Quant Lab · Faktörler",
+   "id": "ql-factors/button/İstatistik Kütüphanesi ›",
+   "screen": "ql-factors",
+   "kind": "button",
+   "label": "İstatistik Kütüphanesi ›",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (statlib gözlem)"
+  },
+  {
+   "id": "ql-factors/panel/Gözlem kaynağı",
    "screen": "ql-factors",
    "kind": "panel",
-   "label": "Quant Lab · Faktörler",
-   "status": "BEKLİYOR",
-   "phase": "RES + REP-001/002 (UI-14)",
-   "source": null
+   "label": "Gözlem kaynağı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (statlib gözlem)"
   },
   {
    "id": "ql-factors/screen",
    "screen": "ql-factors",
    "kind": "screen",
    "label": "ql-factors",
-   "status": "BEKLİYOR",
-   "phase": "RES + REP-001/002 (UI-14)",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (statlib gözlem)"
   },
   {
-   "id": "ql-learn/panel/Quant Lab · Öğrenme",
+   "id": "ql-learn/panel/Ayar öğrenme döngüsü · kapı kararları (#)",
    "screen": "ql-learn",
    "kind": "panel",
-   "label": "Quant Lab · Öğrenme",
-   "status": "BEKLİYOR",
-   "phase": "RES + REP-001/002 (UI-14)",
-   "source": null
+   "label": "Ayar öğrenme döngüsü · kapı kararları (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (S11 kararları, kapı kararları)"
+  },
+  {
+   "id": "ql-learn/panel/S#modeli · son kararlar (#)",
+   "screen": "ql-learn",
+   "kind": "panel",
+   "label": "S#modeli · son kararlar (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (S11 kararları, kapı kararları)"
   },
   {
    "id": "ql-learn/screen",
    "screen": "ql-learn",
    "kind": "screen",
    "label": "ql-learn",
-   "status": "BEKLİYOR",
-   "phase": "RES + REP-001/002 (UI-14)",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (S11 kararları, kapı kararları)"
   },
   {
-   "id": "ql-opt/panel/Quant Lab · Optimizasyon",
+   "id": "ql-opt/button/Otomatik Backtest ›",
    "screen": "ql-opt",
-   "kind": "panel",
-   "label": "Quant Lab · Optimizasyon",
-   "status": "BEKLİYOR",
-   "phase": "RES + REP-001/002 (UI-14)",
-   "source": null
+   "kind": "button",
+   "label": "Otomatik Backtest ›",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (tuning)"
   },
   {
    "id": "ql-opt/screen",
    "screen": "ql-opt",
    "kind": "screen",
    "label": "ql-opt",
-   "status": "BEKLİYOR",
-   "phase": "RES + REP-001/002 (UI-14)",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (tuning)"
   },
   {
-   "id": "ql-overview/panel/Quant Lab · Genel Bakış",
+   "id": "ql-overview/card/Aktif strateji",
+   "screen": "ql-overview",
+   "kind": "card",
+   "label": "Aktif strateji",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
+  },
+  {
+   "id": "ql-overview/card/Onay bekleyen",
+   "screen": "ql-overview",
+   "kind": "card",
+   "label": "Onay bekleyen",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
+  },
+  {
+   "id": "ql-overview/card/Optimizasyon koşusu",
+   "screen": "ql-overview",
+   "kind": "card",
+   "label": "Optimizasyon koşusu",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
+  },
+  {
+   "id": "ql-overview/card/İstatistik gözlem",
+   "screen": "ql-overview",
+   "kind": "card",
+   "label": "İstatistik gözlem",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
+  },
+  {
+   "id": "ql-overview/panel/Bulut optimizasyonu",
    "screen": "ql-overview",
    "kind": "panel",
-   "label": "Quant Lab · Genel Bakış",
-   "status": "BEKLİYOR",
-   "phase": "RES + REP-001/002 (UI-14)",
-   "source": null
+   "label": "Bulut optimizasyonu",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
+  },
+  {
+   "id": "ql-overview/panel/Champion – challenger",
+   "screen": "ql-overview",
+   "kind": "panel",
+   "label": "Champion – challenger",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
   },
   {
    "id": "ql-overview/screen",
    "screen": "ql-overview",
    "kind": "screen",
    "label": "ql-overview",
-   "status": "BEKLİYOR",
-   "phase": "RES + REP-001/002 (UI-14)",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
   },
   {
-   "id": "ql-registry/panel/Quant Lab · Model Registry",
+   "id": "ql-registry/panel/Strateji ayar sürümleri (#)",
    "screen": "ql-registry",
    "kind": "panel",
-   "label": "Quant Lab · Model Registry",
-   "status": "BEKLİYOR",
-   "phase": "RES + REP-001/002 (UI-14)",
-   "source": null
+   "label": "Strateji ayar sürümleri (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (sürümler, model kaydı)"
+  },
+  {
+   "id": "ql-registry/panel/İstatistik modelleri (#)",
+   "screen": "ql-registry",
+   "kind": "panel",
+   "label": "İstatistik modelleri (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (sürümler, model kaydı)"
   },
   {
    "id": "ql-registry/screen",
    "screen": "ql-registry",
    "kind": "screen",
    "label": "ql-registry",
-   "status": "BEKLİYOR",
-   "phase": "RES + REP-001/002 (UI-14)",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (sürümler, model kaydı)"
   },
   {
-   "id": "ql-validate/panel/Quant Lab · Doğrulama",
+   "id": "ql-validate/panel/Manuel backtest sonuçları (#)",
    "screen": "ql-validate",
    "kind": "panel",
-   "label": "Quant Lab · Doğrulama",
-   "status": "BEKLİYOR",
-   "phase": "RES + REP-001/002 (UI-14)",
-   "source": null
+   "label": "Manuel backtest sonuçları (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (kapılar, olgunluk, backtest)"
   },
   {
    "id": "ql-validate/screen",
    "screen": "ql-validate",
    "kind": "screen",
    "label": "ql-validate",
-   "status": "BEKLİYOR",
-   "phase": "RES + REP-001/002 (UI-14)",
-   "source": null
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (kapılar, olgunluk, backtest)"
   },
   {
    "id": "rapor/button/Ayarları kaydet",

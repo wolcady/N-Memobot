@@ -158,6 +158,22 @@ def main_from_settings(s) -> int:
                 pass
             _t.sleep(60)
     threading.Thread(target=cloud_loop, name="bulut-senkron", daemon=True).start()
+
+    def stat_loop():                                    # RES: açık istatistik modelleri her 15m kapanışında (gözlem)
+        import time as _t
+        while True:
+            try:
+                ob = api.stat_observer()
+                if ob.due():
+                    ob.run_once()
+                    ob.last_bar = (int(_t.time() * 1000) // 900_000) * 900_000
+            except Exception as e:  # noqa: BLE001 - durum ekranda (observe_error)
+                try:
+                    api.stat_observer().last_error = f"{type(e).__name__}: {e}"[:200]
+                except Exception:  # noqa: BLE001
+                    pass
+            _t.sleep(20)
+    threading.Thread(target=stat_loop, name="istatistik-gozlem", daemon=True).start()
     try:
         serve(api, s.ui.host, s.ui.port, s.ui.remote_networks, s.ui.allow_remote_writes)
     except PortBusy as e:
