@@ -25,6 +25,12 @@ orders:
   # N0'da emir YOK: strateji kaydı yapılmaz ve RiskEngine açılışta HALTED'a alınır (her emir reddedilir).
   # Emir yolu N2'de, ayrı görev ve onayla açılır.
   enabled: false
+  execution:                       # N2 geçici tavanlar (N3'te kayıtlı risk ayarların gelir; bunlar ancak daraltılır)
+    leverage: 3
+    margin_type: ISOLATED
+    max_order_notional_usdt: 50    # tek emir en çok 50 USDT (Demo)
+    max_risk_per_trade_usdt: 2     # stop'ta en çok 2 USDT kayıp
+    max_open_positions: 3
 
 market_data:                       # N1: evren + abonelik + ısınma + veri kalitesi + ölçüm (emir gönderemez)
   shards: 4                       # çok süreç: coinler 4 sürece paylaşılır (her biri ayrı çekirdek); 1 = tek süreç

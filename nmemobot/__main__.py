@@ -271,6 +271,37 @@ def _live_performance() -> str:
     return ", ".join(out)
 
 
+def cmd_kill(args) -> int:
+    from nmemobot.execution.core import kill_switch_on, set_kill_switch
+    s = _settings(args)
+    d = s.paths.data_dir / "control"
+    if args.islem == "ac":
+        set_kill_switch(d, True)
+    elif args.islem == "kapat":
+        set_kill_switch(d, False)
+    print(f"kill switch: {'AÇIK (yeni giriş yok, kapanış serbest)' if kill_switch_on(d) else 'kapalı'}")
+    return 0
+
+
+def cmd_kapat(args) -> int:
+    from nmemobot.execution.core import request_close
+    s = _settings(args)
+    f = request_close(s.paths.data_dir / "control", None if args.sembol.upper() in ("HEPSI", "ALL") else args.sembol)
+    print(f"kapatma isteği yazıldı: {f.name} (bot 2 sn içinde uygular; işlem defteri: data/ledger)")
+    return 0
+
+
+def cmd_demo_test(args) -> int:
+    from nmemobot.execution.core import request_roundtrip
+    s = _settings(args)
+    if not s.orders_enabled:
+        print("[HATA] orders.enabled=false: emir yolu kapalı, test çalışmaz")
+        return 2
+    f = request_roundtrip(s.paths.data_dir / "control", args.sembol)
+    print(f"ROUND_TRIP isteği yazıldı: {f.name}. Sonuç: data/ledger (roundtrip_result) ve bot günlüğü [ROUND_TRIP]")
+    return 0
+
+
 def cmd_calistir(args) -> int:
     from nmemobot.node import build_node, load_demo_credentials
 
@@ -326,6 +357,16 @@ def main(argv=None) -> int:
     rp = sub.add_parser("n1-rapor")
     rp.add_argument("--saat", type=float, default=24.0, help="son kaç saat (varsayılan 24)")
     rp.set_defaults(fn=cmd_n1_rapor)
+    kp = sub.add_parser("kill-switch")
+    kp.add_argument("islem", choices=["ac", "kapat", "durum"])
+    kp.set_defaults(fn=cmd_kill)
+    cp = sub.add_parser("kapat")
+    cp.add_argument("sembol", help="BTCUSDT ya da HEPSI")
+    cp.set_defaults(fn=cmd_kapat)
+    dp = sub.add_parser("demo-test")
+    dp.add_argument("test", choices=["round-trip"])
+    dp.add_argument("--sembol", default="BTCUSDT")
+    dp.set_defaults(fn=cmd_demo_test)
     run = sub.add_parser("calistir")
     run.add_argument("--sure", type=int, default=0, help="saniye; verilirse sonra temiz kapanır")
     run.add_argument("--parca", type=int, default=0, help="çok süreç: parça numarası (0 = ana süreç)")

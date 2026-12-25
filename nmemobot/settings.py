@@ -92,6 +92,16 @@ class MarketExtrasSettings:
 
 
 @dataclass(frozen=True)
+class ExecutionSettings:
+    """N2 geçici tavanları (N3'te kullanıcının kayıtlı risk ayarları gelir; bunlar ancak DARALTILABİLİR)."""
+    leverage: int = 3
+    margin_type: str = "ISOLATED"
+    max_order_notional_usdt: float = 50.0
+    max_risk_per_trade_usdt: float = 2.0
+    max_open_positions: int = 3
+
+
+@dataclass(frozen=True)
 class LoggingSettings:
     level: str
     file_level: str
@@ -118,6 +128,7 @@ class Settings:
     logging: LoggingSettings
     timeouts: Timeouts
     sources: tuple[str, ...] = field(default_factory=tuple)
+    execution: ExecutionSettings = field(default_factory=ExecutionSettings)
 
 
 # ----------------------------------------------------------------------------- yükleme
@@ -261,6 +272,15 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
 
     o = dict(_take(raw, "orders", "") or {})
     orders_enabled = _bool(_take(o, "enabled", "orders"), "orders.enabled")
+    ex_raw = dict(o.pop("execution", None) or {})
+    ex = ExecutionSettings(**{k: ex_raw.pop(k) for k in list(ex_raw) if k in ExecutionSettings.__dataclass_fields__})
+    _no_leftovers(ex_raw, "orders.execution")
+    if not 1 <= ex.leverage <= 5:
+        raise SettingsError("orders.execution.leverage 1..5 olmalı")
+    if ex.margin_type not in ("ISOLATED", "CROSSED"):
+        raise SettingsError("orders.execution.margin_type ISOLATED ya da CROSSED")
+    if not (0 < ex.max_order_notional_usdt <= 1000 and 0 < ex.max_risk_per_trade_usdt <= 50 and 1 <= ex.max_open_positions <= 20):
+        raise SettingsError("orders.execution sınırları geçersiz (tutar 0-1000, risk 0-50 USDT, pozisyon 1-20)")
     _no_leftovers(o, "orders")
 
     m = dict(_take(raw, "market_data", "") or {})
@@ -352,5 +372,5 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
     _no_leftovers(t, "timeouts")
 
     _no_leftovers(raw, "")
-    return Settings(trader_id=trader_id, paths=paths, binance=binance, orders_enabled=orders_enabled,
+    return Settings(trader_id=trader_id, paths=paths, binance=binance, orders_enabled=orders_enabled, execution=ex,
                     market_data=md, market_extras=extras, logging=log, timeouts=timeouts, sources=sources)

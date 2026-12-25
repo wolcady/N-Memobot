@@ -135,19 +135,22 @@
     "id": "N2-01",
     "task": "Exec DEMO; ISOLATED + 3x (futures_leverages/margin_types)",
     "kind": "HAZIR",
-    "status": "BEKLİYOR"
+    "status": "KISMİ",
+    "note": "kaldıraç 3x + ISOLATED yalnız çekirdek semboller için bağlantıda (orders.enabled iken); evrendeki diğer coinler ilk girişten önce -> kalan"
    },
    {
     "id": "N2-02",
     "task": "Market giriş + reduce-only STOP_MARKET (MARK_PRICE, Algo API) + TAKE_PROFIT, OUO çift (eski OCO stop/hedef)",
     "kind": "HAZIR",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "note": "ExecutionCore: market + reduce-only STOP_MARKET (MARK_PRICE) + MARKET_IF_TOUCHED hedef, OUO; Nautilus 1.231 bracket sl_trigger_type hatası mark_price_stop ile aşıldı; Binance Algo API davranışı ROUND_TRIP ile doğrulanacak"
    },
    {
     "id": "N2-03",
     "task": "ROUND_TRIP bağlantı testi (kullanıcı onayıyla)",
     "kind": "TAŞI",
-    "status": "BEKLİYOR"
+    "status": "HAZIR, ONAY BEKLİYOR",
+    "note": "demo-test round-trip: en küçük miktar giriş + 2 koruma + 20 sn + elle kapat + düz; backtest PASS. Demo'da çalıştırmak için kullanıcı onayı + orders.enabled=true (config.local)"
    },
    {
     "id": "N2-04",
@@ -167,13 +170,15 @@
     "id": "N2-06",
     "task": "Kill switch + elle kapatma",
     "kind": "HAZIR",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "note": "kill-switch ac|kapat|durum -> RiskEngine REDUCING (giriş yok, kapanış serbest, kendiliğinden sıfırlanmaz); kapat SEMBOL|HEPSI"
    },
    {
     "id": "N2-07",
     "task": "İşlem defteri",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (temel)",
+    "note": "data/ledger/trades_YYYYMM.jsonl: niyet, red, dolum, kapanış, kill switch, round-trip"
    },
    {
     "id": "N2-08",

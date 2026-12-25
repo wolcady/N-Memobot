@@ -21,10 +21,13 @@ from nautilus_trader.adapters.binance import (
     BinanceLiveExecClientFactory,
 )
 from nautilus_trader.adapters.binance.common.enums import BinanceEnvironment
+from nautilus_trader.adapters.binance.common.symbol import BinanceSymbol
 from nautilus_trader.adapters.binance.config import BinanceInstrumentProviderConfig
+from nautilus_trader.adapters.binance.futures.enums import BinanceFuturesMarginType
 from nautilus_trader.config import (
     CacheConfig,
     ImportableActorConfig,
+    ImportableStrategyConfig,
     LiveDataEngineConfig,
     LiveExecEngineConfig,
     LiveRiskEngineConfig,
@@ -87,7 +90,12 @@ def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
         environment=exec_environment(settings),
         instrument_provider=provider,
         use_reduce_only=True,
-        # futures_leverages / futures_margin_types: N2-01'de (N0'da hesap ayarına YAZMA yok)
+        # N2-01: kaldıraç/marjin türü yalnız emir yolu açıkken ve yalnız çekirdek semboller için bağlantıda yazılır;
+        # evrendeki diğer coinler için ilk girişten önce (N2-01 kalan, register'da)
+        futures_leverages=({BinanceSymbol(s): settings.execution.leverage for s in b.symbols}
+                           if settings.orders_enabled else None),
+        futures_margin_types=({BinanceSymbol(s): BinanceFuturesMarginType(settings.execution.margin_type)
+                               for s in b.symbols} if settings.orders_enabled else None),
     )
 
     md = settings.market_data
@@ -139,6 +147,18 @@ def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
                     "data_environment": b.data_environment},
         ))
 
+    strategies = []
+    if settings.orders_enabled and shard == 0:                  # emir kapısı yalnız ana süreçte
+        ex = settings.execution
+        strategies.append(ImportableStrategyConfig(
+            strategy_path="nmemobot.execution.core:ExecutionCore",
+            config_path="nmemobot.execution.core:ExecutionCoreConfig",
+            config={"data_dir": str(settings.paths.data_dir), "max_order_notional_usdt": ex.max_order_notional_usdt,
+                    "max_risk_per_trade_usdt": ex.max_risk_per_trade_usdt,
+                    "max_open_positions": ex.max_open_positions, "leverage": ex.leverage,
+                    "order_id_tag": "001"},
+        ))
+
     lg = settings.logging
     logging = LoggingConfig(
         log_level=lg.level,
@@ -161,7 +181,7 @@ def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
         data_clients={BINANCE: data_client},
         exec_clients={BINANCE: exec_client} if shard == 0 else {},   # emir yolu yalnız ana süreçte (tek node, çift emir yok)
         actors=actors,
-        strategies=[],            # N0: strateji yok (orders.enabled=false)
+        strategies=strategies,
         timeout_connection=settings.timeouts.connection,
         timeout_reconciliation=settings.timeouts.reconciliation,
         timeout_disconnection=settings.timeouts.disconnection,
@@ -187,8 +207,6 @@ def load_demo_credentials(settings: Settings, store=None) -> str:
 
 
 def build_node(settings: Settings, shard: int = 0) -> TradingNode:
-    if settings.orders_enabled:
-        raise NodeBuildError("orders.enabled=true N0'da desteklenmiyor (emir yolu N2'de, onayla)")
     for k in MAINNET_KEY_ENVS:                 # mainnet anahtarı bu süreçte bulunmasın
         os.environ.pop(k, None)
     for d in (settings.paths.data_dir, settings.paths.log_dir, settings.paths.status_dir):
@@ -201,7 +219,15 @@ def build_node(settings: Settings, shard: int = 0) -> TradingNode:
     if shard == 0:
         node.add_exec_client_factory(BINANCE, BinanceLiveExecClientFactory)
     node.build()
-    if node.trader.strategy_ids():
-        raise NodeBuildError("N0'da strateji kayıtlı olmamalı")
-    node.kernel.risk_engine.set_trading_state(TradingState.HALTED)   # her emir RiskEngine'de reddedilir
+    re = node.kernel.risk_engine
+    if not settings.orders_enabled or shard != 0:
+        if node.trader.strategy_ids():
+            raise NodeBuildError("emir yolu kapalıyken strateji kayıtlı olmamalı")
+        re.set_trading_state(TradingState.HALTED)       # her emir RiskEngine'de reddedilir
+        return node
+    from nmemobot.execution.core import kill_switch_on
+    for st in node.trader.strategies():
+        st._kernel_risk_engine = re                       # kill switch -> REDUCING (Strategy'nin RiskEngine erişimi yok)
+    on = kill_switch_on(settings.paths.data_dir / "control")
+    re.set_trading_state(TradingState.REDUCING if on else TradingState.ACTIVE)   # kill switch kendiliğinden sıfırlanmaz
     return node

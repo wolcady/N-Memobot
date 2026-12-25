@@ -46,10 +46,27 @@ def test_exec_env_second_lock(settings):
         nodemod.build_node_config(settings)
 
 
-def test_orders_enabled_refused_in_n0(settings):
+def test_orders_enabled_builds_exec_core_and_kill_switch(settings, monkeypatch):
+    """N2: emir yolu açıkken yalnız ana süreçte ExecutionCore; kill switch bayrağı varsa REDUCING (sıfırlanmaz)."""
+    monkeypatch.setenv(nodemod.DEMO_KEY_ENV, "TESTKEY_ORNEK_0000000")
+    monkeypatch.setenv(nodemod.DEMO_SECRET_ENV, "TESTSECRET_ORNEK_000000")
     object.__setattr__(settings, "orders_enabled", True)
-    with pytest.raises(nodemod.NodeBuildError, match="N2"):
-        nodemod.build_node(settings)
+    cfg = nodemod.build_node_config(settings)
+    assert [str(x.strategy_path) for x in cfg.strategies] == ["nmemobot.execution.core:ExecutionCore"]
+    ec = cfg.exec_clients["BINANCE"]
+    assert set(ec.futures_leverages.values()) == {3} and ec.environment.name == "DEMO"
+    n = nodemod.build_node(settings)
+    try:
+        assert n.kernel.risk_engine.trading_state == TradingState.ACTIVE
+    finally:
+        n.dispose()
+    from nmemobot.execution.core import set_kill_switch
+    set_kill_switch(settings.paths.data_dir / "control", True)
+    n = nodemod.build_node(settings)
+    try:
+        assert n.kernel.risk_engine.trading_state == TradingState.REDUCING
+    finally:
+        n.dispose()
 
 
 def test_build_node_halted_and_status_file(settings, monkeypatch):

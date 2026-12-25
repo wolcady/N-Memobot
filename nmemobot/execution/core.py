@@ -1,0 +1,369 @@
+"""N2 yürütme çekirdeği: botun TEK emir kapısı (ana süreç, parça 0).
+
+Kurallar (CLAUDE_NOTLAR / N_DEVAM, değişmez):
+  * Risk onayı olmadan emir yok: her giriş niyeti `RiskGate.check`'ten geçer (N3 tam Risk'i buraya bağlanır).
+  * Her giriş korumalıdır: market giriş + reduce-only STOP_MARKET (MARK_PRICE tetik) + reduce-only kâr al
+    (MARKET_IF_TOUCHED -> Binance TAKE_PROFIT_MARKET), OUO: biri dolunca diğeri iptal (Nautilus contingency yöneticisi).
+  * Kill switch yeni girişi durdurur, kapanışı engellemez, kendiliğinden sıfırlanmaz: data/control/kill.flag ->
+    RiskEngine REDUCING (Nautilus yalnız pozisyon azaltan emre izin verir).  Bayrak yalnız kullanıcı komutuyla silinir.
+  * Elle kapatma: data/control/close/<SEMBOL>.req (ya da ALL.req) -> market reduce-only kapanış + o coinin
+    bekleyen koruma emirleri iptal.  Kill switch açıkken de çalışır.
+  * Stop genişlerse miktar azalır: miktar = risk_usdt / |giriş - stop| (üst sınırlar ayrıca).
+  * Eksik veri sıfır sayılmaz: fiyat/instrument yoksa niyet reddedilir (UNRATED), tahmin yapılmaz.
+  * İkinci emir motoru yok: Nautilus Strategy + ExecutionEngine + RiskEngine kullanılır.
+"""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from decimal import ROUND_DOWN, Decimal
+from pathlib import Path
+
+from nautilus_trader.config import StrategyConfig
+from nautilus_trader.model.enums import OrderSide, OrderType, TimeInForce, TradingState, TriggerType
+from nautilus_trader.model.identifiers import InstrumentId
+from nautilus_trader.trading.strategy import Strategy
+
+KILL_FLAG = "kill.flag"
+CLOSE_DIR = "close"
+TEST_DIR = "test"
+ROUNDTRIP_HOLD_S = 20          # ROUND_TRIP: giriş dolduktan sonra bu kadar bekle, sonra elle kapat
+
+
+# ------------------------------------------------------------------ saf hesaplar (test edilir)
+@dataclass(frozen=True)
+class EntryIntent:
+    """Strateji -> yürütme niyeti.  Fiyatlar karar anındaki referans (genelde mark/son fiyat)."""
+    symbol: str                 # "BTCUSDT"
+    side: str                   # "LONG" | "SHORT"
+    ref_price: Decimal
+    stop_price: Decimal
+    take_profit: Decimal | None
+    risk_usdt: Decimal          # stop'a gelinirse kaybedilecek tutar (komisyon hariç)
+    source: str                 # strateji / "MANUEL"
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class RiskLimits:
+    """N2 geçici sınırları (N3'te kullanıcının kayıtlı ayarları ve tam Risk motoru gelir; bunlar gevşetilemez tavan)."""
+    max_order_notional_usdt: Decimal
+    max_risk_per_trade_usdt: Decimal
+    max_open_positions: int
+    leverage: int
+
+
+class IntentRejected(Exception):
+    pass
+
+
+def validate_intent(it: EntryIntent) -> None:
+    if it.side not in ("LONG", "SHORT"):
+        raise IntentRejected(f"yön geçersiz: {it.side}")
+    for name in ("ref_price", "stop_price", "risk_usdt"):
+        v = getattr(it, name)
+        if v is None or v <= 0:
+            raise IntentRejected(f"UNRATED: {name} eksik/sıfır")
+    if it.side == "LONG" and not it.stop_price < it.ref_price:
+        raise IntentRejected("LONG stop girişin altında olmalı")
+    if it.side == "SHORT" and not it.stop_price > it.ref_price:
+        raise IntentRejected("SHORT stop girişin üstünde olmalı")
+    if it.take_profit is not None:
+        if it.side == "LONG" and not it.take_profit > it.ref_price:
+            raise IntentRejected("LONG hedef girişin üstünde olmalı")
+        if it.side == "SHORT" and not it.take_profit < it.ref_price:
+            raise IntentRejected("SHORT hedef girişin altında olmalı")
+
+
+def size_position(it: EntryIntent, lim: RiskLimits, step: Decimal, min_qty: Decimal,
+                  min_notional: Decimal | None) -> Decimal:
+    """Risk tabanlı miktar: risk / stop mesafesi; tavanlar: işlem başı risk, emir büyüklüğü (notional).
+    Adım boyutuna AŞAĞI yuvarlanır (yukarı yuvarlama riski aşabilir).  Alt sınırların altı -> red (büyütülmez)."""
+    validate_intent(it)
+    dist = abs(it.ref_price - it.stop_price)
+    risk = min(it.risk_usdt, lim.max_risk_per_trade_usdt)
+    qty = risk / dist
+    qty = min(qty, lim.max_order_notional_usdt / it.ref_price)
+    qty = (qty / step).to_integral_value(rounding=ROUND_DOWN) * step
+    if qty < min_qty:
+        raise IntentRejected(f"miktar {qty} < en az {min_qty} (risk/stop ile açılamaz; büyütülmez)")
+    if min_notional is not None and qty * it.ref_price < min_notional:
+        raise IntentRejected(f"tutar {qty * it.ref_price:.4f} < en az {min_notional} USDT (büyütülmez)")
+    return qty
+
+
+def round_price(p: Decimal, tick: Decimal, side_up: bool) -> Decimal:
+    """Fiyatı tick'e yuvarla; koruyucu yönde (stop için güvenli taraf) seçilir."""
+    q = p / tick
+    q = q.to_integral_value(rounding="ROUND_CEILING" if side_up else "ROUND_FLOOR")
+    return q * tick
+
+
+def kill_switch_on(control_dir: Path) -> bool:
+    return (control_dir / KILL_FLAG).exists()
+
+
+def set_kill_switch(control_dir: Path, on: bool, reason: str = "KULLANICI") -> None:
+    control_dir.mkdir(parents=True, exist_ok=True)
+    f = control_dir / KILL_FLAG
+    if on:
+        f.write_text(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "reason": reason}), encoding="utf-8")
+    elif f.exists():
+        f.unlink()
+
+
+def request_close(control_dir: Path, symbol: str | None) -> Path:
+    d = control_dir / CLOSE_DIR
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"{(symbol or 'ALL').upper()}.req"
+    f.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
+    return f
+
+
+def request_roundtrip(control_dir: Path, symbol: str) -> Path:
+    """N2-03 ROUND_TRIP bağlantı testi isteği (yalnız kullanıcı onayıyla çalıştırılır; komut: demo-test)."""
+    d = control_dir / TEST_DIR
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"roundtrip_{symbol.upper()}.req"
+    f.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
+    return f
+
+
+def pending_close_requests(control_dir: Path) -> list[str]:
+    d = control_dir / CLOSE_DIR
+    return sorted(p.stem for p in d.glob("*.req")) if d.exists() else []
+
+
+def mark_price_stop(bracket):
+    """nautilus_trader 1.231.0 OrderFactory.bracket STOP_MARKET bacağında sl_trigger_type'ı yok sayıyor
+    (factories.pyx: trigger_type=TriggerType.DEFAULT sabit) -> Binance'te workingType=CONTRACT_PRICE (son fiyat) olurdu.
+    Stop bacağı aynı kimlik/bağlarla MARK_PRICE tetikli olarak yeniden kurulur (eski botta stop MARK_PRICE'tı)."""
+    from nautilus_trader.core.uuid import UUID4
+    from nautilus_trader.model.orders import OrderList, StopMarketOrder
+    entry, sl, *rest = bracket.orders
+    if sl.order_type != OrderType.STOP_MARKET or sl.trigger_type == TriggerType.MARK_PRICE:
+        return bracket
+    new_sl = StopMarketOrder(
+        trader_id=sl.trader_id, strategy_id=sl.strategy_id, instrument_id=sl.instrument_id,
+        client_order_id=sl.client_order_id, order_side=sl.side, quantity=sl.quantity,
+        trigger_price=sl.trigger_price, trigger_type=TriggerType.MARK_PRICE, init_id=UUID4(), ts_init=sl.ts_init,
+        time_in_force=sl.time_in_force, reduce_only=True, quote_quantity=sl.is_quote_quantity,
+        emulation_trigger=sl.emulation_trigger, trigger_instrument_id=sl.trigger_instrument_id,
+        contingency_type=sl.contingency_type, order_list_id=sl.order_list_id, linked_order_ids=sl.linked_order_ids,
+        parent_order_id=sl.parent_order_id, tags=sl.tags)
+    return OrderList(bracket.id, [entry, new_sl, *rest])
+
+
+# ------------------------------------------------------------------ Nautilus stratejisi
+class ExecutionCoreConfig(StrategyConfig, frozen=True):
+    data_dir: str = "data"
+    max_order_notional_usdt: float = 50.0
+    max_risk_per_trade_usdt: float = 2.0
+    max_open_positions: int = 3
+    leverage: int = 3
+    control_poll_s: int = 2
+    manage_contingent_orders: bool = True        # OUO: stop ya da hedef dolunca diğeri iptal
+
+
+class ExecutionCore(Strategy):
+    """Emir kapısı.  Strateji mantığı içermez: niyet alır, Risk'ten geçirir, korumalı emir gönderir, kontrol
+    dosyalarını (kill switch, elle kapatma) uygular, işlem defterini yazar."""
+
+    def __init__(self, config: ExecutionCoreConfig) -> None:
+        super().__init__(config)
+        self.control_dir = Path(config.data_dir) / "control"
+        self.ledger_dir = Path(config.data_dir) / "ledger"
+        self.limits = RiskLimits(Decimal(str(config.max_order_notional_usdt)),
+                                 Decimal(str(config.max_risk_per_trade_usdt)),
+                                 config.max_open_positions, config.leverage)
+        self.rejected: list[tuple[EntryIntent, str]] = []
+        self.roundtrip: dict | None = None          # {"s", "phase": WAIT_PRICE|OPEN|HOLD|CLOSING, "t"}
+
+    # ---- yaşam döngüsü
+    def on_start(self) -> None:
+        self._apply_kill_switch()
+        from datetime import timedelta
+        self.clock.set_timer("exec_control", timedelta(seconds=self.config.control_poll_s), callback=self._on_control)
+
+    def on_stop(self) -> None:
+        if "exec_control" in self.clock.timer_names:
+            self.clock.cancel_timer("exec_control")
+        # koruma emirleri Binance'te KALIR (bot kapalıyken de pozisyon korunur); burada iptal edilmez
+
+    def _apply_kill_switch(self) -> None:
+        on = kill_switch_on(self.control_dir)
+        re = self._risk_engine()
+        if re is None:
+            return
+        want = TradingState.REDUCING if on else TradingState.ACTIVE
+        if re.trading_state != want and re.trading_state != TradingState.HALTED:
+            re.set_trading_state(want)
+            self.log.warning(f"[KILL SWITCH] {'AÇIK: yeni giriş yok, kapanış serbest' if on else 'kapalı'}")
+            self._ledger({"t": "kill_switch", "on": on})
+
+    def _risk_engine(self):
+        """node.build() sonrası build_node bağlar (Strategy'nin RiskEngine'e doğrudan erişimi yok)."""
+        return getattr(self, "_kernel_risk_engine", None)
+
+    def _on_control(self, _event) -> None:
+        self._apply_kill_switch()
+        self._roundtrip_step()
+        for sym in pending_close_requests(self.control_dir):
+            try:
+                self.close_symbol(None if sym == "ALL" else sym, reason="ELLE")
+            finally:
+                try:
+                    (self.control_dir / CLOSE_DIR / f"{sym}.req").unlink()
+                except OSError:
+                    pass
+
+    # ---- N2-03 ROUND_TRIP: en küçük miktarla giriş + koruma -> bekle -> elle kapat -> düz mü
+    def _roundtrip_step(self) -> None:
+        d = self.control_dir / TEST_DIR
+        now = self.clock.timestamp_ns()
+        if self.roundtrip is None:
+            reqs = sorted(d.glob("roundtrip_*.req")) if d.exists() else []
+            if not reqs:
+                return
+            sym = reqs[0].stem.removeprefix("roundtrip_")
+            reqs[0].unlink()
+            iid = InstrumentId.from_str(f"{sym}-PERP.BINANCE")
+            self.subscribe_quote_ticks(iid)
+            self.roundtrip = {"s": sym, "iid": iid, "phase": "WAIT_PRICE", "t": now}
+            self._ledger({"t": "roundtrip_start", "s": sym})
+            return
+        rt = self.roundtrip
+        age_s = (now - rt["t"]) / 1e9
+        if rt["phase"] == "WAIT_PRICE":
+            q = self.cache.quote_tick(rt["iid"])
+            inst = self.cache.instrument(rt["iid"])
+            if q is None or inst is None:
+                if age_s > 60:
+                    self._roundtrip_end("FAIL", "60 sn'de fiyat yok")
+                return
+            mid = (q.bid_price.as_decimal() + q.ask_price.as_decimal()) / 2
+            min_qty = inst.min_quantity.as_decimal() if inst.min_quantity else inst.size_increment.as_decimal()
+            mn = inst.min_notional.as_decimal() if inst.min_notional else Decimal(0)
+            qty_need = max(min_qty, (mn * Decimal("1.05") / mid / inst.size_increment.as_decimal()).to_integral_value(
+                rounding="ROUND_CEILING") * inst.size_increment.as_decimal())
+            dist = mid * Decimal("0.01")                                  # stop/hedef %1
+            it = EntryIntent(rt["s"], "LONG", mid, mid - dist, mid + dist, qty_need * dist * Decimal("1.0001"),
+                             "ROUND_TRIP", "N2-03 bağlantı testi")
+            ok = self.submit_entry(it)
+            if not ok:
+                return self._roundtrip_end("FAIL", self.rejected[-1][1] if self.rejected else "giriş reddi")
+            rt.update(phase="OPEN", t=now)
+        elif rt["phase"] == "OPEN":
+            pos = self.cache.positions_open(instrument_id=rt["iid"])
+            prot = [o for o in self.cache.orders_open(instrument_id=rt["iid"]) if o.is_reduce_only]
+            if pos and len(prot) == 2:
+                self._ledger({"t": "roundtrip_protected", "s": rt["s"], "orders": [o.order_type.name for o in prot]})
+                rt.update(phase="HOLD", t=now)
+            elif age_s > 60:
+                self.close_symbol(rt["s"], "ROUND_TRIP_ZAMAN_ASIMI")
+                rt.update(phase="CLOSING", t=now, fail="60 sn'de pozisyon + 2 koruma emri görülmedi")
+        elif rt["phase"] == "HOLD" and age_s >= ROUNDTRIP_HOLD_S:
+            self.close_symbol(rt["s"], "ROUND_TRIP")
+            rt.update(phase="CLOSING", t=now)
+        elif rt["phase"] == "CLOSING":
+            flat = not self.cache.positions_open(instrument_id=rt["iid"])
+            no_orders = not self.cache.orders_open(instrument_id=rt["iid"])
+            if flat and no_orders:
+                self._roundtrip_end("FAIL" if rt.get("fail") else "PASS", rt.get("fail", "giriş + 2 koruma + kapanış + düz"))
+            elif age_s > 60:
+                self._roundtrip_end("FAIL", f"kapanış sonrası düz değil (pozisyon={not flat}, emir={not no_orders})")
+
+    def _roundtrip_end(self, result: str, why: str) -> None:
+        rt = self.roundtrip or {}
+        (self.log.info if result == "PASS" else self.log.error)(f"[ROUND_TRIP] {rt.get('s')}: {result} — {why}")
+        self._ledger({"t": "roundtrip_result", "s": rt.get("s"), "result": result, "why": why})
+        self.roundtrip = None
+
+    # ---- giriş
+    def submit_entry(self, it: EntryIntent) -> bool:
+        """Döner: emir gönderildi mi.  Reddedilen niyet sebebiyle kaydedilir (sessiz düşmez)."""
+        try:
+            if kill_switch_on(self.control_dir):
+                raise IntentRejected("kill switch açık: yeni giriş yok")
+            iid = InstrumentId.from_str(f"{it.symbol}-PERP.BINANCE")
+            inst = self.cache.instrument(iid)
+            if inst is None:
+                raise IntentRejected(f"UNRATED: instrument yok ({iid})")
+            open_n = len(self.cache.positions_open())
+            if open_n >= self.limits.max_open_positions:
+                raise IntentRejected(f"açık pozisyon sınırı ({open_n}/{self.limits.max_open_positions})")
+            if self.cache.positions_open(instrument_id=iid):
+                raise IntentRejected("bu coinde zaten açık pozisyon var")
+            min_notional = Decimal(str(inst.min_notional.as_decimal())) if inst.min_notional else None
+            qty = size_position(it, self.limits, inst.size_increment.as_decimal(),
+                                inst.min_quantity.as_decimal() if inst.min_quantity else inst.size_increment.as_decimal(),
+                                min_notional)
+            long_ = it.side == "LONG"
+            tick = inst.price_increment.as_decimal()
+            sl = round_price(it.stop_price, tick, side_up=not long_)      # LONG stop aşağı, SHORT stop yukarı
+            tp = round_price(it.take_profit, tick, side_up=long_) if it.take_profit is not None else None
+            kw = dict(instrument_id=iid, order_side=OrderSide.BUY if long_ else OrderSide.SELL,
+                      quantity=inst.make_qty(qty), entry_order_type=OrderType.MARKET,
+                      sl_order_type=OrderType.STOP_MARKET, sl_trigger_price=inst.make_price(sl),
+                      sl_trigger_type=TriggerType.MARK_PRICE, time_in_force=TimeInForce.GTC,
+                      entry_tags=[f"src:{it.source}"])
+            if tp is not None:
+                kw.update(tp_order_type=OrderType.MARKET_IF_TOUCHED, tp_trigger_price=inst.make_price(tp),
+                          tp_trigger_type=TriggerType.MARK_PRICE)
+            else:
+                raise IntentRejected("hedef (take_profit) zorunlu: OUO çift olmadan giriş yok")
+            bracket = mark_price_stop(self.order_factory.bracket(**kw))
+            self.submit_order_list(bracket)
+            self._ledger({"t": "entry_submitted", "s": it.symbol, "side": it.side, "qty": str(qty), "sl": str(sl),
+                          "tp": str(tp), "ref": str(it.ref_price), "risk_usdt": str(it.risk_usdt),
+                          "src": it.source, "reason": it.reason,
+                          "orders": [str(o.client_order_id) for o in bracket.orders]})
+            return True
+        except IntentRejected as e:
+            self.rejected.append((it, str(e)))
+            self.log.warning(f"[NİYET REDDİ] {it.symbol} {it.side} ({it.source}): {e}")
+            self._ledger({"t": "intent_rejected", "s": it.symbol, "side": it.side, "src": it.source, "why": str(e)})
+            return False
+
+    # ---- kapanış (kill switch açıkken de çalışır)
+    def close_symbol(self, symbol: str | None, reason: str) -> int:
+        n = 0
+        for pos in list(self.cache.positions_open()):
+            if symbol and pos.instrument_id.symbol.value.removesuffix("-PERP") != symbol:
+                continue
+            self.cancel_all_orders(pos.instrument_id)
+            self.close_position(pos, reduce_only=True, tags=[f"close:{reason}"])
+            self._ledger({"t": "close_requested", "s": pos.instrument_id.symbol.value, "reason": reason})
+            n += 1
+        if n == 0:
+            self.log.info(f"[KAPAT] {symbol or 'TÜMÜ'}: açık pozisyon yok")
+        return n
+
+    # ---- olaylar -> işlem defteri
+    def on_order_filled(self, event) -> None:
+        self._ledger({"t": "fill", "order": str(event.client_order_id), "s": event.instrument_id.symbol.value,
+                      "side": event.order_side.name, "qty": str(event.last_qty), "px": str(event.last_px),
+                      "commission": str(event.commission), "liq": event.liquidity_side.name})
+
+    def on_order_rejected(self, event) -> None:
+        self.log.error(f"[EMİR REDDİ] {event.client_order_id}: {event.reason}")
+        self._ledger({"t": "order_rejected", "order": str(event.client_order_id), "why": str(event.reason)})
+
+    def on_order_denied(self, event) -> None:
+        self.log.warning(f"[RİSK REDDİ] {event.client_order_id}: {event.reason}")
+        self._ledger({"t": "order_denied", "order": str(event.client_order_id), "why": str(event.reason)})
+
+    def on_position_closed(self, event) -> None:
+        self._ledger({"t": "position_closed", "s": event.instrument_id.symbol.value,
+                      "realized_pnl": str(event.realized_pnl), "duration_ns": event.duration_ns})
+
+    def _ledger(self, rec: dict) -> None:
+        rec = {"at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ"), **rec}
+        try:
+            self.ledger_dir.mkdir(parents=True, exist_ok=True)
+            with open(self.ledger_dir / f"trades_{datetime.now(timezone.utc):%Y%m}.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        except OSError as e:
+            self.log.error(f"işlem defteri yazılamadı: {e}")
