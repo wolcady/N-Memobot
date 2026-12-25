@@ -635,6 +635,11 @@
    "at": "25.12.2026",
    "by": "kullanıcı",
    "rule": "ROUND_TRIP Demo testi N1 20 saatlik ölçüm sonrası kullanıcı onayı beklenmeden yapılır (önceden onaylandı): n2-yurutme main'e, orders.enabled=true, config/demo_tests.yaml RT-001 XRPUSDT."
+  },
+  {
+   "at": "25.12.2026 10:01",
+   "by": "kullanıcı",
+   "rule": "ROUND_TRIP PASS olursa aynı gece strategies_enabled=true ile S20 Demo'da başlatılır (önceden onaylı; 26.12 ~04:55)."
   }
  ]
 }
