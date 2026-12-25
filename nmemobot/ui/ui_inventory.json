@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generated_utc": "2026-12-25T22:41:38+00:00",
+  "generated_utc": "2026-12-25T22:53:02+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
    "GERÇEK": 533

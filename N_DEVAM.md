@@ -1,6 +1,6 @@
 # N-Memobot — yeni sohbete devir notu (her faz sonunda güncellenir)
 
-Son güncelleme: **25.12.2026 ~22:30 TSİ** (n5-rapor-haber) · Canlı (`main` @ 5552ece + n1-zil-fix içerikleri değil): 4 süreçli veri botu (N1 ölçümü 08:08'de başladı).
+Son güncelleme: **26.12.2026 ~02:15 TSİ** (n6-gunluk-risk) · Canlı (`main` @ 5552ece + n1-zil-fix içerikleri değil): 4 süreçli veri botu (N1 ölçümü 08:08'de başladı).
 Çalışma dalı: **`n2-yurutme`** (N2 + N3 + N4 + N5-01/02 + rapor düzeltmeleri; CI yeşil; main'e GİTMEDİ).
 Plan: `docs/plan/N-Memobot_Ana_Plan_v2.0.pdf` (erken canlı yolu §9.2, olgunluk eşikleri §9.3, ara hedefler tarihsiz §16).
 Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, decisions, live_gates, milestones).
@@ -195,3 +195,26 @@ Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, deci
   Haber Kaynakları'nı aç (gölge); İstatistik'te global + istenen modeller OBSERVE.
 - Sıradaki: N7-03 ChatGPT yorum şablonu, RISK genişletilmiş politika (VaR/ES, haftalık/aylık limit), N8 Demo koşusu / stratejileri tek
   seferde açma (kullanıcı kararı), N9 GitHub düzeni. main'e birleştirme: n2-yurutme -> n3 -> n4 -> n5 zinciri CI yeşil + "pushla".
+
+## 26.12 gece — dal `n6-gunluk-risk` (n5-rapor-haber + n4-bulut 1517c62 üstünde; main'e GİTMEDİ)
+- N7-03: `reports/chatgpt.py` (eski CHATGPT_GUNLUK_PROMPT_SABLONU TAŞI, N-Memobot bölümlerine uyarlandı): sabit şema bir kez +
+  günlük blok; e-posta eki `attach_chatgpt` (varsayılan KAPALI); `/api/reports/chatgpt`; Rapor Merkezi "ChatGPT" düğmesi + kopyala.
+- RISK genişletilmiş politika: `risk/policy_ext.py` — ikinci motor değil, `evaluate` onayından sonra ek kural (yalnız yeni girişi
+  engeller, miktarı büyütmez). Haftalık/aylık kayıp kilidi (İstanbul haftası/ayı, dönem değişince kalkar; `risk/policy_state.json`),
+  VaR/ES tavanı (15m tarihsel, √96 -> 1 gün; açık pozisyon + aday), korelasyon sınırı (aynı etkili yönde |ρ|>eşik).
+  Ayar `settings/risk_policy.json` yalnız kullanıcı (UI Risk › Genişletilmiş risk politikası; gevşetme onay + not), mod
+  OFF (varsayılan) / SHADOW / ON. Eksik mum = UNRATED (ON'da ret, SHADOW'da `risk_policy_check` kaydı). Çok bacaklıda yalnız kilitler.
+  Prototipin 70 risk alanından 47'sinin karşılığı yok -> panelde "kaldırma adayı" listesi (**kullanıcı kararı**).
+- UI BEKLİYOR 1 -> **0** (GERÇEK 533). `NM_CHROME` ortam değişkeni: Playwright tarayıcısı indirilemeyen ortamda sistem Chrome'u.
+- N8 hazırlık: `docs/runbooks/N8_DEMO_KOSUSU.md` + `python -m nmemobot n8-kontrol` (salt okunur ön kontrol; KALDI/VERİ YOK varsa
+  çıkış 1) + `n8-rapor --gun 7` (kabul: kesintisiz süre, korumasız 0, mutabakat hatası 0, bekçi çökmesi 0, N1 korunuyor).
+  Açma kararı kullanıcının (izin listesi 21 strateji + strategies_enabled tek commit -> "pushla").
+- N9: `docs/plan/N9_DOSYA_DUZENI_PLANI.md` taşıma listesi (taşıma YAPILMADI); şim stratejisi (çalışan bekçi eski modül yolu);
+  kullanıcı kararları §5 (research/ kapsamı, kök ui/, register adları, LICENSE, zamanlama).
+- Testler: test_reports, test_risk_policy, test_execution (+2 politika), test_ui_api, test_report_n8, test_ui_e2e (yerel yeşil).
+  CI: Windows'ta bir kez `test_s20_end_to_end_through_risk_on_nautilus` 300 sn zaman aşımı (N7-03 commit'i; çekirdeğe
+  dokunmuyordu) — tekrarı izlenecek.
+- Hedef PC kontrolü bu oturumda yapılamadı (klasör bağlı değil).
+- Sıradaki: main zinciri (n2 -> n3 -> n4 -> n5 -> n6) CI yeşil + "pushla"; N8 koşusu (kullanıcı kararı) + 24/72 sa/7. gün
+  `n8-rapor` hatırlatıcıları; N8-02 kesinti testleri; N9 kararları sonrası `n9-duzen`; RISK kalanları (RISK-001 Ledoit-Wolf,
+  RISK-004 MC/bootstrap, RISK-005 Kelly, RISK-006 beta/stres) gölgede.

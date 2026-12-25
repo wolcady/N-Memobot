@@ -605,19 +605,22 @@
     "id": "N9-01",
     "task": "Paket yeniden yerleşimi (core/data/execution/risk/strategies/...)",
     "kind": "DEĞİŞTİR",
-    "status": "BEKLİYOR"
+    "status": "PLAN (kullanıcı onayı bekler)",
+    "note": "Taşıma listesi: docs/plan/N9_DOSYA_DUZENI_PLANI.md (26.12.2026, taşıma YAPILMADI; kullanıcı kararları §5)"
    },
    {
     "id": "N9-02",
     "task": "Kayıtlar registers/ altına",
     "kind": "DEĞİŞTİR",
-    "status": "BEKLİYOR"
+    "status": "PLAN (kullanıcı onayı bekler)",
+    "note": "Taşıma listesi: docs/plan/N9_DOSYA_DUZENI_PLANI.md (26.12.2026, taşıma YAPILMADI; kullanıcı kararları §5)"
    },
    {
     "id": "N9-03",
     "task": "docs/: plan sürümleri, ADR, runbook",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "PLAN (kullanıcı onayı bekler)",
+    "note": "Taşıma listesi: docs/plan/N9_DOSYA_DUZENI_PLANI.md (26.12.2026, taşıma YAPILMADI; kullanıcı kararları §5)"
    },
    {
     "id": "N9-04",
