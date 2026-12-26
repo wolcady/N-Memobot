@@ -24,7 +24,6 @@ from nautilus_trader.adapters.binance import (
 from nautilus_trader.adapters.binance.common.enums import BinanceEnvironment
 from nautilus_trader.adapters.binance.common.symbol import BinanceSymbol
 from nautilus_trader.adapters.binance.config import BinanceInstrumentProviderConfig
-from nautilus_trader.adapters.binance.futures.enums import BinanceFuturesMarginType
 from nautilus_trader.config import (
     CacheConfig,
     ImportableActorConfig,
@@ -109,8 +108,9 @@ def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
         # evrendeki diğer coinler için ilk girişten önce (N2-01 kalan, register'da)
         futures_leverages=({BinanceSymbol(s): _user_leverage(settings) for s in b.symbols}
                            if settings.orders_enabled else None),
-        futures_margin_types=({BinanceSymbol(s): BinanceFuturesMarginType.ISOLATED for s in b.symbols}
-                              if settings.orders_enabled else None),
+        # 26.12: marjin türü bağlantıda YAZILMAZ: o coinde açık pozisyon varsa Binance reddeder ve Nautilus bunu
+        # yakalamadan bağlantıyı düşürür (TaskGroup) -> emir istemcisi hiç bağlanmadı, bot açılmadı (geri alındı).
+        futures_margin_types=None,
     )
 
     md = settings.market_data

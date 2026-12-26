@@ -55,6 +55,7 @@ def test_orders_enabled_builds_exec_core_and_kill_switch(settings, monkeypatch):
     assert [str(x.strategy_path) for x in cfg.strategies] == ["nmemobot.execution.core:ExecutionCore"]
     ec = cfg.exec_clients["BINANCE"]
     assert set(ec.futures_leverages.values()) == {3} and ec.environment.name == "DEMO"
+    assert ec.futures_margin_types is None        # açık pozisyonda Binance reddeder -> bağlantı düşerdi (26.12)
     n = nodemod.build_node(settings)
     try:
         assert n.kernel.risk_engine.trading_state == TradingState.ACTIVE
