@@ -234,6 +234,8 @@ Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, deci
   korelasyon-1 %10). Varsayılan KAPALI (`settings/risk_shadow.json`, yalnız kullanıcı UI); açıkken UI süreci 15m'de
   `data/risk/shadow_*`. Karar yolu okumaz (testle korunur). `execution.json` pozisyonlarına `liq_px` (Risk formülü, gerçek kademe).
   UI Risk › Risk gölge ölçümleri; ui_inventory GERÇEK 537 / BEKLİYOR 0. RISK-005 (Kelly) kapsam dışı bırakıldı (prompt istemedi).
-- Testler: test_report_n8 (+kesinti), test_risk_shadow (yeni); yerel tam set yeşil; CI her push.
+- Testler: test_report_n8 (+kesinti), test_risk_shadow (yeni); yerel tam set yeşil; CI yeşil (fc: N_DEVAM commit'i).
+- Hedef PC (26.12 03:18, data salt okunur): bot 25.12 08:08'den beri 5552ece'de, 4 parça feed taze, bekçi çökmesi yok,
+  ledger yok (emir yolu henüz kapalı; RT-001 diğer oturumun 04:35 işi).
 - Sıradaki: kullanıcı kararları (risk alanları, N9 §5, main zinciri n2->...->n7 + N8 açma zamanı) -> risk alanları
   işlemi + `n9-duzen`; N8 koşusu açılınca 24/72 sa/7. gün `n8-rapor` hatırlatıcıları; kesinti testleri koşu sırasında.
