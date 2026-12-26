@@ -222,3 +222,13 @@ def test_feed_mtime_multi_shard(tmp_path, monkeypatch):
     assert sv.feed_mtime(2) is not None
     g = sv.BotGroup("py", ["py", "-m", "nmemobot", "calistir"], k=3)
     assert [b.cmd[-1] for b in g.bots] == ["0", "1", "2"] and g.bots[0].cmd[-2] == "--parca"
+
+
+def test_n9_shim_old_module_path_is_same_module():
+    """N9: çalışan bekçi güncellemede `-m nmemobot.supervisor` / `nmemobot.bekci` çağırır -> yeni koda yönlenir."""
+    import nmemobot.bekci as ob
+    import nmemobot.core.bekci as nb
+    import nmemobot.supervisor as osv
+    assert osv is sv and ob is nb
+    assert {"nmemobot/supervisor.py", "nmemobot/core/supervisor.py"} <= set(sv.SELF_FILES)
+    assert sv.ROOT == str(__import__("pathlib").Path(sv.__file__).resolve().parents[2])

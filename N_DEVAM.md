@@ -1,9 +1,9 @@
 # N-Memobot — yeni sohbete devir notu (her faz sonunda güncellenir)
 
-Son güncelleme: **26.12.2026 ~03:00 TSİ** (n7-kesinti-risk) · Canlı (`main` @ 5552ece + n1-zil-fix içerikleri değil): 4 süreçli veri botu (N1 ölçümü 08:08'de başladı).
+Son güncelleme: **26.12.2026 ~05:00 TSİ** (n9-duzen) · Canlı (`main` @ 5552ece + n1-zil-fix içerikleri değil): 4 süreçli veri botu (N1 ölçümü 08:08'de başladı).
 Çalışma dalı: **`n2-yurutme`** (N2 + N3 + N4 + N5-01/02 + rapor düzeltmeleri; CI yeşil; main'e GİTMEDİ).
 Plan: `docs/plan/N-Memobot_Ana_Plan_v2.0.pdf` (erken canlı yolu §9.2, olgunluk eşikleri §9.3, ara hedefler tarihsiz §16).
-Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, decisions, live_gates, milestones).
+Görev kaydı + kurallar + kararlar: `registers/N_TASK_REGISTER.json` (n9-duzen'den itibaren; öncesi kökte) (rules_changes, decisions, live_gates, milestones).
 
 ### Zamanlanmış işler (bu sohbetin oturumunda, send_later)
 - 26.12 04:15 TSİ: N1 20 saat raporu (C:\Bots\N-Memobot\data\metrics -> report_n1), sonuç kullanıcıya.
@@ -239,3 +239,20 @@ Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, deci
   ledger yok (emir yolu henüz kapalı; RT-001 diğer oturumun 04:35 işi).
 - Sıradaki: kullanıcı kararları (risk alanları, N9 §5, main zinciri n2->...->n7 + N8 açma zamanı) -> risk alanları
   işlemi + `n9-duzen`; N8 koşusu açılınca 24/72 sa/7. gün `n8-rapor` hatırlatıcıları; kesinti testleri koşu sırasında.
+
+## 26.12 gece-3 — dallar `n8-risk-oto` (n7 üstünde) ve `n9-duzen` (n8-risk-oto üstünde); main'e GİTMEDİ
+Kullanıcı kararları (03:45): 1 prototip risk alanları uygun olanlar bağlansın, diğerleri kaldırılsın · 2 N9 taşınsın, LICENSE yok ·
+3 main'e testler bitince (kullanıcı onayıyla) · 4 N8 açma sabah veri testi geçince kullanıcı bakar · 5 oto başlatma.
+Kararsızlar (kesinti testleri, sabah kontrolü, sıradaki quant işi) kullanıcı sabah kalkınca. N1 24 saatlik test uzayacak.
+- n8-risk-oto: 70 prototip alanından 37'si gerçek ayar/kural/izlemeye bağlandı (Risk › "Prototip risk alanları → gerçek ayar"),
+  33'ü kaldırıldı (liste kayıtta RISK-UI). Otomatik başlatma: `scripts/otobaslat.ps1 kur|kaldir|durum` +
+  `N_MEMOBOT_OTOBASLAT_KUR.bat` -> PC açılışında oturum açmadan zamanlanmış görev (Başlangıç kısayolu kaldırılır).
+  **Kullanıcı eylemi** (main'e girdikten sonra, bir kez): KUR.bat çalıştır (yönetici + Windows şifresi yalnız Windows penceresine).
+- n9-duzen: paketler `nmemobot/{core,data,coordinator,research,api}`, ön yüz kök `ui/`, `registers/` (N_TASK_REGISTER,
+  N_EXPERIMENT_REGISTER, N_REPO_REGISTER, ui_inventory), `docs/ref/`; testler `tests/<paket>/` (yardımcılar kökte, conftest).
+  Şimler `nmemobot/supervisor.py`, `nmemobot/bekci.py` (çalışan bekçi eski yolu çağırır; bir sürüm sonra silinir);
+  bekçi kilit kontrolü iki yolu tanır; SELF_FILES yeni yollar -> güncellemede bekçi kendini yeniden başlatır.
+  `-m nmemobot <alt komut>` değişmedi. ADR/CHANGELOG/.github şablonları/gitleaks sonraki adım.
+- main zinciri: n2-yurutme -> n3 -> n4 -> n5 -> n6 -> n7 -> n8-risk-oto -> n9-duzen (her biri bir öncekinin üstünde;
+  main'e yalnız n9-duzen ucunu birleştirmek yeterli). Birleştirme sonrası hedef PC'de bekçi UPDATED + yeni yapıyla
+  yeniden başlama kontrol edilir (kabul: bot sağlıklı, ROLLED_BACK yok).
