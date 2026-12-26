@@ -308,3 +308,28 @@ def test_risk_policy_es_unrated_fail_closed_on_shadow_passes(tmp_path):
     assert out["e"] is True
     pc = [r for r in ledger if r["t"] == "risk_policy_check"]
     assert pc and pc[0]["mode"] == "SHADOW" and "RISK_POLICY_VAR_UNRATED" in pc[0]["would_block"]
+
+
+def test_pending_entry_counts_in_risk_before_fill(tmp_path):
+    """26.12: aynı anda gelen niyetler boş defterle değerlendirilmez: gönderilmiş giriş doluşa kadar pozisyon sayılır
+    (Demo'da 4 niyet -> max_positions 2 aşılmıştı)."""
+    def act(s):
+        s.submit_entry(intent())
+        av = s.account_view()
+        return [(p.symbol, p.side, p.stop) for p in av.positions]
+    eng, s, out, ledger = run_engine(tmp_path, [(1, "e", act)], [50000.0] * 20)
+    assert out["e"] == [("BTCUSDT", 1, 49500.0)]
+    assert not s._protect                                  # doldu -> bekleyen kalmadı
+
+
+def test_stop_update_is_cancel_replace(tmp_path):
+    """26.12: Binance istemcisi STOP_MARKET değiştirmeyi desteklemiyor: yeni stop gönderilir, kabul edilince eski iptal."""
+    acts = [(1, "e", lambda s: s.submit_entry(intent())),
+            (5, "u", lambda s: s.update_stop("BTCUSDT", D("49800"), "TEST")),
+            (6, "u2", lambda s: s.update_stop("BTCUSDT", D("49700"), "TEST"))]       # gevşetme: yok
+    eng, s, out, ledger = run_engine(tmp_path, acts, [50000.0] * 30)
+    assert out["u"] is True and out["u2"] is False
+    stops = [o for o in eng.cache.orders() if o.order_type == OrderType.STOP_MARKET]
+    live = [o for o in stops if o.is_open]
+    assert len(live) == 1 and float(live[0].trigger_price) == 49800.0 and live[0].is_reduce_only
+    assert any(o.status == OrderStatus.CANCELED and float(o.trigger_price) == 49500.0 for o in stops)

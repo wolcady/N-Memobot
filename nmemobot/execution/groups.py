@@ -143,6 +143,7 @@ class GroupMixin:
             sl = round_price(Decimal(str(lg["stop"])), tick, side_up=not long_)
             tp = round_price(Decimal(str(lg["target"])), tick, side_up=long_) if lg.get("target") is not None else None
             entry, spec = self._leg_orders(inst, long_, qty, sl, tp, [f"src:{sid}", f"grp:{gid}"])
+            spec["ref"] = Decimal(str(lg["ref_price"]))
             g["legs"][s] = {"side": lg["side"], "qty": float(qty), "sl": float(sl), "tp": float(tp) if tp else None,
                             "ref": float(lg["ref_price"]), "filled": False, "closed": False,
                             "entry_order": str(entry.client_order_id)}

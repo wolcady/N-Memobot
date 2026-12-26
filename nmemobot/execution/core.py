@@ -195,7 +195,7 @@ def entry_and_protection(factory, kw):
     entry = factory.market(instrument_id=kw["instrument_id"], order_side=kw["order_side"], quantity=kw["quantity"],
                            time_in_force=TimeInForce.GTC, tags=kw.get("entry_tags"))
     spec = {"sl": kw["sl_trigger_price"], "tp": kw.get("tp_trigger_price"), "side": kw["order_side"],
-            "iid": kw["instrument_id"]}
+            "iid": kw["instrument_id"], "qty": kw["quantity"], "ref": kw.get("ref_price")}
     return entry, spec
 
 
@@ -268,6 +268,7 @@ class ExecutionCore(GroupMixin, Strategy):
         self.modes = dict(DEFAULT_MODES)
         self._unprotected_since: dict[str, int] = {}
         self._protect: dict[str, dict] = {}           # giriş emri kimliği -> koruma tanımı (giriş dolunca gönderilir)
+        self._stop_replacing: dict[str, tuple[str, str]] = {}   # sembol -> (eski stop, yeni stop): iptal-yeniden gönder
         self._external_seen: set[str] = set()
         self._started_ns = 0
         from nmemobot.news.gate import NewsGate
@@ -335,6 +336,17 @@ class ExecutionCore(GroupMixin, Strategy):
             poss.append(OpenPos(p.instrument_id.symbol.value.removesuffix("-PERP"), 1 if p.side.name == "LONG" else -1,
                                 float(p.quantity), float(p.avg_px_open),
                                 float(stops[0].trigger_price) if stops else None))
+        # 26.12: gönderilmiş ama henüz pozisyona dönmemiş girişler de sayılır (aynı mumda 4 niyet -> 2 pozisyon sınırı
+        # aşılmıştı: her biri boş defterle değerlendirildi).  Eksik fiyat sıfır sayılmaz: ref yoksa stop fiyatı.
+        have = {p.symbol for p in poss}
+        for spec in list(self._protect.values()):
+            sym = spec["iid"].symbol.value.removesuffix("-PERP")
+            if sym in have:
+                continue
+            ref = spec.get("ref") if spec.get("ref") is not None else spec["sl"]
+            poss.append(OpenPos(sym, 1 if spec["side"] == OrderSide.BUY else -1, float(spec["qty"]), float(ref),
+                                float(spec["sl"])))
+            have.add(sym)
         return AccountView(eq, poss)
 
     def _brackets_for(self, symbol: str):
@@ -615,10 +627,45 @@ class ExecutionCore(GroupMixin, Strategy):
         new = round_price(new_stop, inst.price_increment.as_decimal(), side_up=not long_)
         if (long_ and new <= cur) or (not long_ and new >= cur):
             return False                                          # gevşetme yok
-        self.modify_order(stops[0], trigger_price=inst.make_price(new))
+        if symbol in self._stop_replacing:
+            return False                                          # önceki değiştirme sürüyor
+        # 26.12: Nautilus Binance istemcisi STOP_MARKET değiştirmeyi desteklemiyor ("only LIMIT orders") ->
+        # yeni stop gönderilir, borsa kabul edince eski iptal edilir (arada iki reduce-only stop: pozisyon korumasız kalmaz).
+        old = stops[0]
+        nw = self.order_factory.stop_market(instrument_id=iid, order_side=old.side, quantity=pos[0].quantity,
+                                            trigger_price=inst.make_price(new), trigger_type=TriggerType.MARK_PRICE,
+                                            time_in_force=TimeInForce.GTC, reduce_only=True, tags=old.tags)
+        self._stop_replacing[symbol] = (str(old.client_order_id), str(nw.client_order_id))
+        self.submit_order(nw)
         self._trailed.add(symbol)
-        self._ledger({"t": "stop_update", "s": symbol, "old": str(cur), "new": str(new), "src": src})
+        self._ledger({"t": "stop_update", "s": symbol, "old": str(cur), "new": str(new), "src": src,
+                      "old_order": str(old.client_order_id), "new_order": str(nw.client_order_id)})
         return True
+
+    def _stop_replace_event(self, cid: str, accepted: bool) -> None:
+        for sym, (old_id, new_id) in list(self._stop_replacing.items()):
+            if cid != new_id:
+                continue
+            self._stop_replacing.pop(sym)
+            if accepted:
+                from nautilus_trader.model.identifiers import ClientOrderId
+                o = self.cache.order(ClientOrderId(old_id))
+                if o is not None and o.is_open:
+                    self.cancel_order(o)
+            else:
+                self._ledger({"t": "stop_update_failed", "s": sym, "order": new_id})
+            return
+
+    def on_order_accepted(self, event) -> None:
+        self._stop_replace_event(str(event.client_order_id), True)
+
+    def on_order_canceled(self, event) -> None:
+        self._protect.pop(str(event.client_order_id), None)
+        self._stop_replace_event(str(event.client_order_id), False)
+
+    def on_order_expired(self, event) -> None:
+        self._protect.pop(str(event.client_order_id), None)
+        self._stop_replace_event(str(event.client_order_id), False)
 
     # ---- N2-04 / N2-05: korumasız ve dış pozisyon bekçisi
     def _watch_positions(self) -> None:
@@ -829,7 +876,7 @@ class ExecutionCore(GroupMixin, Strategy):
                       quantity=inst.make_qty(qty), entry_order_type=OrderType.MARKET,
                       sl_order_type=OrderType.STOP_MARKET, sl_trigger_price=inst.make_price(sl),
                       sl_trigger_type=TriggerType.MARK_PRICE, time_in_force=TimeInForce.GTC,
-                      entry_tags=[f"src:{it.source}"])
+                      entry_tags=[f"src:{it.source}"], ref_price=it.ref_price)
             self._planned_risk[it.symbol] = (float(dec.detail.get("planned_risk_usdt") or 0), it.source)
             self._entry_meta[it.symbol] = (it.source, it.timeframe)
             if tp is not None:
@@ -924,11 +971,15 @@ class ExecutionCore(GroupMixin, Strategy):
     def on_order_rejected(self, event) -> None:
         self.log.error(f"[EMİR REDDİ] {event.client_order_id}: {event.reason}")
         self._ledger({"t": "order_rejected", "order": str(event.client_order_id), "why": str(event.reason)})
+        self._protect.pop(str(event.client_order_id), None)
+        self._stop_replace_event(str(event.client_order_id), False)
         self._group_leg_failed(str(event.client_order_id), str(event.reason))
 
     def on_order_denied(self, event) -> None:
         self.log.warning(f"[RİSK REDDİ] {event.client_order_id}: {event.reason}")
         self._ledger({"t": "order_denied", "order": str(event.client_order_id), "why": str(event.reason)})
+        self._protect.pop(str(event.client_order_id), None)
+        self._stop_replace_event(str(event.client_order_id), False)
         self._group_leg_failed(str(event.client_order_id), str(event.reason))
 
     # ---- N3-04 ortak takip eden stop (eski risk_agent/trailing.py, aynı kural)
@@ -1053,6 +1104,7 @@ class ExecutionCore(GroupMixin, Strategy):
             self._ledger({"t": "protection_cancelled", "s": sym, "orders": [str(o.client_order_id) for o in left]})
         why = self.close_reason(event)
         self._trailed.discard(sym)
+        self._stop_replacing.pop(sym, None)
         self.trail_state.pop(sym, None)
         self._entry_meta.pop(sym, None)
         net = float(event.realized_pnl.as_decimal()) if event.realized_pnl is not None else None
