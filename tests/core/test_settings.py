@@ -122,12 +122,16 @@ def test_takip_command_general_and_strategy(tmp_path, monkeypatch, capsys):
     assert ts.effective("S01_ALPHATREND", "15m")["enabled"] is True
 
 
-def test_windows_paths_map_to_wsl_mounts(tmp_path):
-    """WSL2: kullanıcının kayıtlı ayarları Windows diskinde; C:/... yolu /mnt/c/... olarak okunur."""
-    from nmemobot.core.settings import _host_path
+def test_windows_paths_map_to_wsl_mounts(tmp_path, monkeypatch):
+    """WSL2: kullanıcının kayıtlı ayarları Windows diskinde; C:/... yolu /mnt/c/... olarak okunur.
+    Windows'ta çeviri yapılmaz (yol zaten geçerli)."""
+    import nmemobot.core.settings as st
     (tmp_path / "c" / "Bots").mkdir(parents=True)
-    assert _host_path("C:/Bots/risk_limits.json", str(tmp_path)) == str(tmp_path / "c/Bots/risk_limits.json")
-    assert _host_path("C:\\Bots\\risk_limits.json", str(tmp_path)) == str(tmp_path / "c/Bots/risk_limits.json")
-    assert _host_path("D:/yok/x.json", str(tmp_path)) == "D:/yok/x.json"      # bağlı değil: olduğu gibi kalır
-    assert _host_path("/etc/x.json", str(tmp_path)) == "/etc/x.json"
-    assert _host_path(None, str(tmp_path)) is None
+    monkeypatch.setattr(st.os, "name", "posix")
+    assert st._host_path("C:/Bots/risk_limits.json", str(tmp_path)) == str(tmp_path / "c" / "Bots" / "risk_limits.json")
+    assert st._host_path("C:\\Bots\\risk_limits.json", str(tmp_path)) == str(tmp_path / "c" / "Bots" / "risk_limits.json")
+    assert st._host_path("D:/yok/x.json", str(tmp_path)) == "D:/yok/x.json"      # bağlı değil: olduğu gibi kalır
+    assert st._host_path("/etc/x.json", str(tmp_path)) == "/etc/x.json"
+    assert st._host_path(None, str(tmp_path)) is None
+    monkeypatch.setattr(st.os, "name", "nt")
+    assert st._host_path("C:/Bots/risk_limits.json", str(tmp_path)) == "C:/Bots/risk_limits.json"
