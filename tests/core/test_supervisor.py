@@ -241,7 +241,7 @@ def test_ui_listening_detects_running_process():
     from nmemobot.core.supervisor import ui_listening
     srv = socket.socket()
     srv.bind(("127.0.0.1", 0))
-    srv.listen(1)
+    srv.listen(8)                 # Windows: kabul edilmemiş bağlantı kuyruğu dolarsa sonraki bağlantı reddedilir
     port = srv.getsockname()[1]
     try:
         assert ui_listening("127.0.0.1", port) is True
