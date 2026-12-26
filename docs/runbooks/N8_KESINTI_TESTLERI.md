@@ -23,9 +23,10 @@ Sonuçlar `data\reports\n8_kesinti_KT-*.json`; `n8-rapor` kabul tablosundaki "ke
 ## KT-2 PC yeniden başlatma
 1. Not al: başlangıç saati. Başlat › Yeniden başlat (botu elle durdurmadan; ani kapanma benzetimi).
 2. Not al: bitiş = Windows masaüstünün açıldığı an.
-3. Bekçi Başlangıç klasöründen **oturum açılınca** başlar (`N_MEMOBOT_OTOBASLAT_KUR.bat`). Oturum açılmadan bot
-   başlamaz: güç kesintisi sonrası kendiliğinden toparlanma için Windows otomatik oturum açma ya da "başlangıçta"
-   görev zamanlayıcı görevi gerekir (**kullanıcı kararı**; test bunu ölçer: "bot kendiliğinden başladı").
+3. Otomatik başlatma: `scripts\N_MEMOBOT_OTOBASLAT_KUR.bat` (bir kez; yönetici izni + Windows şifresi yalnız Windows
+   penceresine). Zamanlanmış görev PC açılışından 60 sn sonra bekçiyi **oturum açmadan** başlatır. Durum:
+   `powershell -File scripts\otobaslat.ps1 durum`. Test: yeniden başlattıktan sonra **oturum açmadan** 3 dk bekle,
+   sonra aç (bot açılıştan itibaren çalışıyor olmalı; "bot kendiliğinden başladı").
 4. 30 dk sonra `n8-kesinti --test KT-2 ...`. Ek bak: saat farkı düzeltmesi (`clock_offset` olayı), açık pozisyonların
    yeniden bağlanınca "korumalı" görünmesi, dış pozisyon uyarısı olmaması.
 

@@ -587,7 +587,7 @@
     "status": "HAZIRLIK YAZILDI (test)",
     "branch": "n7-kesinti-risk",
     "tests": "tests/test_report_n8.py",
-    "note": "docs/runbooks/N8_KESINTI_TESTLERI.md (KT-1 internet, KT-2 PC yeniden başlatma, KT-3 Binance bakımı/güvenlik duvarı benzetimi); n8-kesinti (salt okunur ölçüm, 30 dk toparlanma penceresi); n8-rapor kabul satırı. Testi kullanıcı yapar. Bulgu: bekçi oturum açılınca başlar (otomatik oturum açma/başlangıç görevi kullanıcı kararı)."
+    "note": "docs/runbooks/N8_KESINTI_TESTLERI.md (KT-1 internet, KT-2 PC yeniden başlatma, KT-3 Binance bakımı/güvenlik duvarı benzetimi); n8-kesinti (salt okunur ölçüm, 30 dk toparlanma penceresi); n8-rapor kabul satırı. Testi kullanıcı yapar. Bulgu çözüldü (26.12 kullanıcı kararı 'oto başlat'): scripts/otobaslat.ps1 + N_MEMOBOT_OTOBASLAT_KUR.bat -> PC açılışında oturum açmadan zamanlanmış görev (Başlangıç kısayolu kaldırılır); kurulum kullanıcı eylemi (yönetici + Windows şifresi)."
    },
    {
     "id": "N8-03",

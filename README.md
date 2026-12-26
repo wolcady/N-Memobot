@@ -24,7 +24,7 @@ powershell -ExecutionPolicy Bypass -File scripts\calistir.ps1
 | `python -m nmemobot yedekle` | Günlükleri `paths.backup_dir`'e kopyala |
 | `scripts\N_MEMOBOT_BEKCI.bat` | Bekçi: başlatır, çökünce yeniden başlatır, `main` güncellemesini uygular |
 | `scripts\N_MEMOBOT_DURDUR.bat` | Botu ve bekçiyi temiz durdurur (pozisyon/stop'a dokunmaz) |
-| `scripts\N_MEMOBOT_OTOBASLAT_KUR.bat` / `_KALDIR.bat` | Windows girişinde otomatik başlatma |
+| `scripts\N_MEMOBOT_OTOBASLAT_KUR.bat` / `_KALDIR.bat` | PC açılışında (oturum açmadan) otomatik başlatma — zamanlanmış görev; durum: `scripts\otobaslat.ps1 durum` |
 
 ## Ayarlar
 `config/config.yaml` (repoda) + `config/config.local.yaml` (makineye özel, Git dışı; örnek: `config.local.example.yaml`).

@@ -1,4 +1,4 @@
 @echo off
-rem Windows girisinde otomatik baslatmayi kaldirir (Baslangic klasorundeki kisayolu siler).
-powershell -NoProfile -Command "$p=[Environment]::GetFolderPath('Startup')+'\N-Memobot.lnk'; if(Test-Path $p){Remove-Item $p; Write-Host 'Kaldirildi.'}else{Write-Host 'Zaten kurulu degil.'}"
-pause
+rem Otomatik baslatmayi kaldirir (zamanlanmis gorev + eski Baslangic klasoru kisayolu).
+cd /d "%~dp0"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0otobaslat.ps1" kaldir
