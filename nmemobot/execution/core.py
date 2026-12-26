@@ -1026,8 +1026,12 @@ class ExecutionCore(GroupMixin, Strategy):
             self._entry_meta.setdefault(sym, (meta.get("src"), "15m"))
             stops = [o for o in self.cache.orders_open(instrument_id=p.instrument_id)
                      if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET]
+            stops.sort(key=lambda o: o.trigger_price.as_decimal(), reverse=p.side.name == "LONG")
+            for extra in stops[1:]:                    # kopya stoplar: en sıkı kalır, diğerleri iptal
+                self.cancel_order(extra)
             self._ledger({"t": "position_adopted", "s": sym, "src": meta.get("src"), "side": p.side.name,
-                          "qty": str(p.quantity), "stop": str(stops[0].trigger_price) if stops else None})
+                          "qty": str(p.quantity), "stop": str(stops[0].trigger_price) if stops else None,
+                          "dup_stops_cancelled": len(stops[1:])})
             self.log.warning(f"[SAHİPLENME] {sym} {p.side.name} {p.quantity} ({meta.get('src')}) yeniden yönetimde")
             self._start_trail(sym, p.instrument_id, self._trail_pos(p), float(stops[0].trigger_price) if stops else None)
 
