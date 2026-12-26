@@ -441,7 +441,7 @@ def test_node_config_shards():
 
 def test_loop_lag_is_real_stall_not_timer_drift(actor, monkeypatch):
     """26.12: zamanlayıcının birikimli kayması (now - ts_event) döngü gecikmesi sayılmaz; iki tik arası süre - 1 sn sayılır."""
-    import nmemobot.actors.market_data as md
+    import nmemobot.data.market_data as md
     t = iter([0, 1_000_000_000, 2_600_000_000])
     monkeypatch.setattr(md.time, "perf_counter_ns", lambda: next(t))
 
