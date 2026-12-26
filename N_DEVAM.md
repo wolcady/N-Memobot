@@ -231,7 +231,7 @@ Görev kaydı + kurallar + kararlar: `N_TASK_REGISTER.json` (rules_changes, deci
 - RISK-001/004/006 gölge: `risk/shadow.py` (statlib SM14-17/SM25; ikinci motor yok). Kovaryans klasik/EWMA/Ledoit-Wolf
   (1 gün σ, parametrik VaR95), portföy 1 gün VaR/ES 95/99 (16 bar block bootstrap + LW çok değişkenli MC), kapanmış işlem
   MC (iid/blok, n>=30), BTC/ETH beta maruziyeti, funding (aralık kayıtlardan), tasfiye mesafesi, stres (BTC ±%5/10/20 beta,
-  korelasyon-1 %10). Varsayılan KAPALI (`settings/risk_shadow.json`, yalnız kullanıcı UI); açıkken UI süreci 15m'de
+  korelasyon-1 %10; kullanıcı isteğiyle eklendi: evren ilk 100 eşit ağırlıklı piyasa endeksi + endeks betası, ETH ve endeks şokları). Varsayılan KAPALI (`settings/risk_shadow.json`, yalnız kullanıcı UI); açıkken UI süreci 15m'de
   `data/risk/shadow_*`. Karar yolu okumaz (testle korunur). `execution.json` pozisyonlarına `liq_px` (Risk formülü, gerçek kademe).
   UI Risk › Risk gölge ölçümleri; ui_inventory GERÇEK 537 / BEKLİYOR 0. RISK-005 (Kelly) kapsam dışı bırakıldı (prompt istemedi).
 - Testler: test_report_n8 (+kesinti), test_risk_shadow (yeni); yerel tam set yeşil; CI yeşil (fc: N_DEVAM commit'i).

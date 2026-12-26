@@ -1,5 +1,6 @@
 """RISK gölge ölçümleri — RISK-001 kovaryans (klasik / EWMA / Ledoit-Wolf), RISK-004 Monte Carlo + block bootstrap
-sermaye riski, RISK-006 BTC/ETH beta, funding, tasfiye mesafesi, stres.
+sermaye riski, RISK-006 BTC/ETH/piyasa endeksi betası, funding, tasfiye mesafesi, stres.
+Piyasa endeksi: taranan evrenin (ilk 100) eşit ağırlıklı 15m log getiri ortalaması; eksik üyeli çubuk endekse girmez.
 
 KARAR YOLU OKUMAZ: emir, risk motoru ve genişletilmiş politika bu çıktıyı kullanmaz (ikinci risk motoru değil).
 Hesaplar statlib fonksiyonlarıyla yapılır (SM14-SM17, SM25); yeni istatistik motoru yok.
@@ -31,6 +32,10 @@ SIMS = 2000
 BLOCK = 16                    # 4 saatlik blok (15m)
 CONF = (0.95, 0.99)
 BTC_SHOCKS = (-0.20, -0.10, -0.05, 0.05, 0.10)
+FACTOR_SHOCKS = {"BTCUSDT": BTC_SHOCKS, "ETHUSDT": (-0.20, -0.10, 0.10), "INDEX": (-0.20, -0.10, 0.10)}
+FACTOR_LABEL = {"BTCUSDT": "BTC", "ETHUSDT": "ETH", "INDEX": "Endeks"}
+INDEX_MIN_SHARE = 0.8         # bir 15m çubuğu endekse girer: üyelerin >= %80'inin ardışık getirisi varsa (yoksa çubuk düşer)
+INDEX_MIN_MEMBERS = 20
 UNIFORM_ADVERSE = 0.10        # korelasyon 1 varsayımı: her pozisyon aleyhine %10
 SEED = 11
 
@@ -63,13 +68,37 @@ def save_settings(d, enabled: bool, by: str) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ hesaplar (saf)
-def aligned_returns(closes: dict[str, list[tuple[int, float]]], syms: list[str]) -> tuple[list[int], np.ndarray]:
-    """Ortak zaman damgalarında log getiri matrisi (T x N).  Boşluk doldurulmaz: ortak olmayan mum düşer."""
-    rets = {}
-    for s in syms:
-        xs = sorted((t, c) for t, c in closes.get(s) or [] if c and c > 0)
-        rets[s] = {xs[i][0]: math.log(xs[i][1] / xs[i - 1][1]) for i in range(1, len(xs))
-                   if xs[i][0] - xs[i - 1][0] == BAR_MS}            # ardışık olmayan çift getiri sayılmaz
+def log_rets(closes) -> dict[int, float]:
+    xs = sorted((t, c) for t, c in closes or [] if c and c > 0)
+    return {xs[i][0]: math.log(xs[i][1] / xs[i - 1][1]) for i in range(1, len(xs))
+            if xs[i][0] - xs[i - 1][0] == BAR_MS}                   # ardışık olmayan çift getiri sayılmaz
+
+
+def market_index(closes: dict[str, list[tuple[int, float]]]) -> dict:
+    """Eşit ağırlıklı evren endeksi: her 15m çubuğunda üyelerin log getiri ortalaması.  Üyelerin < %80'inin getirisi
+    olan çubuk ATLANIR (eksik üye sıfır sayılmaz, endeks uydurulmaz)."""
+    rets = {s: r for s, r in ((s, log_rets(c)) for s, c in closes.items()) if r}
+    n = len(rets)
+    if n < INDEX_MIN_MEMBERS:
+        return {"status": "UNRATED", "why": f"evren üyesi {n} < {INDEX_MIN_MEMBERS}", "members": n, "rets": {}}
+    need = max(INDEX_MIN_MEMBERS, math.ceil(n * INDEX_MIN_SHARE))
+    acc: dict[int, list[float]] = {}
+    for r in rets.values():
+        for t, x in r.items():
+            acc.setdefault(t, []).append(x)
+    out = {t: sum(v) / len(v) for t, v in acc.items() if len(v) >= need}
+    ok = len(out) >= MIN_BARS
+    return {"status": "OK" if ok else "UNRATED", "members": n, "min_members_per_bar": need, "bars": len(out),
+            "dropped_bars": len(acc) - len(out), "rets": out,
+            **({} if ok else {"why": f"endeks çubuğu {len(out)} < {MIN_BARS}"})}
+
+
+def aligned_returns(closes: dict[str, list[tuple[int, float]]], syms: list[str],
+                    extra: dict[str, dict[int, float]] | None = None) -> tuple[list[int], np.ndarray]:
+    """Ortak zaman damgalarında log getiri matrisi (T x N).  Boşluk doldurulmaz: ortak olmayan mum düşer.
+    extra: hazır getiri serileri (ör. INDEX); syms içinde adıyla yer alır."""
+    extra = extra or {}
+    rets = {s: extra[s] if s in extra else log_rets(closes.get(s)) for s in syms}
     common = sorted(set.intersection(*(set(rets[s]) for s in syms))) if syms else []
     return common, np.array([[rets[s][t] for s in syms] for t in common], float).reshape(len(common), len(syms))
 
@@ -159,16 +188,19 @@ def capital_risk(pnls: list[float], equity: float) -> dict:
     return out
 
 
-def betas(R: np.ndarray, syms: list[str], w: np.ndarray, equity: float) -> dict:
-    """RISK-006: her sembolün BTC ve ETH'ye OLS betası (SM17) + beta ağırlıklı portföy maruziyeti (% özsermaye)."""
+def betas(R: np.ndarray, syms: list[str], w: np.ndarray, equity: float,
+          factors=("BTCUSDT", "ETHUSDT", "INDEX")) -> dict:
+    """RISK-006: her sembolün BTC, ETH ve piyasa endeksine OLS betası (SM17) + beta ağırlıklı portföy maruziyeti."""
     out = {"status": "OK", "symbols": {}, "portfolio": {}}
-    for mkt in ("BTCUSDT", "ETHUSDT"):
+    for mkt in factors:
         if mkt not in syms:
-            out["portfolio"][mkt] = {"status": "UNRATED", "why": f"{mkt} mumu yok"}
+            out["portfolio"][mkt] = {"status": "UNRATED", "why": f"{FACTOR_LABEL.get(mkt, mkt)} serisi yok"}
             continue
         j = syms.index(mkt)
         tot, ok = 0.0, True
         for i, s in enumerate(syms):
+            if s == "INDEX":
+                continue
             b = C.beta(R[:, i], R[:, j])
             out["symbols"].setdefault(s, {})[mkt] = {k: b.get(k) for k in ("beta", "r2", "n")} if b["status"] == C.OK \
                 else {"status": b["status"]}
@@ -209,14 +241,17 @@ def funding(positions: list[dict], fund: dict[str, list[dict]], equity: float) -
             "total_pct_day": tot / equity * 100 if not missing and equity else None}
 
 
-def stress(positions: list[dict], beta_btc: dict[str, float | None], last_px: dict[str, float], equity: float) -> dict:
-    """RISK-006: BTC şoku beta ile yayılır (doğrusal yaklaşım) + korelasyon-1 senaryosu (hepsi aleyhine %10).
-    Şokta tasfiye fiyatını geçen pozisyonlar listelenir (tasfiye fiyatı bilinmiyorsa 'bilinmiyor')."""
-    sc, unknown = [], [p["symbol"] for p in positions if beta_btc.get(p["symbol"]) is None]
-    for k in BTC_SHOCKS:
+def stress(positions: list[dict], fbetas: dict[str, dict[str, float | None]], last_px: dict[str, float],
+           equity: float) -> dict:
+    """RISK-006: BTC, ETH ve piyasa endeksi şokları her pozisyona o faktöre betasıyla yayılır (doğrusal yaklaşım)
+    + korelasyon-1 senaryosu (hepsi aleyhine %10).  Şokta tasfiye fiyatını geçen pozisyonlar listelenir."""
+    sc = []
+    unknown = sorted({f"{p['symbol']} ({FACTOR_LABEL.get(f, f)})" for f, bb in fbetas.items()
+                      for p in positions if bb.get(p["symbol"]) is None})
+    for f, k in [(f, k) for f in FACTOR_SHOCKS if f in fbetas for k in FACTOR_SHOCKS[f]]:
         pnl, liq = 0.0, []
         for p in positions:
-            b = beta_btc.get(p["symbol"])
+            b = fbetas[f].get(p["symbol"])
             if b is None:
                 continue
             mv = b * k
@@ -226,7 +261,7 @@ def stress(positions: list[dict], beta_btc: dict[str, float | None], last_px: di
                 newpx = px * (1 + mv)
                 if (p["side"] == 1 and newpx <= lq) or (p["side"] == -1 and newpx >= lq):
                     liq.append(p["symbol"])
-        sc.append({"scenario": f"BTC {k:+.0%}", "pnl_usdt": pnl, "pnl_pct": pnl / equity * 100, "liquidated": liq})
+        sc.append({"scenario": f"{FACTOR_LABEL.get(f, f)} {k:+.0%}", "factor": f, "pnl_usdt": pnl, "pnl_pct": pnl / equity * 100, "liquidated": liq})
     adv = -sum(p["notional"] for p in positions) * UNIFORM_ADVERSE
     sc.append({"scenario": f"hepsi aleyhine {UNIFORM_ADVERSE:.0%} (korelasyon 1)", "pnl_usdt": adv,
                "pnl_pct": adv / equity * 100, "liquidated": None})
@@ -251,8 +286,9 @@ def liquidation(positions: list[dict], last_px: dict[str, float]) -> dict:
 
 
 def compute(positions: list[dict], closes: dict[str, list[tuple[int, float]]], equity: float | None,
-            trade_pnls: list[float], fund: dict[str, list[dict]]) -> dict:
-    """positions: [{"symbol", "side": ±1, "notional", "liq_px"?, "stop"?}]."""
+            trade_pnls: list[float], fund: dict[str, list[dict]], universe: dict[str, list] | None = None) -> dict:
+    """positions: [{"symbol", "side": ±1, "notional", "liq_px"?, "stop"?}].  universe: evren üyelerinin 15m kapanışları
+    (piyasa endeksi için; yoksa endeks UNRATED)."""
     out = {"positions": [{k: p.get(k) for k in ("symbol", "side", "notional")} for p in positions]}
     if not equity or equity <= 0:
         return {**out, "status": "UNRATED", "why": "özsermaye bilinmiyor"}
@@ -280,14 +316,23 @@ def compute(positions: list[dict], closes: dict[str, list[tuple[int, float]]], e
             lw = C.ledoit_wolf(R)
             lw = np.array(lw["cov"]) if lw["status"] == C.OK else None
         out["portfolio"] = portfolio_sim(R, w, equity, lw) if positions else {"status": "OK", "note": "açık pozisyon yok"}
-    if len(ts) >= MIN_BARS:
-        out["beta"] = betas(R, R_syms, w, equity)
+    idx = market_index(universe) if universe else {"status": "UNRATED", "why": "evren mumları yok", "rets": {}}
+    out["index"] = {k: v for k, v in idx.items() if k != "rets"}
+    b_syms = R_syms + (["INDEX"] if idx["status"] == "OK" else [])
+    bts, bR = aligned_returns(closes, b_syms, {"INDEX": idx["rets"]}) if b_syms else ([], np.zeros((0, 0)))
+    if len(bts) >= MIN_BARS:
+        out["beta"] = betas(bR, b_syms, np.array([pos_by.get(s, 0.0) for s in b_syms], float), equity)
+        out["beta"]["bars"] = len(bts)
+        if idx["status"] != "OK":
+            out["beta"]["portfolio"]["INDEX"] = {"status": "UNRATED", "why": idx.get("why")}
     else:
-        out["beta"] = {"status": "UNRATED", "why": f"ortak mum {len(ts)} < {MIN_BARS}"}
-    bb = {s: ((out["beta"].get("symbols") or {}).get(s) or {}).get("BTCUSDT", {}).get("beta") for s in pos_by}
+        out["beta"] = {"status": "UNRATED", "why": f"ortak mum {len(bts)} < {MIN_BARS}"}
+    bsym = out["beta"].get("symbols") or {}
+    fb = {f: {s: ((bsym.get(s) or {}).get(f) or {}).get("beta") for s in pos_by} for f in FACTOR_SHOCKS
+          if f in b_syms and out["beta"]["status"] == "OK"}
     out["funding"] = funding(positions, fund, equity)
     out["liquidation"] = liquidation(positions, last_px)
-    out["stress"] = stress(positions, bb, last_px, equity)
+    out["stress"] = stress(positions, fb or {"BTCUSDT": {s: None for s in pos_by}}, last_px, equity)
     out["status"] = "OK"
     return out
 
@@ -301,6 +346,7 @@ class RiskShadow:
         self.out = self.d / "risk"
         self.last_bar = None
         self.last_error = None
+        self._ucache: dict[str, list[tuple[int, float]]] = {}      # evren mumları (artımlı; her turda yalnız yeni çubuk)
 
     def latest(self) -> dict:
         try:
@@ -311,6 +357,25 @@ class RiskShadow:
     def _closes(self, sym: str, t: int) -> list[tuple[int, float]]:
         r = self.api.candles({"symbol": sym, "interval": "15m", "from_ms": str(t - N_BARS * BAR_MS), "to_ms": str(t)})
         return [(int(c["t"]), float(c["c"])) for c in (r.get("candles") or []) if c["t"] + BAR_MS <= t]
+
+    def _universe(self, t: int) -> dict[str, list[tuple[int, float]]]:
+        """Taranan evren (botun taze feed durum dosyaları) — her üye için 15m kapanışlar, artımlı çekilir."""
+        members = set()
+        for f in self.api.feeds():
+            if not f.get("_stale") and isinstance(f.get("symbols"), dict):
+                members |= {m.split(".")[0].removesuffix("-PERP") for m in f["symbols"]}
+        for m in list(self._ucache):
+            if m not in members:
+                del self._ucache[m]
+        for m in sorted(members):
+            have = self._ucache.get(m) or []
+            start = have[-1][0] + BAR_MS if have else t - N_BARS * BAR_MS
+            if start + BAR_MS > t:
+                continue
+            r = self.api.candles({"symbol": m, "interval": "15m", "from_ms": str(start), "to_ms": str(t)})
+            new = [(int(c["t"]), float(c["c"])) for c in (r.get("candles") or []) if c["t"] + BAR_MS <= t]
+            self._ucache[m] = (have + [x for x in new if not have or x[0] > have[-1][0]])[-N_BARS:]
+        return {m: self._ucache[m] for m in members if self._ucache.get(m)}
 
     def _funding(self, sym: str) -> list[dict]:
         p = self.d / "market" / "funding" / f"{sym}.jsonl"
@@ -340,7 +405,8 @@ class RiskShadow:
         closes = {s: self._closes(s, t) for s in syms}
         pnls = [x["realized_usdt"] for x in sorted(self.api.closed_trades(), key=lambda x: x.get("exit_ms") or 0)
                 if x.get("realized_usdt") is not None][-500:]
-        res = compute(poss, closes, ex.get("equity"), pnls, {p["symbol"]: self._funding(p["symbol"]) for p in poss})
+        res = compute(poss, closes, ex.get("equity"), pnls, {p["symbol"]: self._funding(p["symbol"]) for p in poss},
+                      universe=self._universe(t))
         doc = {"at_ms": t, "bar_close_ms": (t // BAR_MS) * BAR_MS, "equity": ex.get("equity"), **res,
                "note": "GÖLGE: karar yolu (emir, risk motoru, politika) bu çıktıyı okumaz"}
         self.out.mkdir(parents=True, exist_ok=True)

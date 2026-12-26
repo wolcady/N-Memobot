@@ -723,12 +723,12 @@
    },
    {
     "id": "RISK-006",
-    "task": "BTC/ETH beta, funding, tasfiye mesafesi ve stres (gölge)",
+    "task": "BTC/ETH/piyasa endeksi betası, funding, tasfiye mesafesi ve stres (gölge)",
     "kind": "YENİ",
     "status": "YAZILDI (test, gölge)",
     "branch": "n7-kesinti-risk",
     "tests": "tests/test_risk_shadow.py",
-    "note": "risk/shadow.py (statlib SM14-17/SM25 kullanılır, ikinci motor yok); varsayılan KAPALI (settings/risk_shadow.json, yalnız kullanıcı UI); açıkken UI süreci her 15m kapanışında data/risk/shadow_*; karar yolu OKUMAZ; eksik veri UNRATED; UI Risk › Risk gölge ölçümleri; funding aralığı kayıtlardan; tasfiye fiyatı execution.json liq_px (Risk formülü, gerçek kademe; yoksa None); stres BTC ±%5/10/20 beta yayılımı + korelasyon-1 %10"
+    "note": "risk/shadow.py (statlib SM14-17/SM25 kullanılır, ikinci motor yok); varsayılan KAPALI (settings/risk_shadow.json, yalnız kullanıcı UI); açıkken UI süreci her 15m kapanışında data/risk/shadow_*; karar yolu OKUMAZ; eksik veri UNRATED; UI Risk › Risk gölge ölçümleri; funding aralığı kayıtlardan; tasfiye fiyatı execution.json liq_px (Risk formülü, gerçek kademe; yoksa None); stres BTC ±%5/10/20 beta yayılımı + korelasyon-1 %10; 26.12 kullanıcı isteği: evren (ilk 100) eşit ağırlıklı 15m piyasa endeksi (üyelerin <%80'i olan çubuk atlanır, artımlı mum çekimi) + endeks betası; stres BTC/ETH/endeks şokları"
    }
   ]
  },

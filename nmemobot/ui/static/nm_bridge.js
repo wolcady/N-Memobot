@@ -820,7 +820,7 @@ function riskShadowHtml(V){
   const on=!!(V.settings&&V.settings.enabled), L=V.latest||{}, pct=x=>x==null?'—':'%'+fmt(x,2);
   const un=o=>!o?'—':o.status&&o.status!=='OK'&&o.status!=='PARTIAL'?'<span class="pill off">'+esc(o.status)+'</span> <span class="mut" style="font-size:11px">'+esc(o.why||(o.missing||[]).join(', ')||'')+'</span>':null;
   let h='<div class="panel"><h3>RİSK GÖLGE ÖLÇÜMLERİ <span class="livetag">CANLI</span> <span class="pill '+(on?'warn':'off')+'">'+(on?'GÖLGE AÇIK':'KAPALI')+'</span>'+(V.error?' <span class="pill bad">'+esc(V.error)+'</span>':'')+'</h3>'+
-    '<p class="mut" style="font-size:11.5px">RISK-001 kovaryans (klasik / EWMA / Ledoit-Wolf) · RISK-004 Monte Carlo + block bootstrap · RISK-006 BTC/ETH beta, funding, tasfiye mesafesi, stres. Emir, risk motoru ve genişletilmiş politika bu ölçümleri OKUMAZ. Açıkken her 15m kapanışında hesaplanır; eksik veri UNRATED.</p>'+
+    '<p class="mut" style="font-size:11.5px">RISK-001 kovaryans (klasik / EWMA / Ledoit-Wolf) · RISK-004 Monte Carlo + block bootstrap · RISK-006 BTC/ETH/piyasa endeksi betası, funding, tasfiye mesafesi, stres (BTC, ETH, endeks şokları). Emir, risk motoru ve genişletilmiş politika bu ölçümleri OKUMAZ. Açıkken her 15m kapanışında hesaplanır; eksik veri UNRATED.</p>'+
     inRow('Gölge ölçüm','kapalı (varsayılan) · açık = her 15m kapanışında hesapla, kaydet',boolIn('nmS_enabled',on))+
     '<button class="btn" onclick="nmSaveShadow()">Gölge ölçümü kaydet (gerçek)</button> <button class="btn ghost" onclick="nmRunShadow()">Şimdi hesapla</button><div id="nmSMsg" style="margin-top:8px"></div>';
   if(!L.at_ms) return h+'<p class="mut" style="font-size:12px">VERİ YOK — henüz ölçüm yok.</p></div>';
@@ -836,7 +836,9 @@ function riskShadowHtml(V){
     Object.keys(est).map(k=>'<tr><td>'+esc(k)+(k==='ledoit_wolf'&&cv.shrinkage!=null?' (büzülme '+fmt(cv.shrinkage,3)+')':'')+'</td><td>'+(est[k].status==='OK'?pct(est[k].portfolio_sigma_1d_pct):'—')+'</td><td>'+(est[k].status==='OK'?pct(est[k].var95_param_1d_pct):'—')+'</td></tr>').join('')+'</tbody></table>'+
     '<p class="mut" style="font-size:11px">'+esc(cv.n)+' ortak 15m mum · '+esc((cv.symbols||[]).join(', '))+'</p>');
   const bp=bt.portfolio||{};
-  h+='<h4 style="margin:10px 0 4px">Beta maruziyeti</h4>'+(un(bt)||['BTCUSDT','ETHUSDT'].map(m=>'<div class="togglerow"><span>'+m+' beta ağırlıklı</span><span class="num">'+(bp[m]&&bp[m].status?esc(bp[m].status):bp[m]?fmtUsd(bp[m].beta_exposure_usdt)+' · '+pct(bp[m].beta_exposure_pct):'—')+'</span></div>').join(''));
+  const ix=L.index||{}, FL={BTCUSDT:'BTC',ETHUSDT:'ETH',INDEX:'Piyasa endeksi'};
+  h+='<h4 style="margin:10px 0 4px">Beta maruziyeti</h4>'+(un(bt)||['BTCUSDT','ETHUSDT','INDEX'].map(m=>'<div class="togglerow"><span>'+FL[m]+' beta ağırlıklı</span><span class="num">'+(bp[m]&&bp[m].status?esc(bp[m].status):bp[m]?fmtUsd(bp[m].beta_exposure_usdt)+' · '+pct(bp[m].beta_exposure_pct):'—')+'</span></div>').join('')+
+    '<p class="mut" style="font-size:11px">Endeks: taranan evrenin eşit ağırlıklı 15m getirisi · '+(ix.status==='OK'?esc(ix.members)+' üye, '+esc(ix.bars)+' çubuk (üyelerin <%80\'i olan '+esc(ix.dropped_bars)+' çubuk atlandı)':esc(ix.status||'—')+' '+esc(ix.why||''))+'</p>');
   h+='<h4 style="margin:10px 0 4px">Stres senaryoları</h4><table class="newstable" style="font-size:11.5px"><thead><tr><th>Senaryo</th><th>K/Z</th><th>% özsermaye</th><th>Tasfiye</th></tr></thead><tbody>'+
     (sx.scenarios||[]).map(r=>'<tr><td>'+esc(r.scenario)+'</td><td>'+fmtUsd(r.pnl_usdt)+'</td><td>'+pct(r.pnl_pct)+'</td><td>'+(r.liquidated==null?'—':r.liquidated.length?'<span class="pill bad">'+esc(r.liquidated.join(', '))+'</span>':'yok')+'</td></tr>').join('')+'</tbody></table>'+
     '<p class="mut" style="font-size:11px">'+esc(sx.method||'')+(sx.beta_unknown&&sx.beta_unknown.length?' · beta bilinmiyor: '+esc(sx.beta_unknown.join(', ')):'')+' · ölçüm '+when(L.at_ms)+'</p>';

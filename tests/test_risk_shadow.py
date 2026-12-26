@@ -49,6 +49,43 @@ def test_compute_full_and_consistent():
     sc = {x["scenario"]: x for x in r["stress"]["scenarios"]}
     assert sc["BTC -20%"]["pnl_usdt"] < 0 and sc["BTC -20%"]["liquidated"] == ["SOLUSDT"]   # 1,5 x %20 = %30 -> tasfiye
     assert sc["hepsi aleyhine 10% (korelasyon 1)"]["pnl_usdt"] == pytest.approx(-90.0)
+    assert r["index"]["status"] == "UNRATED" and r["beta"]["portfolio"]["INDEX"]["status"] == "UNRATED"   # evren verilmedi
+    assert {"ETH -10%", "BTC +5%"} <= set(sc) and not any(k.startswith("Endeks") for k in sc)
+
+
+def _universe(n=900, members=30, seed=5):
+    """Ortak piyasa faktörü + üye başına gürültü; endeks betası ~ üye betası."""
+    rng = np.random.default_rng(seed)
+    t0 = 1_700_000_000_000 // BAR * BAR
+    mkt = rng.normal(0, 0.004, n)
+    out = {}
+    for j in range(members):
+        r = 1.0 * mkt + rng.normal(0, 0.003, n)
+        out[f"C{j:02d}USDT"] = [(t0 + i * BAR, float(x)) for i, x in enumerate(10 * np.exp(np.cumsum(r)))]
+    return out, mkt, t0
+
+
+def test_market_index_beta_and_shocks():
+    uni, mkt, t0 = _universe()
+    idx = S.market_index(uni)
+    assert idx["status"] == "OK" and idx["members"] == 30 and idx["bars"] == 899 and idx["dropped_bars"] == 0
+    # eksik üyeli çubuk: 10 üyede aynı çubuk yok -> 20/30 < %80 -> o çubuk (ve sonraki getiri) endekse girmez
+    holed = {k: [x for x in v if not (k < "C10" and x[0] == t0 + 500 * BAR)] for k, v in uni.items()}
+    h = S.market_index(holed)
+    assert h["bars"] == 897 and h["dropped_bars"] == 2 and t0 + 500 * BAR not in h["rets"]
+    assert S.market_index(dict(list(uni.items())[:5]))["status"] == "UNRATED"           # < 20 üye
+    # pozisyon: endekse 2x bağlı bir coin
+    sym = [(t0 + i * BAR, float(x)) for i, x in enumerate(50 * np.exp(np.cumsum(2 * mkt + np.random.default_rng(9).normal(0, 0.002, len(mkt)))))]
+    cl = {**_closes(), "ALTUSDT": sym}
+    cl["BTCUSDT"] = [(t0 + i * BAR, c) for i, (_, c) in enumerate(cl["BTCUSDT"])]
+    cl["ETHUSDT"] = [(t0 + i * BAR, c) for i, (_, c) in enumerate(cl["ETHUSDT"])]
+    pos = [{"symbol": "ALTUSDT", "side": 1, "notional": 500.0}]
+    r = S.compute(pos, cl, 1000.0, [], {}, universe=uni)
+    b = r["beta"]["symbols"]["ALTUSDT"]["INDEX"]["beta"]
+    assert 1.6 < b < 2.4 and r["beta"]["portfolio"]["INDEX"]["beta_exposure_usdt"] == pytest.approx(500 * b)
+    sc = {x["scenario"]: x for x in r["stress"]["scenarios"]}
+    assert sc["Endeks -10%"]["pnl_usdt"] == pytest.approx(-500 * b * 0.10) and sc["Endeks -10%"]["factor"] == "INDEX"
+    assert {"ETH -20%", "BTC -20%"} <= set(sc)
 
 
 def test_missing_data_is_unrated_not_zero():
@@ -88,12 +125,19 @@ def test_settings_default_off_and_runner(tmp_path):
         def closed_trades(self):
             return []
 
+        def feeds(self):
+            return [{"_stale": False, "symbols": {"BTCUSDT": {}, "ETHUSDT": {}, "SOLUSDT": {}}}]
+
     now = cl["BTCUSDT"][-1][0] + BAR + 50_000
     rs = S.RiskShadow(tmp_path, FakeApi(), clock=lambda: now)
     assert rs.run_once() == {"ran": False, "note": "kapalı (Risk › Risk gölge ölçümleri)"} and not rs.due()
     assert rs.run_once(force=True)["ran"] is True                     # elle "şimdi hesapla" kapalıyken de
     lat = rs.latest()
     assert lat["status"] == "OK" and lat["positions"][0]["side"] == 1 and "GÖLGE" in lat["note"]
+    assert lat["index"]["status"] == "UNRATED" and set(rs._ucache) == {"BTCUSDT", "ETHUSDT", "SOLUSDT"}   # 3 üye < 20
+    n0 = len(rs._ucache["BTCUSDT"])
+    rs.run_once(force=True)                                           # artımlı: yeni çubuk yoksa aynı
+    assert len(rs._ucache["BTCUSDT"]) == n0
     S.save_settings(tmp_path, True, by="KULLANICI:test")
     rs.last_bar = None
     assert rs.due() and S.read_settings(tmp_path)["history"][-1]["enabled"] is True
