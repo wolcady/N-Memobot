@@ -433,7 +433,9 @@ def test_node_config_shards():
     c0, c2 = build_node_config(s, 0), build_node_config(s, 2)
     assert str(c0.trader_id) == "NMEMOBOT-001" and str(c2.trader_id) == "NMEMOBOT-003"
     assert c0.exec_clients and not c2.exec_clients
-    assert len(c0.actors) == 2 and len(c2.actors) == 1                 # ek veriler yalnız ana süreçte
+    p0 = [a.actor_path for a in c0.actors]
+    assert p0[:2] == ["nmemobot.data.market_data:MarketData", "nmemobot.data.market_extras:MarketExtras"]
+    assert len(c2.actors) == 1               # ek veriler + strateji çalıştırıcıları yalnız ana süreçte
     md2 = c2.actors[0].config
     assert md2["shard_index"] == 2 and md2["shard_count"] == 4 and md2["status_path"].endswith("feed_s2.json")
     assert shard_trader_id("AB-001", 3) == "AB-004"

@@ -28,7 +28,7 @@ orders:
   execution:                       # limitler: data/settings/risk_limits.json (UI / 'limit' komutu, yukarı-aşağı)
     risk_import_from: "C:/Bots/Memobot-Kripto/data/risk_limits.json"   # ilk açılışta kayıtlı ayarların aynen aktarılır
     strategy_import_from: "C:/Bots/Memobot-Kripto/data/strategy_settings.json"   # strateji ayarların (aynen)
-    strategies_enabled: false      # stratejiler Demo'da işlem açsın mı (ROUND_TRIP PASS sonrası açılır)
+    strategies_enabled: true       # 26.12: RT-002 PASS -> S20 Demo (kullanıcı 25.12 onayı "yap yap")
     strategies_allowed: [S20_SUPERTREND]   # Demo izin listesi (kullanıcı onayıyla genişler)
     brackets:                      # bakım marjı kademeleri (tasfiye tamponu); kaynağı yazılı olmalı
       _source: "KONSERVATIF VARSAYIM (Binance tablosu değil): BTC/ETH eski bot 2026-11-23; diğerleri mmr 0.05, 2026-12-25. Gerçek kademeler Demo leverageBracket ile N3-06"
