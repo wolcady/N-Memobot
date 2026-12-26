@@ -437,3 +437,19 @@ def test_node_config_shards():
     md2 = c2.actors[0].config
     assert md2["shard_index"] == 2 and md2["shard_count"] == 4 and md2["status_path"].endswith("feed_s2.json")
     assert shard_trader_id("AB-001", 3) == "AB-004"
+
+
+def test_loop_lag_is_real_stall_not_timer_drift(actor, monkeypatch):
+    """26.12: zamanlayıcının birikimli kayması (now - ts_event) döngü gecikmesi sayılmaz; iki tik arası süre - 1 sn sayılır."""
+    import nmemobot.actors.market_data as md
+    t = iter([0, 1_000_000_000, 2_600_000_000])
+    monkeypatch.setattr(md.time, "perf_counter_ns", lambda: next(t))
+
+    class Ev:
+        ts_event = actor.clock.timestamp_ns() - 5_000_000_000   # 5 sn eski plan zamanı (kayma)
+    lags = []
+    for _ in range(3):
+        actor._on_tick(Ev())
+        lags.append(round(actor._last_loop_lag_ms))
+    assert lags == [0, 0, 600]
+    assert actor._timer_drift_ms >= 5000

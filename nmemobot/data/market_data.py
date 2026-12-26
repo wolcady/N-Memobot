@@ -160,6 +160,8 @@ class MarketData(Actor):
         self._recon_q: deque = deque()          # (vade ns, sembol, kova açılışı ns, mum hacmi ham, kapanış ns)
         self._ticks = 0
         self._last_loop_lag_ms = 0.0
+        self._prev_tick_pc: int | None = None   # döngü gecikmesi: iki tik arası gerçek süre - 1 sn
+        self._timer_drift_ms = 0.0              # bilgi: ts_event (planlanan) birikimli kayma; gecikme değildir
         self._proc = None
         self.res = {"rss_mb": None, "cpu_pct": None}
         self._status_path = Path(config.status_path)
@@ -370,7 +372,12 @@ class MarketData(Actor):
     # ================================================================== zamanlayıcı
     def _on_tick(self, event) -> None:
         now = self.clock.timestamp_ns()
-        lag = max(0.0, (now - event.ts_event) / MS)
+        # N1 düzeltme 26.12: (now - ts_event) Nautilus zamanlayıcısının birikimli kaymasını ölçüyordu (20 sa'te ~3,4 sn,
+        # doğrusal artış; tik sayısı dakikada 60 kaldı). Gerçek döngü takılması = iki tik arası süre - aralık.
+        pc = time.perf_counter_ns()
+        lag = 0.0 if self._prev_tick_pc is None else max(0.0, (pc - self._prev_tick_pc) / MS - 1000.0)
+        self._prev_tick_pc = pc
+        self._timer_drift_ms = max(0.0, (now - event.ts_event) / MS)
         self._loop_lag.add(lag)
         self._last_loop_lag_ms = lag
         self._ticks += 1
@@ -700,6 +707,7 @@ class MarketData(Actor):
             "universe": {**self.universe_state, "members": len(self.members), "subscribed": len(self.syms),
                          "sub_queue": len(self._sub_q), "warmup_queue": len(self._warm_q)},
             "clock_offset_ms": self.offset_ms, "loop_lag_last_ms": round(self._last_loop_lag_ms, 1),
+            "timer_drift_ms": round(self._timer_drift_ms, 1),
             "resources": self.res, "counts": dict(self._counts),
             "recon_match_pct": (round(self._counts["recon_match"] / self._counts["recon_total"] * 100, 3)
                                 if self._counts["recon_total"] else None),
