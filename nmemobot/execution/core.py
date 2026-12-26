@@ -224,6 +224,8 @@ class ExecutionCoreConfig(StrategyConfig, frozen=True):
     fetch_brackets: bool = False                 # canlı node'da True (Demo leverageBracket); testlerde ağ yok
     manage_contingent_orders: bool = True        # OUO: stop ya da hedef dolunca diğeri iptal
     repo_tests_path: str = "config/demo_tests.yaml"
+    margin_mode: str | None = None               # canlı: ISOLATED (eski bot); None = hizalama yok (backtest/test)
+    auto_align: bool = False
 
 
 from nmemobot.execution.groups import GroupMixin  # noqa: E402
@@ -272,6 +274,7 @@ class ExecutionCore(GroupMixin, Strategy):
         self._protect: dict[str, dict] = {}           # giriş emri kimliği -> koruma tanımı (giriş dolunca gönderilir)
         self._stop_replacing: dict[str, tuple[str, str]] = {}   # sembol -> (eski stop, yeni stop): iptal-yeniden gönder
         self._stop_last_ns: dict[str, int] = {}
+        self._aligned: dict[str, tuple] = {}         # sembol -> (marjin türü, kaldıraç) bu oturumda doğrulandı
         self._external_seen: set[str] = set()
         self._started_ns = 0
         from nmemobot.news.gate import NewsGate
@@ -356,6 +359,32 @@ class ExecutionCore(GroupMixin, Strategy):
         """Önce Binance'in gerçek kademeleri (Demo leverageBracket), yoksa config'teki kaynaklı varsayım."""
         live = getattr(self, "brackets_live", None) or {}
         return live.get(symbol) or self.brackets.get(symbol) or self.brackets.get("*")
+
+    def _ensure_margin(self, symbol: str, iid) -> str | None:
+        """Eski bot auto_align: girişten önce, pozisyon yokken coinin marjin türü + kaldıracı kullanıcı ayarına
+        (margin_mode, risk limitlerindeki kaldıraç) getirilir.  Oturumda bir kez; başarısızsa giriş yok."""
+        if not self.config.margin_mode or self.limits is None:
+            return None
+        lev = int(self.limits["leverage"])
+        want = (self.config.margin_mode, lev)
+        if self._aligned.get(symbol) == want:
+            return None
+        if not self.config.auto_align:
+            return "MARGIN_ALIGN_OFF: marjin türü/kaldıraç hizalama kapalı"
+        if self.cache.positions_open(instrument_id=iid):
+            return None                                 # açık pozisyonda değiştirilemez (zaten yeni giriş olmaz)
+        key, sec = os.environ.get("BINANCE_DEMO_API_KEY"), os.environ.get("BINANCE_DEMO_API_SECRET")
+        if not key or not sec:
+            return "MARGIN_ALIGN_FAILED: Demo anahtarı yok"
+        from nmemobot.data.binance_rest import BinanceRest
+        from nmemobot.execution.margin import align_symbol
+        ok, notes = align_symbol(BinanceRest("DEMO", timeout_s=3.0), key, sec, symbol, *want)
+        self._ledger({"t": "margin_align", "s": symbol, "ok": ok, "want": list(want), "notes": notes})
+        if not ok:
+            return "MARGIN_ALIGN_FAILED: " + "; ".join(notes)
+        self._aligned[symbol] = want
+        self.log.info(f"[MARJİN] {symbol}: {'; '.join(notes)}")
+        return None
 
     def _fetch_brackets_bg(self) -> None:
         """N3-06: gerçek bakım marjı kademeleri arka planda (olay döngüsü beklemez); hata -> config varsayımı kalır."""
@@ -886,6 +915,9 @@ class ExecutionCore(GroupMixin, Strategy):
                                   "after": (pr["metrics"].get("after") or {}).get("es_pct")})
                 if pr["block"]:
                     raise IntentRejected(f"Risk politikası: {', '.join(pr['block'])}")
+            why = self._ensure_margin(it.symbol, iid)
+            if why:
+                raise IntentRejected(why)
             long_ = it.side == "LONG"
             tick = inst.price_increment.as_decimal()
             sl = round_price(it.stop_price, tick, side_up=not long_)      # LONG stop aşağı, SHORT stop yukarı

@@ -192,7 +192,7 @@ def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
             config_path="nmemobot.execution.core:ExecutionCoreConfig",
             config={"data_dir": str(settings.paths.data_dir), "risk_import_from": ex.risk_import_from,
                     "brackets_json": json.dumps(ex.brackets) if ex.brackets else None, "order_id_tag": "001",
-                    "fetch_brackets": True,
+                    "fetch_brackets": True, "margin_mode": ex.margin_mode, "auto_align": ex.auto_align,
                     # 26.12: yeniden başlatmada kendi pozisyonlarımız EXTERNAL sayılıyordu (takip/çıkış yönetilmiyordu) ->
                     # yalnız defterimize göre bizim açtığımız coinler sahiplenilir; elle açılan dış pozisyon dış kalır
                     "external_order_claims": [f"{s}-PERP.BINANCE" for s in sorted(owned_positions(settings.paths.data_dir))]},

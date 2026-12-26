@@ -99,6 +99,8 @@ class ExecutionSettings:
     strategies_enabled: bool = False         # StrategyHost (stratejiler Demo'da işlem açar); ROUND_TRIP sonrası açılır
     strategies_allowed: tuple = ()           # Demo izin listesi (boş = hiçbiri); kullanıcı onayıyla genişler
     brackets: dict = field(default_factory=dict)   # bakım marjı kademeleri {"SEMBOL"|"*": [...], "_source": "..."}
+    margin_mode: str = "ISOLATED"            # eski bot risk_cfg.margin_mode varsayılanı
+    auto_align: bool = True                  # eski bot testnet_prefs.json auto_align (kullanıcı onayı: true)
 
 
 @dataclass(frozen=True)
@@ -288,7 +290,11 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
                            strategy_import_from=ex_raw.pop("strategy_import_from", None),
                            strategies_enabled=bool(ex_raw.pop("strategies_enabled", False)),
                            strategies_allowed=tuple(ex_raw.pop("strategies_allowed", None) or ()),
-                           brackets=dict(ex_raw.pop("brackets", None) or {}))
+                           brackets=dict(ex_raw.pop("brackets", None) or {}),
+                           margin_mode=str(ex_raw.pop("margin_mode", "ISOLATED")).upper(),
+                           auto_align=bool(ex_raw.pop("auto_align", True)))
+    if ex.margin_mode not in ("ISOLATED", "CROSS", "CROSSED"):
+        raise SettingsError("orders.execution.margin_mode ISOLATED ya da CROSS olmalı")
     _no_leftovers(ex_raw, "orders.execution")
     for k, v in ex.brackets.items():
         if k.startswith("_"):

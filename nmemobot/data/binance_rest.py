@@ -1,7 +1,7 @@
 """Küçük, anahtarsız Binance USD-M REST istemcisi (yalnız herkese açık uçlar; urllib, standart kütüphane).
 
 Nautilus'un istemcisinin vermediği uçlar için: 24 saatlik ticker (evren), sunucu saati (saat farkı),
-premiumIndex (K1 fiyat farkı), open interest, funding geçmişi.  İmzalı uç YOK; anahtar burada hiç kullanılmaz.
+premiumIndex (K1 fiyat farkı), open interest, funding geçmişi.  İmzalı uçlar yalnız DEMO (get_signed): kademeler, marjin türü/kaldıraç hizalama.
 Ağırlık başlığı (X-MBX-USED-WEIGHT-1M) izlenir; sınırın %70'i aşılırsa istek bekletilir.
 Hata durumunda istisna fırlatır; çağıran 'veri yok' olarak işler (uydurma değer yok).
 """
@@ -20,7 +20,7 @@ WEIGHT_SOFT = int(WEIGHT_LIMIT_1M * 0.7)
 
 
 class RestError(RuntimeError):
-    pass
+    code: int | None = None
 
 
 class BinanceRest:
@@ -37,8 +37,9 @@ class BinanceRest:
         self.used_weight = 0
         self._weight_at = 0.0
 
-    def get_signed(self, path: str, api_key: str, api_secret: str, params: dict | None = None):
-        """İmzalı GET (HMAC-SHA256).  Yalnız DEMO ortamında kullanılır (exec ortamı kilitli); anahtar günlüğe yazılmaz."""
+    def get_signed(self, path: str, api_key: str, api_secret: str, params: dict | None = None, method: str = "GET"):
+        """İmzalı GET/POST (HMAC-SHA256).  Yalnız DEMO ortamında (exec ortamı kilitli); anahtar günlüğe yazılmaz.
+        Binance hata gövdesindeki kod RestError.code'a konur (ör. -4046 'zaten bu marjin türü')."""
         import hashlib
         import hmac
         if self.environment != "DEMO":
@@ -48,13 +49,20 @@ class BinanceRest:
         q["recvWindow"] = 10000
         qs = urllib.parse.urlencode(q)
         sig = hmac.new(api_secret.encode(), qs.encode(), hashlib.sha256).hexdigest()
-        req = urllib.request.Request(f"{self.base}{path}?{qs}&signature={sig}",
+        req = urllib.request.Request(f"{self.base}{path}?{qs}&signature={sig}", method=method,
                                      headers={"User-Agent": "N-Memobot/0", "X-MBX-APIKEY": api_key})
         try:
             with self._open(req, timeout=self.timeout_s) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
-            raise RestError(f"{path}: HTTP {e.code}") from e
+            code = None
+            try:
+                code = int(json.loads(e.read() or b"{}").get("code"))
+            except (ValueError, TypeError, AttributeError, OSError):
+                pass
+            err = RestError(f"{path}: HTTP {e.code}" + (f" ({code})" if code is not None else ""))
+            err.code = code
+            raise err from e
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
             raise RestError(f"{path}: {type(e).__name__}") from e
 
