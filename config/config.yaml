@@ -24,7 +24,7 @@ binance:
 orders:
   # N0'da emir YOK: strateji kaydı yapılmaz ve RiskEngine açılışta HALTED'a alınır (her emir reddedilir).
   # Emir yolu N2'de, ayrı görev ve onayla açılır.
-  enabled: false
+  enabled: true                    # 26.12 N2-03: ROUND_TRIP için açıldı (kullanıcı 25.12 önceden onayladı)
   execution:                       # limitler: data/settings/risk_limits.json (UI / 'limit' komutu, yukarı-aşağı)
     risk_import_from: "C:/Bots/Memobot-Kripto/data/risk_limits.json"   # ilk açılışta kayıtlı ayarların aynen aktarılır
     strategy_import_from: "C:/Bots/Memobot-Kripto/data/strategy_settings.json"   # strateji ayarların (aynen)
