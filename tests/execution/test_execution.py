@@ -375,3 +375,31 @@ def test_protection_resized_on_partial_fill(tmp_path):
     live = [o for o in eng.cache.orders_open() if o.order_type == OrderType.STOP_MARKET]
     assert len(live) == 1 and live[0].quantity == pos.quantity and float(live[0].trigger_price) == 49500.0
     assert [r for r in ledger if r["t"] == "protection_resized"]
+
+
+def test_stop_not_moved_to_wrong_side_of_mark(tmp_path):
+    """26.12 Demo: fiyat başabaşa dönünce takip stopu piyasanın yanlış tarafına konuyordu; Binance -2021 ile
+    reddediyor, bot 5 sn'de bir yeniden deniyordu (52 red).  Artık emir hiç gönderilmez."""
+    def act(s):
+        s._mark["BTCUSDT"] = D("49790")                       # LONG: stop mark'ın ÜSTÜNE konamaz
+        a = s.update_stop("BTCUSDT", D("49800"), "TAKIP:BREAKEVEN")
+        b = s.update_stop("BTCUSDT", D("49700"), "TAKIP:BREAKEVEN")   # mark'ın altı: geçerli
+        return a, b
+    acts = [(1, "e", lambda s: s.submit_entry(intent())), (8, "u", act)]
+    eng, s, out, ledger = run_engine(tmp_path, acts, [50000.0] * 30)
+    assert out["u"] == (False, True)
+    live = [o for o in eng.cache.orders_open() if o.order_type == OrderType.STOP_MARKET]
+    assert len(live) == 1 and float(live[0].trigger_price) == 49700.0
+
+
+def test_rejected_stop_update_backs_off(tmp_path):
+    """Reddedilen stop sonrası o sembolde 60 sn beklenir (istek sağanağı yok)."""
+    def fail_then_retry(s):
+        s._stop_replace_event("O-yok", False)                 # red benzeri: bekleme kurulur
+        return s.update_stop("BTCUSDT", D("49800"), "TAKIP:BREAKEVEN")
+    acts = [(1, "e", lambda s: s.submit_entry(intent())),
+            (8, "x", lambda s: s._stop_fail_until.__setitem__("BTCUSDT", s.clock.timestamp_ns() + 60_000_000_000)),
+            (9, "u", lambda s: s.update_stop("BTCUSDT", D("49800"), "TAKIP:BREAKEVEN"))]
+    eng, s, out, ledger = run_engine(tmp_path, acts, [50000.0] * 30)
+    assert out["u"] is False
+    assert len([o for o in eng.cache.orders() if o.order_type == OrderType.STOP_MARKET]) == 1

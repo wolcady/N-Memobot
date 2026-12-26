@@ -282,3 +282,11 @@ Kararsızlar (kesinti testleri, sabah kontrolü, sıradaki quant işi) kullanıc
 - KULLANICIDAN: toplam RAM (.wslconfig bellek sınırı), WSL kurulumu, Demo anahtarlarının Linux tarafına girilmesi.
 - AÇIK SORU: geçmiş veri indirmesi (gecmis indir) başlatıldı mı? data/ altında katalog/arşiv yok; archive_dir null
   (G: arşivi ayarlıysa göremiyorum). Backtest/Optuna sonuçları buna bağlı.
+
+## 26.12 17:30 — takip stopu -2021 düzeltmesi (dal: n2-stop-tetik)
+- Demo bulgusu: fiyat başabaş seviyesine dönünce takip stopu piyasanın yanlış tarafına konuyordu; Binance -2021
+  ("Order would immediately trigger") ile reddediyor, bot 5 sn'de bir yeniden deniyordu (bugün 52 red, JASMYUSDT'de
+  sağanak). Pozisyon korumasız kalmadı (eski stop yerinde kalıyor) ama gereksiz istek yağıyordu.
+- Düzeltme: son mark fiyatı saklanır; yeni stop piyasanın yanlış tarafındaysa emir hiç gönderilmez. Red olursa o
+  sembolde 60 sn beklenir. İki test eklendi.
+- Ayrıca: bekçi arayüzü de açar (ui.autostart) — 17:05'te çalıştığı doğrulandı.

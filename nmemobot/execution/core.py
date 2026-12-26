@@ -38,6 +38,7 @@ PENDING_DIR = "pending"        # N2-09 Manuel Teyit: onay bekleyen niyetler
 APPROVE_DIR = "approve"
 STOP_STEP_PCT = 0.05            # takip stopu: en az %0,05 iyileşme (başabaş hariç)
 STOP_MIN_INTERVAL_S = 5         # sembol başına en sık 5 sn'de bir değiştirme
+STOP_FAIL_BACKOFF_S = 60        # reddedilen stop sonrası o sembolde bekleme (Binance -2021 sağanağı olmasın)
 PROTECT_GRACE_S = 30           # N2-04: kendi pozisyonumuz bu süreden uzun korumasız kalırsa kapatılır          # ROUND_TRIP: giriş dolduktan sonra bu kadar bekle, sonra elle kapat
 
 
@@ -274,6 +275,8 @@ class ExecutionCore(GroupMixin, Strategy):
         self._protect: dict[str, dict] = {}           # giriş emri kimliği -> koruma tanımı (giriş dolunca gönderilir)
         self._stop_replacing: dict[str, tuple[str, str]] = {}   # sembol -> (eski stop, yeni stop): iptal-yeniden gönder
         self._stop_last_ns: dict[str, int] = {}
+        self._mark: dict[str, Decimal] = {}             # son mark fiyatı (stop anında tetiklenir mi kontrolü)
+        self._stop_fail_until: dict[str, int] = {}      # reddedilen stop sonrası sembol başına bekleme
         self._aligned: dict[str, tuple] = {}         # sembol -> (marjin türü, kaldıraç) bu oturumda doğrulandı
         self._external_seen: set[str] = set()
         self._started_ns = 0
@@ -665,6 +668,15 @@ class ExecutionCore(GroupMixin, Strategy):
         new = round_price(new_stop, inst.price_increment.as_decimal(), side_up=not long_)
         if (long_ and new <= cur) or (not long_ and new >= cur):
             return False                                          # gevşetme yok
+        # Binance -2021 "Order would immediately trigger": piyasanın yanlış tarafına stop konulmaz.  Fiyat başabaş
+        # seviyesine geri döndüğünde takip stopu bunu saniyede bir deniyor ve her seferinde reddediliyordu.
+        mark = self._mark.get(symbol)
+        if mark is not None:
+            tick = inst.price_increment.as_decimal()
+            if (long_ and new > mark - tick) or (not long_ and new < mark + tick):
+                return False
+        if self.clock.timestamp_ns() < self._stop_fail_until.get(symbol, 0):
+            return False                                          # son deneme reddedildi: bekle (istek sağanağı yok)
         if symbol in self._stop_replacing:
             return False                                          # önceki değiştirme sürüyor
         # Binance'e her değiştirme 2 istek: en az STOP_STEP_PCT iyileşme ve sembol başına STOP_MIN_INTERVAL_S aralık
@@ -726,6 +738,7 @@ class ExecutionCore(GroupMixin, Strategy):
                 continue
             self._stop_replacing.pop(sym)
             if accepted:
+                self._stop_fail_until.pop(sym, None)
                 o = self.cache.order(ClientOrderId(new_id))
                 if o is not None:                          # yeni stop dışındaki tüm stoplar iptal (tek stop kalır)
                     for x in self.cache.orders_open(instrument_id=o.instrument_id):
@@ -733,7 +746,9 @@ class ExecutionCore(GroupMixin, Strategy):
                                 and x.order_type == OrderType.STOP_MARKET and not x.is_pending_cancel):
                             self.cancel_order(x)
             else:
-                self._ledger({"t": "stop_update_failed", "s": sym, "order": new_id})
+                self._stop_fail_until[sym] = self.clock.timestamp_ns() + STOP_FAIL_BACKOFF_S * 1_000_000_000
+                self._ledger({"t": "stop_update_failed", "s": sym, "order": new_id,
+                              "bekleme_s": STOP_FAIL_BACKOFF_S})
             return
 
     def on_order_accepted(self, event) -> None:
@@ -1157,6 +1172,7 @@ class ExecutionCore(GroupMixin, Strategy):
         if not isinstance(data, BinanceFuturesMarkPriceUpdate):
             return
         sym = data.instrument_id.symbol.value.removesuffix("-PERP")
+        self._mark[sym] = Decimal(str(data.mark))
         st = self.trail_state.get(sym)
         if st is None:
             return
@@ -1213,6 +1229,7 @@ class ExecutionCore(GroupMixin, Strategy):
         why = self.close_reason(event)
         self._trailed.discard(sym)
         self._stop_replacing.pop(sym, None)
+        self._stop_fail_until.pop(sym, None)
         self.trail_state.pop(sym, None)
         self._entry_meta.pop(sym, None)
         net = float(event.realized_pnl.as_decimal()) if event.realized_pnl is not None else None
