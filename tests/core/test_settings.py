@@ -18,7 +18,7 @@ def test_repo_config_is_valid():
     assert s.binance.exec_environment == "DEMO"
     assert s.binance.data_environment == "MAINNET"          # K1 önerisi
     assert s.binance.instrument_ids == ("BTCUSDT-PERP.BINANCE", "ETHUSDT-PERP.BINANCE")
-    assert s.orders_enabled is False
+    assert isinstance(s.orders_enabled, bool)     # 26.12: Demo emir yolu açıldı (N2-03); kapalı yol test_node'da
     assert s.market_data.timeframes_min == (15, 60, 240) and s.market_data.universe_size == 100
 
 

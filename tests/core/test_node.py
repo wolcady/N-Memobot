@@ -15,7 +15,7 @@ BASE = yaml.safe_load(DEFAULT_CONFIG.read_text(encoding="utf-8"))
 
 @pytest.fixture
 def settings(tmp_path):
-    r = deep_merge(copy.deepcopy(BASE), {"market_data": {"shards": 1}, "paths": {"data_dir": str(tmp_path / "data"),
+    r = deep_merge(copy.deepcopy(BASE), {"orders": {"enabled": False}, "market_data": {"shards": 1}, "paths": {"data_dir": str(tmp_path / "data"),
                                                     "log_dir": str(tmp_path / "data" / "logs"),
                                                     "secrets_dir": str(tmp_path / "data" / "secrets")}})
     return parse_settings(r, root=tmp_path)

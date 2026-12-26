@@ -19,12 +19,12 @@ def _w(p, obj):
 
 
 def test_preflight_empty_not_ready_and_never_writes(tmp_path):
-    s = _settings(tmp_path)
+    s = _settings(tmp_path, "orders: {enabled: false}\n")
     r = R.preflight(s)
     assert r["ready"] is False
     names = {x["name"]: x["state"] for x in r["items"]}
     assert names["Demo ROUND_TRIP"] == R.NODATA and names["Yürütme durumu taze"] == R.FAIL
-    assert names["Emir yolu (orders.enabled)"] == R.FAIL               # config varsayılanı kapalı
+    assert names["Emir yolu (orders.enabled)"] == R.FAIL               # emir yolu kapalı
     assert not (tmp_path / "data" / "settings").exists()                # salt okunur: ayar dosyası üretmez
 
 
