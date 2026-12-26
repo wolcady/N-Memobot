@@ -265,3 +265,10 @@ Kararsızlar (kesinti testleri, sabah kontrolü, sıradaki quant işi) kullanıc
 - Takip stopu: Binance STOP_MARKET değiştirmeyi desteklemiyor -> iptal-yeniden gönder.
 - cdb7418 açılmadı (geri alındı): bağlantıda marjin türü yazımı açık pozisyonda reddediliyor, Nautilus bağlantıyı düşürüyor -> marjin türü yazılmıyor (ee2dbc2).
 - KALAN: (1) yeniden başlatmada kendi pozisyonlarımız "dış pozisyon" sayılıyor (takip/çıkış yönetilmiyor; yalnız sunucu stopu) -> sahiplenme (external_order_claims ya da açılış emri kimliğiyle); (2) marjin türü coin başına, pozisyon yokken REST ile (N2-01 kalan); (3) BLESSUSDT 4h geçmiş mum isteği hatası; (4) N1 24 sa yeni ölçümle rapor.
+
+## 26.12 09:45 — sabah
+- 07:02'den beri bot sağlıklı; 4 S20 SHORT açık (korumalı), yeni girişler POSITION_LIMIT ile doğru reddediliyor.
+- (1) Sahiplenme yapıldı: yalnız işlem defterimize göre bizim açtığımız coinler Nautilus external_order_claims ile sahiplenilir; açılışta takip stopu ve kaynak strateji (S20 çıkışı) yeniden kurulur; elle açılan dış pozisyon dış kalır.
+- (2) Marjin türü ERTELENDİ: hesap ayarı olduğu gibi (BTC/ETH ISOLATED, diğerleri hesap varsayılanı). Pozisyon yokken coin başına REST ile yazma N2-01 kalanında.
+- (3) BLESSUSDT: geçmiş 4h mumun adet hacmi (19,3 milyar) Windows Nautilus sınırını (18,4 milyar) aşıyor -> o coinin 4h geçmişi gelmiyor. Kalıcı çözüm WSL2/Linux yüksek hassasiyet (plan: WSL2 değerlendirmesi); şimdilik bilinen kısıt.
+- (4) N1 24 sa yeni ölçüm raporu 27.12 07:10 TSİ (hatırlatıcı).

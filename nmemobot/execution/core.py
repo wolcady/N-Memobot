@@ -390,6 +390,10 @@ class ExecutionCore(GroupMixin, Strategy):
         self._apply_kill_switch()
         self._queue_repo_tests()
         self.msgbus.subscribe(topic="nm.strategy", handler=self._on_strategy_msg)
+        try:
+            self._adopt_positions()
+        except Exception as e:  # noqa: BLE001
+            self.log.error(f"[SAHİPLENME] yapılamadı: {e}")
         from datetime import timedelta
         self.clock.set_timer("exec_control", timedelta(seconds=self.config.control_poll_s), callback=self._on_control)
 
@@ -988,13 +992,33 @@ class ExecutionCore(GroupMixin, Strategy):
         if self._group_leg_opened(event):            # grup bacağı: takip stopu grup düzeyinde (bacak başına yok)
             return
         sym = event.instrument_id.symbol.value.removesuffix("-PERP")
-        src, tf = self._entry_meta.get(sym, (None, "15m"))
         iid = event.instrument_id
         stops = [o for o in self.cache.orders(instrument_id=iid) if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET
                  and f"parent:{event.opening_order_id}" in (o.tags or [])] or \
                 [o for o in self.cache.orders_open(instrument_id=iid) if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET]
         init_stop = float(stops[0].trigger_price) if stops else None
-        pos = self._trail_pos(event)
+        self._start_trail(sym, iid, self._trail_pos(event), init_stop)
+
+    def _adopt_positions(self) -> None:
+        """Yeniden başlatma: uzlaştırmada sahiplenilen (defterimize göre bizim) açık pozisyonlar için kaynak strateji
+        ve ortak takip stopu yeniden kurulur.  Koruma emri Binance'te zaten var; yenisi gönderilmez."""
+        from nmemobot.execution.owned import owned_positions
+        own = owned_positions(self.config.data_dir)
+        for p in self.cache.positions_open(strategy_id=self.id):
+            sym = p.instrument_id.symbol.value.removesuffix("-PERP")
+            meta = own.get(sym)
+            if meta is None or sym in self.trail_state:
+                continue
+            self._entry_meta.setdefault(sym, (meta.get("src"), "15m"))
+            stops = [o for o in self.cache.orders_open(instrument_id=p.instrument_id)
+                     if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET]
+            self._ledger({"t": "position_adopted", "s": sym, "src": meta.get("src"), "side": p.side.name,
+                          "qty": str(p.quantity), "stop": str(stops[0].trigger_price) if stops else None})
+            self.log.warning(f"[SAHİPLENME] {sym} {p.side.name} {p.quantity} ({meta.get('src')}) yeniden yönetimde")
+            self._start_trail(sym, p.instrument_id, self._trail_pos(p), float(stops[0].trigger_price) if stops else None)
+
+    def _start_trail(self, sym: str, iid, pos: dict, init_stop) -> None:
+        src, tf = self._entry_meta.get(sym, (None, "15m"))
         st = self.trail.start(pos, init_stop, self.clock.timestamp_ns() // 1_000_000, False, src, tf)
         self.trail_state[sym] = st
         self._ledger({"t": "trail_start", "s": sym, "src": src, "tf": tf, "status": st["status"],

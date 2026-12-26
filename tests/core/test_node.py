@@ -51,8 +51,14 @@ def test_orders_enabled_builds_exec_core_and_kill_switch(settings, monkeypatch):
     monkeypatch.setenv(nodemod.DEMO_KEY_ENV, "TESTKEY_ORNEK_0000000")
     monkeypatch.setenv(nodemod.DEMO_SECRET_ENV, "TESTSECRET_ORNEK_000000")
     object.__setattr__(settings, "orders_enabled", True)
+    led = settings.paths.data_dir / "ledger"
+    led.mkdir(parents=True, exist_ok=True)
+    (led / "trades_202612.jsonl").write_text(
+        '{"t": "entry_submitted", "s": "ETHUSDT", "src": "S20_SUPERTREND", "orders": ["O-2"]}\n'
+        '{"t": "fill", "order": "O-2"}\n', encoding="utf-8")
     cfg = nodemod.build_node_config(settings)
     assert [str(x.strategy_path) for x in cfg.strategies] == ["nmemobot.execution.core:ExecutionCore"]
+    assert cfg.strategies[0].config["external_order_claims"] == ["ETHUSDT-PERP.BINANCE"]   # yalnız defterdeki bizimkiler
     ec = cfg.exec_clients["BINANCE"]
     assert set(ec.futures_leverages.values()) == {3} and ec.environment.name == "DEMO"
     assert ec.futures_margin_types is None        # açık pozisyonda Binance reddeder -> bağlantı düşerdi (26.12)

@@ -333,3 +333,17 @@ def test_stop_update_is_cancel_replace(tmp_path):
     live = [o for o in stops if o.is_open]
     assert len(live) == 1 and float(live[0].trigger_price) == 49800.0 and live[0].is_reduce_only
     assert any(o.status == OrderStatus.CANCELED and float(o.trigger_price) == 49500.0 for o in stops)
+
+
+def test_adopt_own_position_after_restart(tmp_path):
+    """26.12: yeniden başlatmada (takip durumu boş) defterimize göre bizim pozisyon yeniden yönetime alınır."""
+    def adopt(s):
+        s.trail_state.clear()
+        s._entry_meta.clear()
+        s._adopt_positions()
+        return "BTCUSDT" in s.trail_state, s._entry_meta.get("BTCUSDT")
+    acts = [(1, "e", lambda s: s.submit_entry(intent())), (5, "a", adopt)]
+    eng, s, out, ledger = run_engine(tmp_path, acts, [50000.0] * 20)
+    assert out["a"] == (True, ("TEST", "15m"))
+    ad = [r for r in ledger if r["t"] == "position_adopted"]
+    assert len(ad) == 1 and ad[0]["s"] == "BTCUSDT" and float(ad[0]["stop"]) == 49500.0

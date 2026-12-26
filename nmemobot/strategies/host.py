@@ -219,6 +219,15 @@ class StrategyHost(Actor):
         if live and batch:
             self._act_batch(sym, batch)
 
+    def _owner_of(self, sym: str, p) -> str | None:
+        """Sahip = giriş emri etiketi src:<SID>; yeniden başlatmada etiket kaybolur -> işlem defterimizdeki giriş kaydı."""
+        o = self.cache.order(p.opening_order_id)
+        owner = next((t[4:] for t in (o.tags or []) if t.startswith("src:")), None) if o is not None else None
+        if owner is None and str(p.strategy_id) != "EXTERNAL":
+            from nmemobot.execution.owned import owned_positions
+            owner = (owned_positions(self.config.data_dir).get(sym) or {}).get("src")
+        return owner
+
     def _pos_ctx(self, sym: str, sid: str) -> dict | None:
         """Eski suite agent.position(): strateji YALNIZ kendi açtığı pozisyonu görür (sahip = giriş emri etiketi
         src:<SID>); başka stratejinin / dış pozisyon None (o coinde yeni girişi Risk zaten reddeder)."""
@@ -227,8 +236,7 @@ class StrategyHost(Actor):
         if not pos:
             return None
         p = pos[0]
-        o = self.cache.order(p.opening_order_id)
-        owner = next((t[4:] for t in (o.tags or []) if t.startswith("src:")), None) if o is not None else None
+        owner = self._owner_of(sym, p)
         if owner != sid:
             return None
         long_ = p.side.name == "LONG"
@@ -267,8 +275,7 @@ class StrategyHost(Actor):
         pos = None
         if open_pos:
             p = open_pos[0]
-            o = self.cache.order(p.opening_order_id)
-            owner = next((t[4:] for t in (o.tags or []) if t.startswith("src:")), None) if o is not None else None
+            owner = self._owner_of(sym, p)
             pos = {"strategy_id": owner, "direction": p.side.name, "state": "OPEN", "position_id": str(p.id),
                    "opened_ms": p.ts_opened // 1_000_000}
         sigs, plans = [], {}
