@@ -687,6 +687,39 @@ class ExecutionCore(GroupMixin, Strategy):
                       "old_order": str(old.client_order_id), "new_order": str(nw.client_order_id)})
         return True
 
+    def _resize_protection(self, iid) -> bool:
+        """N2-08: giriş parça parça dolarsa koruma ilk parçanın miktarında kalır -> pozisyonun kalanı korumasız.
+        Stop pozisyonun tamamına göre yeniden kurulur (önce yeni gönderilir, borsa kabul edince eski iptal)."""
+        sym = iid.symbol.value.removesuffix("-PERP")
+        pos = self.cache.positions_open(instrument_id=iid)
+        if not pos or sym in self._stop_replacing:
+            return False
+        want = pos[0].quantity
+        long_ = pos[0].side.name == "LONG"
+        opens = [o for o in self.cache.orders_open(instrument_id=iid) if o.is_reduce_only and not o.is_pending_cancel]
+        stops = sorted([o for o in opens if o.order_type == OrderType.STOP_MARKET],
+                       key=lambda o: o.trigger_price.as_decimal(), reverse=long_)
+        if not stops or stops[0].quantity >= want:
+            return False                                  # koruma yok (korumasız bekçisi) ya da zaten tam miktar
+        old = stops[0]
+        nw = self.order_factory.stop_market(instrument_id=iid, order_side=old.side, quantity=want,
+                                            trigger_price=old.trigger_price, trigger_type=TriggerType.MARK_PRICE,
+                                            time_in_force=TimeInForce.GTC, reduce_only=True, tags=old.tags)
+        self._stop_replacing[sym] = (str(old.client_order_id), str(nw.client_order_id))
+        self.submit_order(nw)
+        self._ledger({"t": "protection_resized", "s": sym, "was": str(old.quantity), "qty": str(want),
+                      "stop": str(old.trigger_price), "new_order": str(nw.client_order_id)})
+        self.log.warning(f"[KORUMA] {sym} kısmi dolum: stop {old.quantity} -> {want}")
+        for tp in [o for o in opens if o.order_type == OrderType.MARKET_IF_TOUCHED and o.quantity < want]:
+            self.submit_order(self.order_factory.market_if_touched(
+                instrument_id=iid, order_side=tp.side, quantity=want, trigger_price=tp.trigger_price,
+                trigger_type=TriggerType.MARK_PRICE, time_in_force=TimeInForce.GTC, reduce_only=True, tags=tp.tags))
+            self.cancel_order(tp)
+        return True
+
+    def on_position_changed(self, event) -> None:
+        self._resize_protection(event.instrument_id)
+
     def _stop_replace_event(self, cid: str, accepted: bool) -> None:
         for sym, (old_id, new_id) in list(self._stop_replacing.items()):
             if cid != new_id:
@@ -1066,6 +1099,7 @@ class ExecutionCore(GroupMixin, Strategy):
                           "dup_stops_cancelled": len(stops[1:])})
             self.log.warning(f"[SAHİPLENME] {sym} {p.side.name} {p.quantity} ({meta.get('src')}) yeniden yönetimde")
             self._start_trail(sym, p.instrument_id, self._trail_pos(p), float(stops[0].trigger_price) if stops else None)
+            self._resize_protection(p.instrument_id)       # kısmi dolum sonrası yeniden başlatma
 
     def _start_trail(self, sym: str, iid, pos: dict, init_stop) -> None:
         src, tf = self._entry_meta.get(sym, (None, "15m"))

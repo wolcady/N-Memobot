@@ -10,8 +10,8 @@ from nautilus_trader.backtest.engine import BacktestEngine, BacktestEngineConfig
 from nautilus_trader.config import LoggingConfig
 from nautilus_trader.model.currencies import USDT
 from nautilus_trader.model.data import QuoteTick
-from nautilus_trader.model.enums import AccountType, OmsType, OrderStatus, OrderType, TradingState, TriggerType
-from nautilus_trader.model.identifiers import TraderId, Venue
+from nautilus_trader.model.enums import AccountType, OmsType, OrderSide, OrderStatus, OrderType, TradingState, TriggerType
+from nautilus_trader.model.identifiers import InstrumentId, TraderId, Venue
 from nautilus_trader.model.objects import Money
 from nautilus_trader.test_kit.providers import TestInstrumentProvider
 
@@ -361,3 +361,17 @@ def test_stop_update_throttled_and_single(tmp_path):
     assert [out[k] for k in "abcd"] == [True, False, False, True]
     live = [o for o in eng.cache.orders_open() if o.order_type == OrderType.STOP_MARKET]
     assert len(live) == 1 and float(live[0].trigger_price) == 49700.0
+
+
+def test_protection_resized_on_partial_fill(tmp_path):
+    """N2-08: pozisyon sonradan büyürse (kısmi dolum) stop pozisyonun tamamına göre yeniden kurulur."""
+    def grow(s):
+        inst = s.cache.instrument(InstrumentId.from_str("BTCUSDT-PERP.BINANCE"))
+        s.submit_order(s.order_factory.market(instrument_id=inst.id, order_side=OrderSide.BUY,
+                                              quantity=inst.make_qty(D("0.010"))))
+    acts = [(1, "e", lambda s: s.submit_entry(intent())), (5, "g", grow)]
+    eng, s, out, ledger = run_engine(tmp_path, acts, [50000.0] * 30)
+    pos = eng.cache.positions_open()[0]
+    live = [o for o in eng.cache.orders_open() if o.order_type == OrderType.STOP_MARKET]
+    assert len(live) == 1 and live[0].quantity == pos.quantity and float(live[0].trigger_price) == 49500.0
+    assert [r for r in ledger if r["t"] == "protection_resized"]
