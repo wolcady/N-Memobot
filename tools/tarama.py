@@ -6,6 +6,7 @@ Kural: API anahtarı/parola repoya hiç girmez.  Bu tarayıcı git'in izlediği 
   * doldurulmuş anahtar atamaları: BINANCE_..._KEY=<değer>, api_secret: "<değer>", token=<değer>,
   * özel anahtar blokları (BEGIN ... PRIVATE KEY),
   * boyutu sınırı aşan dosyalar (depo şişmesi; veri ve katalog repoya girmez).
+Örnek/şablon satırları `# tarama: ornek` işaretiyle atlanır (gerçek anahtar için asla kullanılmaz).
 Çıktı: bulgular satır satır; bulgu varsa çıkış kodu 1.  Yol/satır verir, değerin kendisini YAZMAZ.
 """
 from __future__ import annotations
@@ -24,6 +25,7 @@ ASSIGN = re.compile(
     (api[_-]?key|api[_-]?secret|secret[_-]?key|access[_-]?token|password|passwd|BINANCE_[A-Z_]*KEY)
     \s*[:=]\s*["']?([A-Za-z0-9/+_\-]{16,})["']?""")
 PRIVKEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+ALLOW = "tarama: ornek"          # bu işareti taşıyan satır atlanır (test/şablon örnekleri)
 PLACEHOLDER = re.compile(r"(?i)^(x{3,}|y{3,}|<.*>|\$\{.*\}|changeme|ornek|example|test|sahte|placeholder|none|null|)$")
 
 
@@ -43,6 +45,8 @@ def scan_text(path: str, text: str) -> list[str]:
     hits = []
     is_test = "tests/" in path.replace("\\", "/") or path.endswith("tarama.py")
     for i, line in enumerate(text.splitlines(), 1):
+        if ALLOW in line:
+            continue
         if PRIVKEY.search(line):
             hits.append(f"{path}:{i}: özel anahtar bloğu")
         for m in ASSIGN.finditer(line):
