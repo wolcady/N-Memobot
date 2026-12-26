@@ -347,3 +347,17 @@ def test_adopt_own_position_after_restart(tmp_path):
     assert out["a"] == (True, ("TEST", "15m"))
     ad = [r for r in ledger if r["t"] == "position_adopted"]
     assert len(ad) == 1 and ad[0]["s"] == "BTCUSDT" and float(ad[0]["stop"]) == 49500.0
+
+
+def test_stop_update_throttled_and_single(tmp_path):
+    """26.12 Demo: saniyede bir 0,1'lik iyileşmede 3 kopya stop oluşmuştu -> en sıkı stop esas, en az %0,05 adım,
+    sembol başına 5 sn aralık; kabul edilince diğer stoplar iptal (tek stop)."""
+    acts = [(1, "e", lambda s: s.submit_entry(intent())),
+            (5, "a", lambda s: s.update_stop("BTCUSDT", D("49600"), "TEST")),
+            (6, "b", lambda s: s.update_stop("BTCUSDT", D("49700"), "TEST")),       # 5 sn dolmadı
+            (12, "c", lambda s: s.update_stop("BTCUSDT", D("49610"), "TEST")),      # adım < %0,05
+            (13, "d", lambda s: s.update_stop("BTCUSDT", D("49700"), "TEST"))]
+    eng, s, out, ledger = run_engine(tmp_path, acts, [50000.0] * 30)
+    assert [out[k] for k in "abcd"] == [True, False, False, True]
+    live = [o for o in eng.cache.orders_open() if o.order_type == OrderType.STOP_MARKET]
+    assert len(live) == 1 and float(live[0].trigger_price) == 49700.0

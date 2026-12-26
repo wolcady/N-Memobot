@@ -26,7 +26,7 @@ from pathlib import Path
 
 from nautilus_trader.config import StrategyConfig
 from nautilus_trader.model.enums import OrderSide, OrderType, TimeInForce, TradingState, TriggerType
-from nautilus_trader.model.identifiers import InstrumentId
+from nautilus_trader.model.identifiers import ClientOrderId, InstrumentId
 from nautilus_trader.trading.strategy import Strategy
 
 KILL_FLAG = "kill.flag"
@@ -36,6 +36,8 @@ ROUNDTRIP_HOLD_S = 20
 INTENT_DIR = "intents"         # N2-09 Add Trade: elle işlem isteği (Risk'ten geçer)
 PENDING_DIR = "pending"        # N2-09 Manuel Teyit: onay bekleyen niyetler
 APPROVE_DIR = "approve"
+STOP_STEP_PCT = 0.05            # takip stopu: en az %0,05 iyileşme (başabaş hariç)
+STOP_MIN_INTERVAL_S = 5         # sembol başına en sık 5 sn'de bir değiştirme
 PROTECT_GRACE_S = 30           # N2-04: kendi pozisyonumuz bu süreden uzun korumasız kalırsa kapatılır          # ROUND_TRIP: giriş dolduktan sonra bu kadar bekle, sonra elle kapat
 
 
@@ -269,6 +271,7 @@ class ExecutionCore(GroupMixin, Strategy):
         self._unprotected_since: dict[str, int] = {}
         self._protect: dict[str, dict] = {}           # giriş emri kimliği -> koruma tanımı (giriş dolunca gönderilir)
         self._stop_replacing: dict[str, tuple[str, str]] = {}   # sembol -> (eski stop, yeni stop): iptal-yeniden gönder
+        self._stop_last_ns: dict[str, int] = {}
         self._external_seen: set[str] = set()
         self._started_ns = 0
         from nmemobot.news.gate import NewsGate
@@ -622,17 +625,26 @@ class ExecutionCore(GroupMixin, Strategy):
         iid = InstrumentId.from_str(f"{symbol}-PERP.BINANCE")
         pos = self.cache.positions_open(instrument_id=iid, strategy_id=self.id)
         stops = [o for o in self.cache.orders_open(instrument_id=iid)
-                 if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET]
+                 if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET and not o.is_pending_cancel]
         inst = self.cache.instrument(iid)
         if not pos or not stops or inst is None:
             return False
         long_ = pos[0].side.name == "LONG"
+        # en sıkı stop esas (iptal bekleyen eski stop yeniden seçilmez -> çoğalma yok)
+        stops.sort(key=lambda o: o.trigger_price.as_decimal(), reverse=long_)
         cur = stops[0].trigger_price.as_decimal()
         new = round_price(new_stop, inst.price_increment.as_decimal(), side_up=not long_)
         if (long_ and new <= cur) or (not long_ and new >= cur):
             return False                                          # gevşetme yok
         if symbol in self._stop_replacing:
             return False                                          # önceki değiştirme sürüyor
+        # Binance'e her değiştirme 2 istek: en az STOP_STEP_PCT iyileşme ve sembol başına STOP_MIN_INTERVAL_S aralık
+        now = self.clock.timestamp_ns()
+        if abs(new - cur) / cur * 100 < STOP_STEP_PCT and not src.startswith("TAKIP:BREAKEVEN"):
+            return False
+        if (now - self._stop_last_ns.get(symbol, 0)) / 1e9 < STOP_MIN_INTERVAL_S:
+            return False
+        self._stop_last_ns[symbol] = now
         # 26.12: Nautilus Binance istemcisi STOP_MARKET değiştirmeyi desteklemiyor ("only LIMIT orders") ->
         # yeni stop gönderilir, borsa kabul edince eski iptal edilir (arada iki reduce-only stop: pozisyon korumasız kalmaz).
         old = stops[0]
@@ -652,10 +664,12 @@ class ExecutionCore(GroupMixin, Strategy):
                 continue
             self._stop_replacing.pop(sym)
             if accepted:
-                from nautilus_trader.model.identifiers import ClientOrderId
-                o = self.cache.order(ClientOrderId(old_id))
-                if o is not None and o.is_open:
-                    self.cancel_order(o)
+                o = self.cache.order(ClientOrderId(new_id))
+                if o is not None:                          # yeni stop dışındaki tüm stoplar iptal (tek stop kalır)
+                    for x in self.cache.orders_open(instrument_id=o.instrument_id):
+                        if (x.client_order_id != o.client_order_id and x.is_reduce_only
+                                and x.order_type == OrderType.STOP_MARKET and not x.is_pending_cancel):
+                            self.cancel_order(x)
             else:
                 self._ledger({"t": "stop_update_failed", "s": sym, "order": new_id})
             return
