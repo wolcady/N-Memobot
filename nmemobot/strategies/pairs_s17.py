@@ -71,8 +71,8 @@ def align(a: dict, b: dict):
 # ------------------------------------------------------------------------------------------------ D2/D3/D4
 def test_pair(pa, pb, p) -> dict:
     """EG + half-life on aligned prices (oldest first).  Every number and every setting is returned."""
-    from nmemobot.statlib.core import ar1_half_life, engle_granger
-    from nmemobot.statlib.core2 import mackinnon_pvalue
+    from nmemobot.research.statlib.core import ar1_half_life, engle_granger
+    from nmemobot.research.statlib.core2 import mackinnon_pvalue
     out = {"settings": {"deterministic_term": p["deterministic_term"], "adf_lags": int(p["adf_lags"]),
                         "pvalue_method": "MacKinnon (1994) asymptotic, N=2 (Engle-Granger, constant)",
                         "train_bars": int(len(pa))}}
@@ -95,7 +95,7 @@ def test_pair(pa, pb, p) -> dict:
 def discover_pairs(series: dict, meta: dict, p: dict | None = None) -> dict:
     """series: {symbol: {open_ms: close}} (closed candles only); meta: {symbol: {tradable, quote_volume, spread_bps,
     liquidity_rank}}.  Returns {pairs: eligible (sorted by score), rejected: [...with reason], tested, n_candidates}."""
-    from nmemobot.statlib.core2 import bh_fdr
+    from nmemobot.research.statlib.core2 import bh_fdr
     p = {**DEFAULTS, **(p or {})}
     syms = sorted(s for s in series if s in meta)
     syms = sorted(syms, key=lambda s: meta[s].get("liquidity_rank", 1e9))[: int(p["universe_size"])]

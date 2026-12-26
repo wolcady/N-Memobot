@@ -19,8 +19,8 @@ from pathlib import Path
 
 import numpy as np
 
-from nmemobot.statlib import core as C
-from nmemobot.statlib import core2 as C2
+from nmemobot.research.statlib import core as C
+from nmemobot.research.statlib import core2 as C2
 
 BAR_MS = 900_000
 BARS_DAY = 96

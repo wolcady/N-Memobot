@@ -1,7 +1,7 @@
 # N5-04 Otomatik Backtest (bulut) - GitHub sunucularında; ev bilgisayarına / canlı bota yük yok.
 #   * Günlük: plan = Actions değişkeni NM_PLAN (bot gönderir), kayan pencere, bitiş = dün (UTC).
 #   * Elle: Actions -> "Otomatik Backtest (bulut)" -> Run workflow.
-# Aynı kod: nmemobot.optimize (Optuna) -> nmemobot.backtest (Nautilus).  Veri: data.binance.vision (SHA-256).
+# Aynı kod: nmemobot.research.optimize (Optuna) -> nmemobot.research.backtest (Nautilus).  Veri: data.binance.vision (SHA-256).
 # Sonuçlar ŞİFRELİ (AES-256-GCM, Secrets -> NMEMOBOT_RESULT_KEY).  Anahtar yoksa sonuç yüklenmez; log'a parametre/sonuç
 # yazılmaz.  Bot (UI süreci) sonucu indirip çözer, tuner'a işler: kapıdan geçen aday ONAY BEKLER.
 # Zamanlanmış tetik yalnız varsayılan dalda (main) çalışır.
@@ -35,11 +35,11 @@ jobs:
       - name: Anahtar var mı
         env:
           NMEMOBOT_RESULT_KEY: ${{ secrets.NMEMOBOT_RESULT_KEY }}
-        run: python -c "from nmemobot.cloud import crypto as K; K.env_key(True); print('anahtar tamam')"
+        run: python -c "from nmemobot.research.cloud import crypto as K; K.env_key(True); print('anahtar tamam')"
       - id: p
         env:
           NM_PLAN: ${{ vars.NM_PLAN }}
-        run: python -m nmemobot.cloud.job plan >> "$GITHUB_OUTPUT"
+        run: python -m nmemobot.research.cloud.job plan >> "$GITHUB_OUTPUT"
 
   optimize:
     needs: plan
@@ -64,7 +64,7 @@ jobs:
           NMEMOBOT_RESULT_KEY: ${{ secrets.NMEMOBOT_RESULT_KEY }}
           NM_PLAN: ${{ vars.NM_PLAN }}
           NM_INPUTS: ${{ vars.NM_INPUTS }}
-        run: python -m nmemobot.cloud.job run --require-key --strategy "${{ matrix.strategy }}" --out cloud_out
+        run: python -m nmemobot.research.cloud.job run --require-key --strategy "${{ matrix.strategy }}" --out cloud_out
       - uses: actions/upload-artifact@v6
         if: always()
         with:

@@ -1,7 +1,7 @@
 # N-Memobot
 
 Memobot (Binance USD-M futures kripto botu) — NautilusTrader 1.231.0 üzerinde sıfırdan kuruluş.
-Plan: N-Memobot_Plan v1.0 (N0–N8 + quant fazları). Devir notu: `N_DEVAM.md`. Görev kaydı: `N_TASK_REGISTER.json`.
+Plan: N-Memobot_Plan v1.0 (N0–N8 + quant fazları). Devir notu: `N_DEVAM.md`. Görev kaydı: `registers/N_TASK_REGISTER.json`. Paketler (N9): `nmemobot/{core,data,execution,risk,strategies,coordinator,research,news,notify,reports,api}`, ön yüz `ui/`.
 
 **Mainnet kilitli — yalnız Binance Demo.** API anahtarı repoya/ayar dosyasına girmez (Windows DPAPI).
 

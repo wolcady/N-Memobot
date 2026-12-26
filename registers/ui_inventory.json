@@ -1,0 +1,4845 @@
+{
+ "meta": {
+  "generated_utc": "2026-12-26T01:05:09+00:00",
+  "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
+  "counts": {
+   "GERÇEK": 537
+  },
+  "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
+ },
+ "items": [
+  {
+   "id": "ayarlar/button/Kaydet",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "Kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/appearance › #R#RDaylightAçık gri / mavi",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › #R#RDaylightAçık gri / mavi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/appearance › #R#RGraphite ✓Mevcut koyu terminal",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › #R#RGraphite ✓Mevcut koyu terminal",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/appearance › #R#RMidnightDerin lacivert",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › #R#RMidnightDerin lacivert",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/appearance › #R#ROceanKoyu petrol / turkuaz",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › #R#ROceanKoyu petrol / turkuaz",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/appearance › #R#RSlateOrta tonlu çelik",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › #R#RSlateOrta tonlu çelik",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/appearance › Değiştir",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › Değiştir",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/appearance › Temanın varsayılan rengine dön",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › Temanın varsayılan rengine dön",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/appearance › ■ Kill Switch",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "appearance › ■ Kill Switch",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/backup › Şimdi yedekle (gerçek)",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "backup › Şimdi yedekle (gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/backup › ■ Kill Switch",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "backup › ■ Kill Switch",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/connections › Anahtar üret",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "connections › Anahtar üret",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/connections › Anahtarı kaydet (gerçek)",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "connections › Anahtarı kaydet (gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/connections › Kaydet",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "connections › Kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/connections › Planı ve girdileri GitHub'a gönder",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "connections › Planı ve girdileri GitHub'a gönder",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/connections › Şimdi senkronla",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "connections › Şimdi senkronla",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/connections › ■ Kill Switch",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "connections › ■ Kill Switch",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/killswitch › ■ KILL SWITCH · ACİL DURDUR (gerçek)",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "killswitch › ■ KILL SWITCH · ACİL DURDUR (gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/killswitch › ■ Kill Switch",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "killswitch › ■ Kill Switch",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/protection › Kaydet",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "protection › Kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/protection › Önizle",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "protection › Önizle",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/protection › ■ Kill Switch",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "protection › ■ Kill Switch",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/sistem › Sıfırla",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "sistem › Sıfırla",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/sistem › ■ Kill Switch",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "sistem › ■ Kill Switch",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/Önizle",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "Önizle",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/button/■ Kill Switch",
+   "screen": "ayarlar",
+   "kind": "button",
+   "label": "■ Kill Switch",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/card/backup › Son değişen yedek dosyası",
+   "screen": "ayarlar",
+   "kind": "card",
+   "label": "backup › Son değişen yedek dosyası",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/card/backup › Son yedek (bekçi)",
+   "screen": "ayarlar",
+   "kind": "card",
+   "label": "backup › Son yedek (bekçi)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/card/backup › Yedek sürücüsünde boş alan",
+   "screen": "ayarlar",
+   "kind": "card",
+   "label": "backup › Yedek sürücüsünde boş alan",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/card/backup › Yedekteki dosya",
+   "screen": "ayarlar",
+   "kind": "card",
+   "label": "backup › Yedekteki dosya",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/card/killswitch › Gerçek durum",
+   "screen": "ayarlar",
+   "kind": "card",
+   "label": "killswitch › Gerçek durum",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/card/killswitch › Yürütme modu",
+   "screen": "ayarlar",
+   "kind": "card",
+   "label": "killswitch › Yürütme modu",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/appearance › nmAccent",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "appearance › nmAccent",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/ayarEnvSel",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "ayarEnvSel",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/ayarLim_daily_loss_limit_pct",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "ayarLim_daily_loss_limit_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/ayarLim_drawdown_lock_pct",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "ayarLim_drawdown_lock_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/ayarLim_leverage",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "ayarLim_leverage",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/ayarLim_max_gross_notional_x_equity",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "ayarLim_max_gross_notional_x_equity",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/ayarLim_max_margin_per_trade_usdt",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "ayarLim_max_margin_per_trade_usdt",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/ayarLim_max_positions",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "ayarLim_max_positions",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/ayarLim_risk_per_trade_pct",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "ayarLim_risk_per_trade_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/ayarLim_total_reserved_risk_pct",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "ayarLim_total_reserved_risk_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › checkbox",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › checkbox",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClN",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClN",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClO",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClO",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClOn",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClOn",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClRepo",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClRepo",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClS",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClS",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClTok",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClTok",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmClW",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmClW",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmKey",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmKey",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmNsC",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmNsC",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmNsOn",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmNsOn",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmNsP",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmNsP",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmNsR",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmNsR",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmSec",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmSec",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/protection › ayarEnvSel",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "protection › ayarEnvSel",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/protection › ayarLim_daily_loss_limit_pct",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "protection › ayarLim_daily_loss_limit_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/protection › ayarLim_drawdown_lock_pct",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "protection › ayarLim_drawdown_lock_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/protection › ayarLim_leverage",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "protection › ayarLim_leverage",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/protection › ayarLim_max_gross_notional_x_equity",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "protection › ayarLim_max_gross_notional_x_equity",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/protection › ayarLim_max_margin_per_trade_usdt",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "protection › ayarLim_max_margin_per_trade_usdt",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/protection › ayarLim_max_positions",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "protection › ayarLim_max_positions",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/protection › ayarLim_risk_per_trade_pct",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "protection › ayarLim_risk_per_trade_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/protection › ayarLim_total_reserved_risk_pct",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "protection › ayarLim_total_reserved_risk_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/sistem › nmRefresh",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "sistem › nmRefresh",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/Ayarlar",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "Ayarlar",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/Değişiklik geçmişi (son #)",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "Değişiklik geçmişi (son #)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/Kayıp kilitleri",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "Kayıp kilitleri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/Portföy",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "Portföy",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/Risk Limitleri",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "Risk Limitleri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/appearance › Appearance · Renk teması",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "appearance › Appearance · Renk teması",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/appearance › Ayarlar",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "appearance › Ayarlar",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/appearance › Vurgu rengi",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "appearance › Vurgu rengi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/backup › Ayarlar",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "backup › Ayarlar",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/backup › Backup · Yedekleme durumu",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "backup › Backup · Yedekleme durumu",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/connections › Ayarlar",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "connections › Ayarlar",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/connections › Binance Demo",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "connections › Binance Demo",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/connections › Binance Demo anahtarı gir / değiştir",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "connections › Binance Demo anahtarı gir / değiştir",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/connections › Bulut Senkronizasyonu (GitHub)",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "connections › Bulut Senkronizasyonu (GitHub)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/connections › Bulut backtest (GitHub Actions)",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "connections › Bulut backtest (GitHub Actions)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/connections › Günlük plan",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "connections › Günlük plan",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/connections › Haber Kaynakları · Haber Actor",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "connections › Haber Kaynakları · Haber Actor",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/connections › Rapor E-postası (SMTP)",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "connections › Rapor E-postası (SMTP)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/connections › Telegram Bildirimi",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "connections › Telegram Bildirimi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/killswitch › Ayarlar",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "killswitch › Ayarlar",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/killswitch › Kill Switch · Acil durdurma",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "killswitch › Kill Switch · Acil durdurma",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/protection › Ayarlar",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "protection › Ayarlar",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/protection › Değişiklik geçmişi (son #)",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "protection › Değişiklik geçmişi (son #)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/protection › Kayıp kilitleri",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "protection › Kayıp kilitleri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/protection › Portföy",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "protection › Portföy",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/protection › Risk Limitleri",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "protection › Risk Limitleri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/protection › İşlem başı",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "protection › İşlem başı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/sistem › Ayarlar",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "sistem › Ayarlar",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/sistem › Hızlı erişim",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "sistem › Hızlı erişim",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/sistem › Sistem tercihleri",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "sistem › Sistem tercihleri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/panel/İşlem başı",
+   "screen": "ayarlar",
+   "kind": "panel",
+   "label": "İşlem başı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/screen",
+   "screen": "ayarlar",
+   "kind": "screen",
+   "label": "ayarlar",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "backtest-auto/button/Başlat (düşük öncelik)",
+   "screen": "backtest-auto",
+   "kind": "button",
+   "label": "Başlat (düşük öncelik)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/input/nmOpA",
+   "screen": "backtest-auto",
+   "kind": "input",
+   "label": "nmOpA",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/input/nmOpB",
+   "screen": "backtest-auto",
+   "kind": "input",
+   "label": "nmOpB",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/input/nmOpN",
+   "screen": "backtest-auto",
+   "kind": "input",
+   "label": "nmOpN",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/input/nmOpO",
+   "screen": "backtest-auto",
+   "kind": "input",
+   "label": "nmOpO",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/input/nmOpS",
+   "screen": "backtest-auto",
+   "kind": "input",
+   "label": "nmOpS",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/panel/Onay bekleyen sürümler (#)",
+   "screen": "backtest-auto",
+   "kind": "panel",
+   "label": "Onay bekleyen sürümler (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/panel/Sürüm geçmişi",
+   "screen": "backtest-auto",
+   "kind": "panel",
+   "label": "Sürüm geçmişi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/panel/Yeni optimizasyon",
+   "screen": "backtest-auto",
+   "kind": "panel",
+   "label": "Yeni optimizasyon",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-auto/screen",
+   "screen": "backtest-auto",
+   "kind": "screen",
+   "label": "backtest-auto",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/tuning/status, POST /api/tuning/run|approve|reject|rollback"
+  },
+  {
+   "id": "backtest-dash/button/+ Yeni Backtest",
+   "screen": "backtest-dash",
+   "kind": "button",
+   "label": "+ Yeni Backtest",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/button/Detay →",
+   "screen": "backtest-dash",
+   "kind": "button",
+   "label": "Detay →",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/button/sonuç detayı › ← Geri",
+   "screen": "backtest-dash",
+   "kind": "button",
+   "label": "sonuç detayı › ← Geri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/card/Bütünlük OK",
+   "screen": "backtest-dash",
+   "kind": "card",
+   "label": "Bütünlük OK",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/card/Doğrulanmış evren",
+   "screen": "backtest-dash",
+   "kind": "card",
+   "label": "Doğrulanmış evren",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/card/Durum",
+   "screen": "backtest-dash",
+   "kind": "card",
+   "label": "Durum",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/card/Kayıtlı koşu",
+   "screen": "backtest-dash",
+   "kind": "card",
+   "label": "Kayıtlı koşu",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/card/sonuç detayı › Beklenti (R)",
+   "screen": "backtest-dash",
+   "kind": "card",
+   "label": "sonuç detayı › Beklenti (R)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/card/sonuç detayı › Maks Düşüş",
+   "screen": "backtest-dash",
+   "kind": "card",
+   "label": "sonuç detayı › Maks Düşüş",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/card/sonuç detayı › Net Getiri",
+   "screen": "backtest-dash",
+   "kind": "card",
+   "label": "sonuç detayı › Net Getiri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/card/sonuç detayı › Profit Factor",
+   "screen": "backtest-dash",
+   "kind": "card",
+   "label": "sonuç detayı › Profit Factor",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/panel/GEÇMİŞ BACKTEST KAYITLARI",
+   "screen": "backtest-dash",
+   "kind": "panel",
+   "label": "GEÇMİŞ BACKTEST KAYITLARI",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/panel/sonuç detayı › PORTFÖY SONUCU",
+   "screen": "backtest-dash",
+   "kind": "panel",
+   "label": "sonuç detayı › PORTFÖY SONUCU",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/panel/sonuç detayı › STRATEJİ BAZINDA",
+   "screen": "backtest-dash",
+   "kind": "panel",
+   "label": "sonuç detayı › STRATEJİ BAZINDA",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/panel/sonuç detayı › Varsayımlar & Kapsam Dışı",
+   "screen": "backtest-dash",
+   "kind": "panel",
+   "label": "sonuç detayı › Varsayımlar & Kapsam Dışı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/screen",
+   "screen": "backtest-dash",
+   "kind": "screen",
+   "label": "backtest-dash",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-manuel/button/Backtest'i Başlat",
+   "screen": "backtest-manuel",
+   "kind": "button",
+   "label": "Backtest'i Başlat",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/button/Sıfırla",
+   "screen": "backtest-manuel",
+   "kind": "button",
+   "label": "Sıfırla",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/Funding dahil (gerçek Binance kaydı; yoksa başabaş sayılır, sıfır deği",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "Funding dahil (gerçek Binance kaydı; yoksa başabaş sayılır, sıfır deği",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/Kanıt Masası (walk-forward, rastgele-giriş karşılaştırması, filtre abl",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "Kanıt Masası (walk-forward, rastgele-giriş karşılaştırması, filtre abl",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/Kayma (bps) BEKLİYOR · N#kalan (kayma #tick sabit)",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "Kayma (bps) BEKLİYOR · N#kalan (kayma #tick sabit)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/Kayma dahil BEKLİYOR · N#kalan",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "Kayma dahil BEKLİYOR · N#kalan",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/Komisyon (bps)",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "Komisyon (bps)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/Komisyon dahil",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "Komisyon dahil",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/Sermaye ($)",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "Sermaye ($)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/Trailing-stop karşılaştırması (takip stopu açık/kapalı farkı) BEKLİYOR",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "Trailing-stop karşılaştırması (takip stopu açık/kapalı farkı) BEKLİYOR",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/btEnd",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "btEnd",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/btStart",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "btStart",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_ALPHATREND",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_ALPHATREND",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_COINTEGRATION_PAIRS",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_COINTEGRATION_PAIRS",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_CROSS_SECTIONAL_MOMENTUM",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_CROSS_SECTIONAL_MOMENTUM",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_CVD_DIVERGENCE",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_CVD_DIVERGENCE",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_DONCHIAN",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_DONCHIAN",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_ELLIOTT_WAVE",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_ELLIOTT_WAVE",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_EMA_TREND",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_EMA_TREND",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_FIBONACCI_TREND_PULLBACK",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_FIBONACCI_TREND_PULLBACK",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_FUNDING_OI",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_FUNDING_OI",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_FVG",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_FVG",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_INTRADAY_MOMENTUM",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_INTRADAY_MOMENTUM",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_ORDER_BLOCK_BOS_RETEST",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_ORDER_BLOCK_BOS_RETEST",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_PIVOT_SR_BREAKOUT_RETEST",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_PIVOT_SR_BREAKOUT_RETEST",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_PREV_DAY_FAIL",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_PREV_DAY_FAIL",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_RANGE_MEANREV",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_RANGE_MEANREV",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_SMC_SWEEP_MSS_RETEST",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_SMC_SWEEP_MSS_RETEST",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_SQUEEZE",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_SQUEEZE",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_SUPERTREND",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_SUPERTREND",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_SUPPLY_DEMAND_RETEST",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_SUPPLY_DEMAND_RETEST",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_VWAP_RECLAIM",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_VWAP_RECLAIM",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/panel/Dönem & Sermaye",
+   "screen": "backtest-manuel",
+   "kind": "panel",
+   "label": "Dönem & Sermaye",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/panel/Semboller",
+   "screen": "backtest-manuel",
+   "kind": "panel",
+   "label": "Semboller",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/panel/Stratejiler",
+   "screen": "backtest-manuel",
+   "kind": "panel",
+   "label": "Stratejiler",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/panel/İleri Düzey",
+   "screen": "backtest-manuel",
+   "kind": "panel",
+   "label": "İleri Düzey",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/screen",
+   "screen": "backtest-manuel",
+   "kind": "screen",
+   "label": "backtest-manuel",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "bildirimler/button/Kaydet",
+   "screen": "bildirimler",
+   "kind": "button",
+   "label": "Kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/button/Sohbet bul",
+   "screen": "bildirimler",
+   "kind": "button",
+   "label": "Sohbet bul",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/button/Tercihleri kaydet",
+   "screen": "bildirimler",
+   "kind": "button",
+   "label": "Tercihleri kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/button/Test mesajı",
+   "screen": "bildirimler",
+   "kind": "button",
+   "label": "Test mesajı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/button/Yenile",
+   "screen": "bildirimler",
+   "kind": "button",
+   "label": "Yenile",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/input/checkbox",
+   "screen": "bildirimler",
+   "kind": "input",
+   "label": "checkbox",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/input/nmTgOn",
+   "screen": "bildirimler",
+   "kind": "input",
+   "label": "nmTgOn",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/input/nmTgTok",
+   "screen": "bildirimler",
+   "kind": "input",
+   "label": "nmTgTok",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/panel/Bildirimler",
+   "screen": "bildirimler",
+   "kind": "panel",
+   "label": "Bildirimler",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/panel/Gerçek Uyarılar · Sağlık Tabanlı",
+   "screen": "bildirimler",
+   "kind": "panel",
+   "label": "Gerçek Uyarılar · Sağlık Tabanlı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/panel/Onay adayları (#)",
+   "screen": "bildirimler",
+   "kind": "panel",
+   "label": "Onay adayları (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/panel/Onay adayı / drift uyarıları",
+   "screen": "bildirimler",
+   "kind": "panel",
+   "label": "Onay adayı / drift uyarıları",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/panel/Sapma uyarıları (#)",
+   "screen": "bildirimler",
+   "kind": "panel",
+   "label": "Sapma uyarıları (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/panel/Strateji karşılaştırması (canlı #g ↔ referans OOS)",
+   "screen": "bildirimler",
+   "kind": "panel",
+   "label": "Strateji karşılaştırması (canlı #g ↔ referans OOS)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/panel/Telegram kanalı, olay tercihleri",
+   "screen": "bildirimler",
+   "kind": "panel",
+   "label": "Telegram kanalı, olay tercihleri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "bildirimler/screen",
+   "screen": "bildirimler",
+   "kind": "screen",
+   "label": "bildirimler",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/notify, /api/drift, POST /api/notify/*"
+  },
+  {
+   "id": "dash-timing/button/▦ Chart Library",
+   "screen": "dash-timing",
+   "kind": "button",
+   "label": "▦ Chart Library",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED)"
+  },
+  {
+   "id": "dash-timing/panel/HAFTANIN GÜNÜNE GÖRE",
+   "screen": "dash-timing",
+   "kind": "panel",
+   "label": "HAFTANIN GÜNÜNE GÖRE",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED)"
+  },
+  {
+   "id": "dash-timing/panel/SAATLİK EDGE (ORT. R)",
+   "screen": "dash-timing",
+   "kind": "panel",
+   "label": "SAATLİK EDGE (ORT. R)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED)"
+  },
+  {
+   "id": "dash-timing/panel/TUTMA SÜRESİ DAĞILIMI",
+   "screen": "dash-timing",
+   "kind": "panel",
+   "label": "TUTMA SÜRESİ DAĞILIMI",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED)"
+  },
+  {
+   "id": "dash-timing/screen",
+   "screen": "dash-timing",
+   "kind": "screen",
+   "label": "dash-timing",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED)"
+  },
+  {
+   "id": "eq-edge/button/#M",
+   "screen": "eq-edge",
+   "kind": "button",
+   "label": "#M",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED) + /api/risk/panel"
+  },
+  {
+   "id": "eq-edge/button/#Y",
+   "screen": "eq-edge",
+   "kind": "button",
+   "label": "#Y",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED) + /api/risk/panel"
+  },
+  {
+   "id": "eq-edge/button/Kazançlara Odaklan",
+   "screen": "eq-edge",
+   "kind": "button",
+   "label": "Kazançlara Odaklan",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED) + /api/risk/panel"
+  },
+  {
+   "id": "eq-edge/button/Tümü",
+   "screen": "eq-edge",
+   "kind": "button",
+   "label": "Tümü",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED) + /api/risk/panel"
+  },
+  {
+   "id": "eq-edge/button/▦ Chart Library",
+   "screen": "eq-edge",
+   "kind": "button",
+   "label": "▦ Chart Library",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED) + /api/risk/panel"
+  },
+  {
+   "id": "eq-edge/panel/EDGE WATERFALL",
+   "screen": "eq-edge",
+   "kind": "panel",
+   "label": "EDGE WATERFALL",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED) + /api/risk/panel"
+  },
+  {
+   "id": "eq-edge/panel/EQUITY CURVE",
+   "screen": "eq-edge",
+   "kind": "panel",
+   "label": "EQUITY CURVE",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED) + /api/risk/panel"
+  },
+  {
+   "id": "eq-edge/panel/P&L DISTRIBUTION",
+   "screen": "eq-edge",
+   "kind": "panel",
+   "label": "P&L DISTRIBUTION",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED) + /api/risk/panel"
+  },
+  {
+   "id": "eq-edge/panel/QUICK STATS",
+   "screen": "eq-edge",
+   "kind": "panel",
+   "label": "QUICK STATS",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED) + /api/risk/panel"
+  },
+  {
+   "id": "eq-edge/screen",
+   "screen": "eq-edge",
+   "kind": "screen",
+   "label": "eq-edge",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED) + /api/risk/panel"
+  },
+  {
+   "id": "fees/button/▦ Chart Library",
+   "screen": "fees",
+   "kind": "button",
+   "label": "▦ Chart Library",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (fees_usdt)"
+  },
+  {
+   "id": "fees/card/Brüt Edge Payı",
+   "screen": "fees",
+   "kind": "card",
+   "label": "Brüt Edge Payı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (fees_usdt)"
+  },
+  {
+   "id": "fees/card/Toplam Ücret",
+   "screen": "fees",
+   "kind": "card",
+   "label": "Toplam Ücret",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (fees_usdt)"
+  },
+  {
+   "id": "fees/card/Ücret Yüzünden Kayba Dönen",
+   "screen": "fees",
+   "kind": "card",
+   "label": "Ücret Yüzünden Kayba Dönen",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (fees_usdt)"
+  },
+  {
+   "id": "fees/card/İşlem Başına Ücret",
+   "screen": "fees",
+   "kind": "card",
+   "label": "İşlem Başına Ücret",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (fees_usdt)"
+  },
+  {
+   "id": "fees/panel/AYA GÖRE ÜCRET YÜKÜ (%)",
+   "screen": "fees",
+   "kind": "panel",
+   "label": "AYA GÖRE ÜCRET YÜKÜ (%)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (fees_usdt)"
+  },
+  {
+   "id": "fees/panel/AYA GÖRE ÜCRETLER",
+   "screen": "fees",
+   "kind": "panel",
+   "label": "AYA GÖRE ÜCRETLER",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (fees_usdt)"
+  },
+  {
+   "id": "fees/panel/GROSS VS NET — KÜMÜLATİF MALİYET",
+   "screen": "fees",
+   "kind": "panel",
+   "label": "GROSS VS NET — KÜMÜLATİF MALİYET",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (fees_usdt)"
+  },
+  {
+   "id": "fees/panel/LONG VS SHORT — ÜCRET",
+   "screen": "fees",
+   "kind": "panel",
+   "label": "LONG VS SHORT — ÜCRET",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (fees_usdt)"
+  },
+  {
+   "id": "fees/screen",
+   "screen": "fees",
+   "kind": "screen",
+   "label": "fees",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (fees_usdt)"
+  },
+  {
+   "id": "haberler/button/Beklenti",
+   "screen": "haberler",
+   "kind": "button",
+   "label": "Beklenti",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/button/Ekle",
+   "screen": "haberler",
+   "kind": "button",
+   "label": "Ekle",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/button/Giriş",
+   "screen": "haberler",
+   "kind": "button",
+   "label": "Giriş",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/button/Kaydet",
+   "screen": "haberler",
+   "kind": "button",
+   "label": "Kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/button/Kazanma %",
+   "screen": "haberler",
+   "kind": "button",
+   "label": "Kazanma %",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/button/Net P&L",
+   "screen": "haberler",
+   "kind": "button",
+   "label": "Net P&L",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/button/Çıkış",
+   "screen": "haberler",
+   "kind": "button",
+   "label": "Çıkış",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/button/İşlem",
+   "screen": "haberler",
+   "kind": "button",
+   "label": "İşlem",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/input/nmNgMode",
+   "screen": "haberler",
+   "kind": "input",
+   "label": "nmNgMode",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/input/nmNgSrc",
+   "screen": "haberler",
+   "kind": "input",
+   "label": "nmNgSrc",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/input/nmNgStart",
+   "screen": "haberler",
+   "kind": "input",
+   "label": "nmNgStart",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/input/nmNgTopic",
+   "screen": "haberler",
+   "kind": "input",
+   "label": "nmNgTopic",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/panel/Haber Kapısı · EVENT_GATED_V#",
+   "screen": "haberler",
+   "kind": "panel",
+   "label": "Haber Kapısı · EVENT_GATED_V#",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/panel/Oturum Performansı",
+   "screen": "haberler",
+   "kind": "panel",
+   "label": "Oturum Performansı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/panel/Oturum Saati",
+   "screen": "haberler",
+   "kind": "panel",
+   "label": "Oturum Saati",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/panel/Son haber olayları (Haber Actor · gölge)",
+   "screen": "haberler",
+   "kind": "panel",
+   "label": "Son haber olayları (Haber Actor · gölge)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/panel/Son kapı denetimleri",
+   "screen": "haberler",
+   "kind": "panel",
+   "label": "Son kapı denetimleri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/panel/Takvim bekleme pencereleri",
+   "screen": "haberler",
+   "kind": "panel",
+   "label": "Takvim bekleme pencereleri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/screen",
+   "screen": "haberler",
+   "kind": "screen",
+   "label": "haberler",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "islemler/button/BTC",
+   "screen": "islemler",
+   "kind": "button",
+   "label": "BTC",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/button/ETH",
+   "screen": "islemler",
+   "kind": "button",
+   "label": "ETH",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/button/Kaybeden",
+   "screen": "islemler",
+   "kind": "button",
+   "label": "Kaybeden",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/button/Kazanan",
+   "screen": "islemler",
+   "kind": "button",
+   "label": "Kazanan",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/button/Long",
+   "screen": "islemler",
+   "kind": "button",
+   "label": "Long",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/button/Short",
+   "screen": "islemler",
+   "kind": "button",
+   "label": "Short",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/button/Tümü",
+   "screen": "islemler",
+   "kind": "button",
+   "label": "Tümü",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/button/işlem detayı › Genel Bakış",
+   "screen": "islemler",
+   "kind": "button",
+   "label": "işlem detayı › Genel Bakış",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/button/işlem detayı › Grafik",
+   "screen": "islemler",
+   "kind": "button",
+   "label": "işlem detayı › Grafik",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/button/işlem detayı › İnceleme ve Notlar",
+   "screen": "islemler",
+   "kind": "button",
+   "label": "işlem detayı › İnceleme ve Notlar",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/button/işlem detayı › ‹",
+   "screen": "islemler",
+   "kind": "button",
+   "label": "işlem detayı › ‹",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/button/işlem detayı › ›",
+   "screen": "islemler",
+   "kind": "button",
+   "label": "işlem detayı › ›",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/button/işlem detayı › ✕",
+   "screen": "islemler",
+   "kind": "button",
+   "label": "işlem detayı › ✕",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/panel/Tüm İşlemler",
+   "screen": "islemler",
+   "kind": "panel",
+   "label": "Tüm İşlemler",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/panel/işlem detayı › Fiyat Önizleme",
+   "screen": "islemler",
+   "kind": "panel",
+   "label": "işlem detayı › Fiyat Önizleme",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/panel/işlem detayı › Strateji",
+   "screen": "islemler",
+   "kind": "panel",
+   "label": "işlem detayı › Strateji",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/panel/işlem detayı › İşlemler",
+   "screen": "islemler",
+   "kind": "panel",
+   "label": "işlem detayı › İşlemler",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "islemler/screen",
+   "screen": "islemler",
+   "kind": "screen",
+   "label": "islemler",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /candles, /decision"
+  },
+  {
+   "id": "istatistik/button/Anomaly & Structural Change",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Anomaly & Structural Change",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Correlation & Dependence",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Correlation & Dependence",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Cross-Asset Ranking",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Cross-Asset Ranking",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Descriptive Statistics",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Descriptive Statistics",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Kaydet",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Market Regime",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Market Regime",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Mean Reversion & Stationarity",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Mean Reversion & Stationarity",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Mod değişikliklerini kaydet",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Mod değişikliklerini kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Model Validation & Research",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Model Validation & Research",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Portfolio & Risk",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Portfolio & Risk",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Probability & Calibration",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Probability & Calibration",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Test (sentetik)",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Test (sentetik)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Trend & Regression",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Trend & Regression",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Tümü",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Tümü",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Volatility Forecasting",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Volatility Forecasting",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/button/Şimdi hesapla",
+   "screen": "istatistik",
+   "kind": "button",
+   "label": "Şimdi hesapla",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/card/Ekonomik doğrulanmış",
+   "screen": "istatistik",
+   "kind": "card",
+   "label": "Ekonomik doğrulanmış",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/card/Matematik doğrulamalı",
+   "screen": "istatistik",
+   "kind": "card",
+   "label": "Matematik doğrulamalı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/card/Model",
+   "screen": "istatistik",
+   "kind": "card",
+   "label": "Model",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/card/Çalışan (gözlem)",
+   "screen": "istatistik",
+   "kind": "card",
+   "label": "Çalışan (gözlem)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/input/nmStG",
+   "screen": "istatistik",
+   "kind": "input",
+   "label": "nmStG",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/input/select-one",
+   "screen": "istatistik",
+   "kind": "input",
+   "label": "select-one",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "istatistik/screen",
+   "screen": "istatistik",
+   "kind": "screen",
+   "label": "istatistik",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/stats/models (+ gözlem), POST /api/stats/models|test|observe"
+  },
+  {
+   "id": "kontrol/button/Aç",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Aç",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Açık Pozisyon Takibi",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Açık Pozisyon Takibi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Backtest / Quant Lab",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Backtest / Quant Lab",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Bilimsel Doğrulama / Aktivasyon",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Bilimsel Doğrulama / Aktivasyon",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Binance Veri Akışı",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Binance Veri Akışı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Haber Ajanı",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Haber Ajanı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Kapat",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Kapat",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Karar Motoru (Orkestratör)",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Karar Motoru (Orkestratör)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Local / Cloud Router",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Local / Cloud Router",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Mail / Telegram",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Mail / Telegram",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Ortak Veri Havuzu",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Ortak Veri Havuzu",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Piyasa Rejimi Tespiti",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Piyasa Rejimi Tespiti",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Raporlama Ajanı",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Raporlama Ajanı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Risk Motoru",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Risk Motoru",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Sinyal Puanlama / Bekleyen",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Sinyal Puanlama / Bekleyen",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Strateji Motoru",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Strateji Motoru",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Top#Coin Tarayıcı",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Top#Coin Tarayıcı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Veri Doğrulama",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Veri Doğrulama",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Watchlist / Aday Coinler",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Watchlist / Aday Coinler",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Yenile",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Yenile",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Yürütme Ajanı",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Yürütme Ajanı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Zorunlu Risk Kapıları",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Zorunlu Risk Kapıları",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/düğüm detayı › ✕",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "düğüm detayı › ✕",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/Çıkış & Mutabakat",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "Çıkış & Mutabakat",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/İstatistik Kütüphanesi",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "İstatistik Kütüphanesi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/İşlem Defteri (Ortak)",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "İşlem Defteri (Ortak)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/■ Botu Durdur",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "■ Botu Durdur",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/card/DÜĞÜM",
+   "screen": "kontrol",
+   "kind": "card",
+   "label": "DÜĞÜM",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/card/HATA",
+   "screen": "kontrol",
+   "kind": "card",
+   "label": "HATA",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/card/ONLINE",
+   "screen": "kontrol",
+   "kind": "card",
+   "label": "ONLINE",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/card/UYARI / MANUEL",
+   "screen": "kontrol",
+   "kind": "card",
+   "label": "UYARI / MANUEL",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/input/kontrolShutdownTok",
+   "screen": "kontrol",
+   "kind": "input",
+   "label": "kontrolShutdownTok",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/panel/ACİL KONTROLLER",
+   "screen": "kontrol",
+   "kind": "panel",
+   "label": "ACİL KONTROLLER",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/panel/GERÇEK ZAMANLI OLAYLAR",
+   "screen": "kontrol",
+   "kind": "panel",
+   "label": "GERÇEK ZAMANLI OLAYLAR",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/panel/Kontrol",
+   "screen": "kontrol",
+   "kind": "panel",
+   "label": "Kontrol",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/panel/ÇALIŞAN GÖREVLER",
+   "screen": "kontrol",
+   "kind": "panel",
+   "label": "ÇALIŞAN GÖREVLER",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/screen",
+   "screen": "kontrol",
+   "kind": "screen",
+   "label": "kontrol",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "pano/button/‹",
+   "screen": "pano",
+   "kind": "button",
+   "label": "‹",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/button/›",
+   "screen": "pano",
+   "kind": "button",
+   "label": "›",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/card/Avg P&L ($)",
+   "screen": "pano",
+   "kind": "card",
+   "label": "Avg P&L ($)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/card/Giriş Engeli",
+   "screen": "pano",
+   "kind": "card",
+   "label": "Giriş Engeli",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/card/Max Drawdown",
+   "screen": "pano",
+   "kind": "card",
+   "label": "Max Drawdown",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/card/Net P&L",
+   "screen": "pano",
+   "kind": "card",
+   "label": "Net P&L",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/card/Sistem Sağlığı",
+   "screen": "pano",
+   "kind": "card",
+   "label": "Sistem Sağlığı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/card/Tamamlanan İşlem",
+   "screen": "pano",
+   "kind": "card",
+   "label": "Tamamlanan İşlem",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/card/WS Kopma Sayısı",
+   "screen": "pano",
+   "kind": "card",
+   "label": "WS Kopma Sayısı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/card/Win Rate",
+   "screen": "pano",
+   "kind": "card",
+   "label": "Win Rate",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/indicator/Haber",
+   "screen": "pano",
+   "kind": "indicator",
+   "label": "Haber",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/indicator/Orkestratör",
+   "screen": "pano",
+   "kind": "indicator",
+   "label": "Orkestratör",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/indicator/Risk",
+   "screen": "pano",
+   "kind": "indicator",
+   "label": "Risk",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/indicator/Strateji",
+   "screen": "pano",
+   "kind": "indicator",
+   "label": "Strateji",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/indicator/Veri",
+   "screen": "pano",
+   "kind": "indicator",
+   "label": "Veri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/indicator/Yürütme",
+   "screen": "pano",
+   "kind": "indicator",
+   "label": "Yürütme",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/panel/Açık Pozisyonlar ·",
+   "screen": "pano",
+   "kind": "panel",
+   "label": "Açık Pozisyonlar ·",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/panel/Calendar",
+   "screen": "pano",
+   "kind": "panel",
+   "label": "Calendar",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/panel/System Health",
+   "screen": "pano",
+   "kind": "panel",
+   "label": "System Health",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/panel/Trading Health",
+   "screen": "pano",
+   "kind": "panel",
+   "label": "Trading Health",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "pano/screen",
+   "screen": "pano",
+   "kind": "screen",
+   "label": "pano",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/risk/panel, /api/metrics, /api/health, /api/app, /api/strategies, /api/coordinator"
+  },
+  {
+   "id": "perf-ai/panel/AI Insights",
+   "screen": "perf-ai",
+   "kind": "panel",
+   "label": "AI Insights",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-ai/screen",
+   "screen": "perf-ai",
+   "kind": "screen",
+   "label": "perf-ai",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-core/button/Beklenti",
+   "screen": "perf-core",
+   "kind": "button",
+   "label": "Beklenti",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-core/button/Kazanma %",
+   "screen": "perf-core",
+   "kind": "button",
+   "label": "Kazanma %",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-core/button/P&L",
+   "screen": "perf-core",
+   "kind": "button",
+   "label": "P&L",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-core/button/İşlem",
+   "screen": "perf-core",
+   "kind": "button",
+   "label": "İşlem",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-core/panel/Aya Göre Sonuç Dağılımı",
+   "screen": "perf-core",
+   "kind": "panel",
+   "label": "Aya Göre Sonuç Dağılımı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-core/panel/Başabaş Üzerindeki Marj",
+   "screen": "perf-core",
+   "kind": "panel",
+   "label": "Başabaş Üzerindeki Marj",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-core/panel/Core",
+   "screen": "perf-core",
+   "kind": "panel",
+   "label": "Core",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-core/panel/Edge Gerçek mi? (Bootstrap)",
+   "screen": "perf-core",
+   "kind": "panel",
+   "label": "Edge Gerçek mi? (Bootstrap)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-core/panel/Kazanç & Kayıp Anatomisi",
+   "screen": "perf-core",
+   "kind": "panel",
+   "label": "Kazanç & Kayıp Anatomisi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-core/panel/Profit Factor Gelişimi",
+   "screen": "perf-core",
+   "kind": "panel",
+   "label": "Profit Factor Gelişimi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-core/panel/Varlığa Göre Lider Tablosu",
+   "screen": "perf-core",
+   "kind": "panel",
+   "label": "Varlığa Göre Lider Tablosu",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-core/screen",
+   "screen": "perf-core",
+   "kind": "screen",
+   "label": "perf-core",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-dynamics/panel/Dynamics",
+   "screen": "perf-dynamics",
+   "kind": "panel",
+   "label": "Dynamics",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-dynamics/panel/Ertesi Gün",
+   "screen": "perf-dynamics",
+   "kind": "panel",
+   "label": "Ertesi Gün",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-dynamics/panel/Seri Uzunluğu Dağılımı",
+   "screen": "perf-dynamics",
+   "kind": "panel",
+   "label": "Seri Uzunluğu Dağılımı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-dynamics/panel/Tempo vs Edge",
+   "screen": "perf-dynamics",
+   "kind": "panel",
+   "label": "Tempo vs Edge",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-dynamics/panel/Tutma Süresi Farkı",
+   "screen": "perf-dynamics",
+   "kind": "panel",
+   "label": "Tutma Süresi Farkı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-dynamics/panel/Zaman İçinde Long/Short Karışımı",
+   "screen": "perf-dynamics",
+   "kind": "panel",
+   "label": "Zaman İçinde Long/Short Karışımı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-dynamics/panel/İşlem Süresi vs Sonuç",
+   "screen": "perf-dynamics",
+   "kind": "panel",
+   "label": "İşlem Süresi vs Sonuç",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-dynamics/screen",
+   "screen": "perf-dynamics",
+   "kind": "screen",
+   "label": "perf-dynamics",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades"
+  },
+  {
+   "id": "perf-overview/card/Kazanma Oranı",
+   "screen": "perf-overview",
+   "kind": "card",
+   "label": "Kazanma Oranı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-overview/card/Net Sonuç",
+   "screen": "perf-overview",
+   "kind": "card",
+   "label": "Net Sonuç",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-overview/card/Payoff",
+   "screen": "perf-overview",
+   "kind": "card",
+   "label": "Payoff",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-overview/card/Profit Factor",
+   "screen": "perf-overview",
+   "kind": "card",
+   "label": "Profit Factor",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-overview/panel/Bölümler",
+   "screen": "perf-overview",
+   "kind": "panel",
+   "label": "Bölümler",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-overview/panel/Edge'iniz, tek sayfada",
+   "screen": "perf-overview",
+   "kind": "panel",
+   "label": "Edge'iniz, tek sayfada",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-overview/panel/Para Nereden Geliyor",
+   "screen": "perf-overview",
+   "kind": "panel",
+   "label": "Para Nereden Geliyor",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-overview/panel/Performans Haritası: Gün × Saat",
+   "screen": "perf-overview",
+   "kind": "panel",
+   "label": "Performans Haritası: Gün × Saat",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-overview/screen",
+   "screen": "perf-overview",
+   "kind": "screen",
+   "label": "perf-overview",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-risk/card/Aktif Gün",
+   "screen": "perf-risk",
+   "kind": "card",
+   "label": "Aktif Gün",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-risk/card/En İyi Oturum",
+   "screen": "perf-risk",
+   "kind": "card",
+   "label": "En İyi Oturum",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-risk/card/Toparlanma Faktörü",
+   "screen": "perf-risk",
+   "kind": "card",
+   "label": "Toparlanma Faktörü",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-risk/card/İşlem / Gün",
+   "screen": "perf-risk",
+   "kind": "card",
+   "label": "İşlem / Gün",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-risk/panel/Düşüş Derinliği & Toparlanma Süresi",
+   "screen": "perf-risk",
+   "kind": "panel",
+   "label": "Düşüş Derinliği & Toparlanma Süresi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-risk/panel/En Kötü Seriler",
+   "screen": "perf-risk",
+   "kind": "panel",
+   "label": "En Kötü Seriler",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-risk/panel/Plana Göre Kayıp Büyüklüğü",
+   "screen": "perf-risk",
+   "kind": "panel",
+   "label": "Plana Göre Kayıp Büyüklüğü",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-risk/panel/Pozisyon Risk Tutarlılığı",
+   "screen": "perf-risk",
+   "kind": "panel",
+   "label": "Pozisyon Risk Tutarlılığı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-risk/panel/Risk",
+   "screen": "perf-risk",
+   "kind": "panel",
+   "label": "Risk",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-risk/screen",
+   "screen": "perf-risk",
+   "kind": "screen",
+   "label": "perf-risk",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-summaries/panel/Bu Dönem",
+   "screen": "perf-summaries",
+   "kind": "panel",
+   "label": "Bu Dönem",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-summaries/panel/Bu Hafta",
+   "screen": "perf-summaries",
+   "kind": "panel",
+   "label": "Bu Hafta",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-summaries/panel/Summaries",
+   "screen": "perf-summaries",
+   "kind": "panel",
+   "label": "Summaries",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-summaries/screen",
+   "screen": "perf-summaries",
+   "kind": "screen",
+   "label": "perf-summaries",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades + /api/risk/panel"
+  },
+  {
+   "id": "perf-timing/panel/Haber Penceresi İçi / Dışı",
+   "screen": "perf-timing",
+   "kind": "panel",
+   "label": "Haber Penceresi İçi / Dışı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/news/window-perf"
+  },
+  {
+   "id": "perf-timing/panel/Oturuma Göre Sonuç",
+   "screen": "perf-timing",
+   "kind": "panel",
+   "label": "Oturuma Göre Sonuç",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/news/window-perf"
+  },
+  {
+   "id": "perf-timing/panel/Saatlik Performans",
+   "screen": "perf-timing",
+   "kind": "panel",
+   "label": "Saatlik Performans",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/news/window-perf"
+  },
+  {
+   "id": "perf-timing/panel/Timing",
+   "screen": "perf-timing",
+   "kind": "panel",
+   "label": "Timing",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/news/window-perf"
+  },
+  {
+   "id": "perf-timing/screen",
+   "screen": "perf-timing",
+   "kind": "screen",
+   "label": "perf-timing",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades, /api/news/window-perf"
+  },
+  {
+   "id": "ql-factors/button/İstatistik Kütüphanesi ›",
+   "screen": "ql-factors",
+   "kind": "button",
+   "label": "İstatistik Kütüphanesi ›",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (statlib gözlem)"
+  },
+  {
+   "id": "ql-factors/panel/Gözlem kaynağı",
+   "screen": "ql-factors",
+   "kind": "panel",
+   "label": "Gözlem kaynağı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (statlib gözlem)"
+  },
+  {
+   "id": "ql-factors/screen",
+   "screen": "ql-factors",
+   "kind": "screen",
+   "label": "ql-factors",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (statlib gözlem)"
+  },
+  {
+   "id": "ql-learn/panel/Ayar öğrenme döngüsü · kapı kararları (#)",
+   "screen": "ql-learn",
+   "kind": "panel",
+   "label": "Ayar öğrenme döngüsü · kapı kararları (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (S11 kararları, kapı kararları)"
+  },
+  {
+   "id": "ql-learn/panel/S#modeli · son kararlar (#)",
+   "screen": "ql-learn",
+   "kind": "panel",
+   "label": "S#modeli · son kararlar (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (S11 kararları, kapı kararları)"
+  },
+  {
+   "id": "ql-learn/screen",
+   "screen": "ql-learn",
+   "kind": "screen",
+   "label": "ql-learn",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (S11 kararları, kapı kararları)"
+  },
+  {
+   "id": "ql-opt/button/Otomatik Backtest ›",
+   "screen": "ql-opt",
+   "kind": "button",
+   "label": "Otomatik Backtest ›",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (tuning)"
+  },
+  {
+   "id": "ql-opt/screen",
+   "screen": "ql-opt",
+   "kind": "screen",
+   "label": "ql-opt",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (tuning)"
+  },
+  {
+   "id": "ql-overview/card/Aktif strateji",
+   "screen": "ql-overview",
+   "kind": "card",
+   "label": "Aktif strateji",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
+  },
+  {
+   "id": "ql-overview/card/Onay bekleyen",
+   "screen": "ql-overview",
+   "kind": "card",
+   "label": "Onay bekleyen",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
+  },
+  {
+   "id": "ql-overview/card/Optimizasyon koşusu",
+   "screen": "ql-overview",
+   "kind": "card",
+   "label": "Optimizasyon koşusu",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
+  },
+  {
+   "id": "ql-overview/card/İstatistik gözlem",
+   "screen": "ql-overview",
+   "kind": "card",
+   "label": "İstatistik gözlem",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
+  },
+  {
+   "id": "ql-overview/panel/Bulut optimizasyonu",
+   "screen": "ql-overview",
+   "kind": "panel",
+   "label": "Bulut optimizasyonu",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
+  },
+  {
+   "id": "ql-overview/panel/Champion – challenger",
+   "screen": "ql-overview",
+   "kind": "panel",
+   "label": "Champion – challenger",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
+  },
+  {
+   "id": "ql-overview/screen",
+   "screen": "ql-overview",
+   "kind": "screen",
+   "label": "ql-overview",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant"
+  },
+  {
+   "id": "ql-registry/panel/Strateji ayar sürümleri (#)",
+   "screen": "ql-registry",
+   "kind": "panel",
+   "label": "Strateji ayar sürümleri (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (sürümler, model kaydı)"
+  },
+  {
+   "id": "ql-registry/panel/İstatistik modelleri (#)",
+   "screen": "ql-registry",
+   "kind": "panel",
+   "label": "İstatistik modelleri (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (sürümler, model kaydı)"
+  },
+  {
+   "id": "ql-registry/screen",
+   "screen": "ql-registry",
+   "kind": "screen",
+   "label": "ql-registry",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (sürümler, model kaydı)"
+  },
+  {
+   "id": "ql-validate/panel/Manuel backtest sonuçları (#)",
+   "screen": "ql-validate",
+   "kind": "panel",
+   "label": "Manuel backtest sonuçları (#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (kapılar, olgunluk, backtest)"
+  },
+  {
+   "id": "ql-validate/screen",
+   "screen": "ql-validate",
+   "kind": "screen",
+   "label": "ql-validate",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/quant (kapılar, olgunluk, backtest)"
+  },
+  {
+   "id": "rapor/button/Ayarları kaydet",
+   "screen": "rapor",
+   "kind": "button",
+   "label": "Ayarları kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/button/Kaydet",
+   "screen": "rapor",
+   "kind": "button",
+   "label": "Kaydet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/button/Sabit şema + en yeni rapor",
+   "screen": "rapor",
+   "kind": "button",
+   "label": "Sabit şema + en yeni rapor",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/button/Test e-postası gönder",
+   "screen": "rapor",
+   "kind": "button",
+   "label": "Test e-postası gönder",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/button/Üret (yeni sürüm)",
+   "screen": "rapor",
+   "kind": "button",
+   "label": "Üret (yeni sürüm)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/card/Bekleyen / hata",
+   "screen": "rapor",
+   "kind": "card",
+   "label": "Bekleyen / hata",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/card/Gönderildi",
+   "screen": "rapor",
+   "kind": "card",
+   "label": "Gönderildi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/card/Günlük rapor",
+   "screen": "rapor",
+   "kind": "card",
+   "label": "Günlük rapor",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/card/Üretim durumu",
+   "screen": "rapor",
+   "kind": "card",
+   "label": "Üretim durumu",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/input/nmRpAuto",
+   "screen": "rapor",
+   "kind": "input",
+   "label": "nmRpAuto",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/input/nmRpDay",
+   "screen": "rapor",
+   "kind": "input",
+   "label": "nmRpDay",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/input/nmRpFrom",
+   "screen": "rapor",
+   "kind": "input",
+   "label": "nmRpFrom",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/input/nmRpGpt",
+   "screen": "rapor",
+   "kind": "input",
+   "label": "nmRpGpt",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/input/nmRpHost",
+   "screen": "rapor",
+   "kind": "input",
+   "label": "nmRpHost",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/input/nmRpJs",
+   "screen": "rapor",
+   "kind": "input",
+   "label": "nmRpJs",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/input/nmRpMd",
+   "screen": "rapor",
+   "kind": "input",
+   "label": "nmRpMd",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/input/nmRpOn",
+   "screen": "rapor",
+   "kind": "input",
+   "label": "nmRpOn",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/input/nmRpPort",
+   "screen": "rapor",
+   "kind": "input",
+   "label": "nmRpPort",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/input/nmRpPw",
+   "screen": "rapor",
+   "kind": "input",
+   "label": "nmRpPw",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/input/nmRpTime",
+   "screen": "rapor",
+   "kind": "input",
+   "label": "nmRpTime",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/input/nmRpTo",
+   "screen": "rapor",
+   "kind": "input",
+   "label": "nmRpTo",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/panel/ChatGPT günlük yorum şablonu (N#)",
+   "screen": "rapor",
+   "kind": "panel",
+   "label": "ChatGPT günlük yorum şablonu (N#)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/panel/E-POSTA AYARLARI",
+   "screen": "rapor",
+   "kind": "panel",
+   "label": "E-POSTA AYARLARI",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/panel/E-posta ve zamanlama ayarları",
+   "screen": "rapor",
+   "kind": "panel",
+   "label": "E-posta ve zamanlama ayarları",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/panel/Elle rapor üret",
+   "screen": "rapor",
+   "kind": "panel",
+   "label": "Elle rapor üret",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/panel/GÜNLÜK RAPORLAR",
+   "screen": "rapor",
+   "kind": "panel",
+   "label": "GÜNLÜK RAPORLAR",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/panel/SON GÖNDERİM DENEMELERİ",
+   "screen": "rapor",
+   "kind": "panel",
+   "label": "SON GÖNDERİM DENEMELERİ",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "rapor/screen",
+   "screen": "rapor",
+   "kind": "screen",
+   "label": "rapor",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/reports, /api/reports/item, /api/reports/chatgpt, POST /api/reports/send|email/test|settings|password|generate"
+  },
+  {
+   "id": "risk/button/Giriş korumalarını kaydet (gerçek)",
+   "screen": "risk",
+   "kind": "button",
+   "label": "Giriş korumalarını kaydet (gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/button/Gölge ölçümü kaydet (gerçek)",
+   "screen": "risk",
+   "kind": "button",
+   "label": "Gölge ölçümü kaydet (gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/button/Limitleri düzenle → Ayarlar › Protection",
+   "screen": "risk",
+   "kind": "button",
+   "label": "Limitleri düzenle → Ayarlar › Protection",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/button/Modları kaydet (gerçek)",
+   "screen": "risk",
+   "kind": "button",
+   "label": "Modları kaydet (gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/button/Politikayı kaydet (gerçek)",
+   "screen": "risk",
+   "kind": "button",
+   "label": "Politikayı kaydet (gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/button/Takip stopunu kaydet (gerçek)",
+   "screen": "risk",
+   "kind": "button",
+   "label": "Takip stopunu kaydet (gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/button/Şimdi hesapla",
+   "screen": "risk",
+   "kind": "button",
+   "label": "Şimdi hesapla",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/card/Aylık kayıp",
+   "screen": "risk",
+   "kind": "card",
+   "label": "Aylık kayıp",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/card/Açık pozisyon",
+   "screen": "risk",
+   "kind": "card",
+   "label": "Açık pozisyon",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/card/Gerçek giriş durumu",
+   "screen": "risk",
+   "kind": "card",
+   "label": "Gerçek giriş durumu",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/card/Gerçek kayıp / maruziyet",
+   "screen": "risk",
+   "kind": "card",
+   "label": "Gerçek kayıp / maruziyet",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/card/Haftalık kayıp",
+   "screen": "risk",
+   "kind": "card",
+   "label": "Haftalık kayıp",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/card/Portföy ES (#g)",
+   "screen": "risk",
+   "kind": "card",
+   "label": "Portföy ES (#g)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/card/Portföy VaR (#g)",
+   "screen": "risk",
+   "kind": "card",
+   "label": "Portföy VaR (#g)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/card/Stop riski",
+   "screen": "risk",
+   "kind": "card",
+   "label": "Stop riski",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmG_daily_stop_limit",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmG_daily_stop_limit",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmG_enabled",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmG_enabled",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmG_low_profit_block_h",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmG_low_profit_block_h",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmG_low_profit_lookback",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmG_low_profit_lookback",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmG_max_daily_symbol_loss_usdt",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmG_max_daily_symbol_loss_usdt",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmG_scope",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmG_scope",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmG_stops_in_row",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmG_stops_in_row",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmG_stops_in_row_cooldown_min",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmG_stops_in_row_cooldown_min",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmG_symbol_daily_loss_enabled",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmG_symbol_daily_loss_enabled",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmM_external_policy",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmM_external_policy",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmM_multileg_enabled",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmM_multileg_enabled",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmM_operator_confirm",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmM_operator_confirm",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_corr_threshold",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_corr_threshold",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_corr_window_days",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_corr_window_days",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_es_limit_pct",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_es_limit_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_max_correlated_positions",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_max_correlated_positions",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_mode",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_mode",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_monthly_loss_limit_pct",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_monthly_loss_limit_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_note",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_note",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_var_confidence",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_var_confidence",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_var_limit_pct",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_var_limit_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_var_window_days",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_var_window_days",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmP_weekly_loss_limit_pct",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmP_weekly_loss_limit_pct",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmS_enabled",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmS_enabled",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmT_activation_r",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmT_activation_r",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmT_atr_mult",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmT_atr_mult",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmT_atr_period",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmT_atr_period",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/input/nmT_enabled",
+   "screen": "risk",
+   "kind": "input",
+   "label": "nmT_enabled",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/panel/GENİŞLETİLMİŞ RİSK POLİTİKASI",
+   "screen": "risk",
+   "kind": "panel",
+   "label": "GENİŞLETİLMİŞ RİSK POLİTİKASI",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/panel/GİRİŞ KORUMALARI",
+   "screen": "risk",
+   "kind": "panel",
+   "label": "GİRİŞ KORUMALARI",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/panel/ORTAK TAKİP EDEN STOP (genel)",
+   "screen": "risk",
+   "kind": "panel",
+   "label": "ORTAK TAKİP EDEN STOP (genel)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/panel/POLİTİKA KAYIT GEÇMİŞİ",
+   "screen": "risk",
+   "kind": "panel",
+   "label": "POLİTİKA KAYIT GEÇMİŞİ",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/panel/RİSK GÖLGE ÖLÇÜMLERİ",
+   "screen": "risk",
+   "kind": "panel",
+   "label": "RİSK GÖLGE ÖLÇÜMLERİ",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/panel/RİSK LİMİTLERİ",
+   "screen": "risk",
+   "kind": "panel",
+   "label": "RİSK LİMİTLERİ",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/panel/ZORUNLU RİSK KAPILARI · KAPATILAMAZ",
+   "screen": "risk",
+   "kind": "panel",
+   "label": "ZORUNLU RİSK KAPILARI · KAPATILAMAZ",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/panel/ÇALIŞMA MODLARI",
+   "screen": "risk",
+   "kind": "panel",
+   "label": "ÇALIŞMA MODLARI",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "risk/screen",
+   "screen": "risk",
+   "kind": "screen",
+   "label": "risk",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/panel|limits|entry-guards|policy, /api/trailing, /api/modes (multileg_enabled dahil)"
+  },
+  {
+   "id": "season/button/▦ Chart Library",
+   "screen": "season",
+   "kind": "button",
+   "label": "▦ Chart Library",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED)"
+  },
+  {
+   "id": "season/panel/DIRECTION ANALYSIS",
+   "screen": "season",
+   "kind": "panel",
+   "label": "DIRECTION ANALYSIS",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED)"
+  },
+  {
+   "id": "season/panel/MONTHLY PERFORMANCE (R)",
+   "screen": "season",
+   "kind": "panel",
+   "label": "MONTHLY PERFORMANCE (R)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED)"
+  },
+  {
+   "id": "season/panel/WEEKLY PERFORMANCE — KAZANÇ/KAYIP",
+   "screen": "season",
+   "kind": "panel",
+   "label": "WEEKLY PERFORMANCE — KAZANÇ/KAYIP",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED)"
+  },
+  {
+   "id": "season/screen",
+   "screen": "season",
+   "kind": "screen",
+   "label": "season",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (CLOSED)"
+  },
+  {
+   "id": "strat-teknik/button/Aktif et",
+   "screen": "strat-teknik",
+   "kind": "button",
+   "label": "Aktif et",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/button/Detayı aç →",
+   "screen": "strat-teknik",
+   "kind": "button",
+   "label": "Detayı aç →",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/button/Durdur",
+   "screen": "strat-teknik",
+   "kind": "button",
+   "label": "Durdur",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/button/Tümünü aktif et (araştırma hariç)",
+   "screen": "strat-teknik",
+   "kind": "button",
+   "label": "Tümünü aktif et (araştırma hariç)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/button/Tümünü durdur",
+   "screen": "strat-teknik",
+   "kind": "button",
+   "label": "Tümünü durdur",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/button/detay › Ayarları kaydet (gerçek)",
+   "screen": "strat-teknik",
+   "kind": "button",
+   "label": "detay › Ayarları kaydet (gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/button/detay › Durdur (gerçek)",
+   "screen": "strat-teknik",
+   "kind": "button",
+   "label": "detay › Durdur (gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/button/detay › ← Teknik Stratejiler",
+   "screen": "strat-teknik",
+   "kind": "button",
+   "label": "detay › ← Teknik Stratejiler",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/button/⚙",
+   "screen": "strat-teknik",
+   "kind": "button",
+   "label": "⚙",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/input/detay › stratFHours",
+   "screen": "strat-teknik",
+   "kind": "input",
+   "label": "detay › stratFHours",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/input/detay › stratFSymbols",
+   "screen": "strat-teknik",
+   "kind": "input",
+   "label": "detay › stratFSymbols",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/input/detay › stratFTimeframe",
+   "screen": "strat-teknik",
+   "kind": "input",
+   "label": "detay › stratFTimeframe",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/input/detay › stratParam_atr_period",
+   "screen": "strat-teknik",
+   "kind": "input",
+   "label": "detay › stratParam_atr_period",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/input/detay › stratParam_multiplier",
+   "screen": "strat-teknik",
+   "kind": "input",
+   "label": "detay › stratParam_multiplier",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/panel/detay › AYAR GEÇMİŞİ (T#gerçek)",
+   "screen": "strat-teknik",
+   "kind": "panel",
+   "label": "detay › AYAR GEÇMİŞİ (T#gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/panel/detay › CANLI AYARLAR",
+   "screen": "strat-teknik",
+   "kind": "panel",
+   "label": "detay › CANLI AYARLAR",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/panel/detay › GÜVEN SKORU & UYARLANABİLİR REJİM",
+   "screen": "strat-teknik",
+   "kind": "panel",
+   "label": "detay › GÜVEN SKORU & UYARLANABİLİR REJİM",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/panel/detay › SON DEĞERLENDİRMELER",
+   "screen": "strat-teknik",
+   "kind": "panel",
+   "label": "detay › SON DEĞERLENDİRMELER",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/panel/detay › SON SİNYALLER / İŞLEMLER",
+   "screen": "strat-teknik",
+   "kind": "panel",
+   "label": "detay › SON SİNYALLER / İŞLEMLER",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/panel/detay › T#AŞAMA HUNİSİ (son #sa, gerçek)",
+   "screen": "strat-teknik",
+   "kind": "panel",
+   "label": "detay › T#AŞAMA HUNİSİ (son #sa, gerçek)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/screen",
+   "screen": "strat-teknik",
+   "kind": "screen",
+   "label": "strat-teknik",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-temel/button/Aktif et",
+   "screen": "strat-temel",
+   "kind": "button",
+   "label": "Aktif et",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-temel/button/Detayı aç →",
+   "screen": "strat-temel",
+   "kind": "button",
+   "label": "Detayı aç →",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-temel/button/Tümünü aktif et (araştırma hariç)",
+   "screen": "strat-temel",
+   "kind": "button",
+   "label": "Tümünü aktif et (araştırma hariç)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-temel/button/Tümünü durdur",
+   "screen": "strat-temel",
+   "kind": "button",
+   "label": "Tümünü durdur",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-temel/button/⚙",
+   "screen": "strat-temel",
+   "kind": "button",
+   "label": "⚙",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-temel/screen",
+   "screen": "strat-temel",
+   "kind": "screen",
+   "label": "strat-temel",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "takvim/button/Ay",
+   "screen": "takvim",
+   "kind": "button",
+   "label": "Ay",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
+  },
+  {
+   "id": "takvim/button/Bugün",
+   "screen": "takvim",
+   "kind": "button",
+   "label": "Bugün",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
+  },
+  {
+   "id": "takvim/button/Yıl",
+   "screen": "takvim",
+   "kind": "button",
+   "label": "Yıl",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
+  },
+  {
+   "id": "takvim/button/‹",
+   "screen": "takvim",
+   "kind": "button",
+   "label": "‹",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
+  },
+  {
+   "id": "takvim/button/›",
+   "screen": "takvim",
+   "kind": "button",
+   "label": "›",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
+  },
+  {
+   "id": "takvim/card/Ort. Negatif Gün",
+   "screen": "takvim",
+   "kind": "card",
+   "label": "Ort. Negatif Gün",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
+  },
+  {
+   "id": "takvim/card/Ort. Pozitif Gün",
+   "screen": "takvim",
+   "kind": "card",
+   "label": "Ort. Pozitif Gün",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
+  },
+  {
+   "id": "takvim/card/Pozitif Gün",
+   "screen": "takvim",
+   "kind": "card",
+   "label": "Pozitif Gün",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
+  },
+  {
+   "id": "takvim/card/İşlem Günü Başına Ort.",
+   "screen": "takvim",
+   "kind": "card",
+   "label": "İşlem Günü Başına Ort.",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
+  },
+  {
+   "id": "takvim/panel/Bu Ay",
+   "screen": "takvim",
+   "kind": "panel",
+   "label": "Bu Ay",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
+  },
+  {
+   "id": "takvim/panel/Haftanın Gününe Göre",
+   "screen": "takvim",
+   "kind": "panel",
+   "label": "Haftanın Gününe Göre",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
+  },
+  {
+   "id": "takvim/panel/Takvim",
+   "screen": "takvim",
+   "kind": "panel",
+   "label": "Takvim",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
+  },
+  {
+   "id": "takvim/screen",
+   "screen": "takvim",
+   "kind": "screen",
+   "label": "takvim",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (ay + yıl görünümü)"
+  },
+  {
+   "id": "topbar/button/$",
+   "screen": "topbar",
+   "kind": "button",
+   "label": "$",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/app, /api/health, /api/system, /api/risk/limits"
+  },
+  {
+   "id": "topbar/button/Ara",
+   "screen": "topbar",
+   "kind": "button",
+   "label": "Ara",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/app, /api/health, /api/system, /api/risk/limits"
+  },
+  {
+   "id": "topbar/button/R",
+   "screen": "topbar",
+   "kind": "button",
+   "label": "R",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/app, /api/health, /api/system, /api/risk/limits"
+  },
+  {
+   "id": "topbar/button/Senkronize",
+   "screen": "topbar",
+   "kind": "button",
+   "label": "Senkronize",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/app, /api/health, /api/system, /api/risk/limits"
+  },
+  {
+   "id": "topbar/button/Set 1R",
+   "screen": "topbar",
+   "kind": "button",
+   "label": "Set 1R",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/app, /api/health, /api/system, /api/risk/limits"
+  },
+  {
+   "id": "topbar/button/Tema",
+   "screen": "topbar",
+   "kind": "button",
+   "label": "Tema",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/app, /api/health, /api/system, /api/risk/limits"
+  },
+  {
+   "id": "topbar/indicator/Bilgisayar kullanımı",
+   "screen": "topbar",
+   "kind": "indicator",
+   "label": "Bilgisayar kullanımı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/app, /api/health, /api/system, /api/risk/limits"
+  },
+  {
+   "id": "topbar/indicator/Bot bağlantısı",
+   "screen": "topbar",
+   "kind": "indicator",
+   "label": "Bot bağlantısı",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/app, /api/health, /api/system, /api/risk/limits"
+  },
+  {
+   "id": "veri/button/Bayat",
+   "screen": "veri",
+   "kind": "button",
+   "label": "Bayat",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/button/Isınma",
+   "screen": "veri",
+   "kind": "button",
+   "label": "Isınma",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/button/OK",
+   "screen": "veri",
+   "kind": "button",
+   "label": "OK",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/button/Tümü",
+   "screen": "veri",
+   "kind": "button",
+   "label": "Tümü",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/button/Yenile",
+   "screen": "veri",
+   "kind": "button",
+   "label": "Yenile",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/card/Akış (abonelik)",
+   "screen": "veri",
+   "kind": "card",
+   "label": "Akış (abonelik)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/card/Evren",
+   "screen": "veri",
+   "kind": "card",
+   "label": "Evren",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/card/K#mark farkı P#",
+   "screen": "veri",
+   "kind": "card",
+   "label": "K#mark farkı P#",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/card/Veri kalitesi",
+   "screen": "veri",
+   "kind": "card",
+   "label": "Veri kalitesi",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/input/veriQ",
+   "screen": "veri",
+   "kind": "input",
+   "label": "veriQ",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/panel/COİN BAŞI VERİ",
+   "screen": "veri",
+   "kind": "panel",
+   "label": "COİN BAŞI VERİ",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/panel/K#· MAİNNET ↔ DEMO",
+   "screen": "veri",
+   "kind": "panel",
+   "label": "K#· MAİNNET ↔ DEMO",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/panel/ORTAM VE SÜREÇLER",
+   "screen": "veri",
+   "kind": "panel",
+   "label": "ORTAM VE SÜREÇLER",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  },
+  {
+   "id": "veri/screen",
+   "screen": "veri",
+   "kind": "screen",
+   "label": "veri",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": null
+  }
+ ]
+}

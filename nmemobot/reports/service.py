@@ -39,7 +39,7 @@ class ReportService:
         self.d = Path(data_dir)
         self.clock = clock
         if backend is None and reason is None:
-            from nmemobot.secret_store import pick_backend
+            from nmemobot.core.secret_store import pick_backend
             backend, reason = pick_backend()
         self.pw = PasswordStore(secrets_dir or (self.d / "secrets"), backend, reason)
         self.mailer = Mailer(self.pw, smtp_factory=smtp_factory)
@@ -52,7 +52,7 @@ class ReportService:
     @property
     def api(self):
         if self._api is None:
-            from nmemobot.ui.api import Api
+            from nmemobot.api.api import Api
             self._api = Api(self.d)
         return self._api
 

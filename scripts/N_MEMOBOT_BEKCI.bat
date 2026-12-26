@@ -21,7 +21,7 @@ if not exist ".venv\Scripts\python.exe" (
 )
 git --version >nul 2>&1
 if errorlevel 1 echo [UYARI] git bulunamadi: bot calisir ama guncelleme yapilamaz.
-".venv\Scripts\python.exe" -m nmemobot.bekci
+".venv\Scripts\python.exe" -m nmemobot.core.bekci
 set "RC=%errorlevel%"
 if /i "%~1"=="gizli" exit /b %RC%
 echo.

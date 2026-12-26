@@ -32,13 +32,13 @@ def _watch_stop_flag(loop, node, flag: Path, every_s: float = 2.0) -> None:
 
 
 def _settings(args):
-    from nmemobot.settings import load_settings
+    from nmemobot.core.settings import load_settings
     return load_settings(args.config, args.local)
 
 
 def cmd_kontrol(args) -> int:
-    from nmemobot.node import build_node_config
-    from nmemobot.secret_store import SecretStore
+    from nmemobot.core.node import build_node_config
+    from nmemobot.core.secret_store import SecretStore
 
     s = _settings(args)
     cfg = build_node_config(s)
@@ -76,7 +76,7 @@ def _ask_secrets(use_clipboard: bool) -> tuple[str, str]:
         print("Yazdıklarınız/yapıştırdıklarınız ekranda GÖRÜNMEZ (yıldız da çıkmaz); yazıp Enter'a basın.")
         print("Yapıştırma çalışmıyorsa:  python -m nmemobot anahtar --pano")
         return getpass.getpass("API Key   : ").strip(), getpass.getpass("API Secret: ").strip()
-    from nmemobot.secret_store import mask_key
+    from nmemobot.core.secret_store import mask_key
     input("1) Binance sayfasında API KEY'i kopyalayın (Ctrl+C), sonra burada Enter'a basın... ")
     key = _read_clipboard()
     print(f"   okundu: {mask_key(key)} ({len(key)} karakter)")
@@ -91,7 +91,7 @@ def _ask_secrets(use_clipboard: bool) -> tuple[str, str]:
 
 
 def cmd_anahtar(args) -> int:
-    from nmemobot.secret_store import SecretStore, SecretStoreError
+    from nmemobot.core.secret_store import SecretStore, SecretStoreError
 
     s = _settings(args)
     store = SecretStore(str(s.paths.secrets_dir))
@@ -113,7 +113,7 @@ def cmd_anahtar(args) -> int:
 
 
 def cmd_anahtar_durum(args) -> int:
-    from nmemobot.secret_store import SecretStore
+    from nmemobot.core.secret_store import SecretStore
 
     s = _settings(args)
     store = SecretStore(str(s.paths.secrets_dir))
@@ -123,7 +123,7 @@ def cmd_anahtar_durum(args) -> int:
 
 
 def cmd_anahtar_sil(args) -> int:
-    from nmemobot.secret_store import SecretStore
+    from nmemobot.core.secret_store import SecretStore
 
     s = _settings(args)
     print("Silindi." if SecretStore(str(s.paths.secrets_dir)).delete("DEMO") else "Saklı anahtar yoktu.")
@@ -131,7 +131,7 @@ def cmd_anahtar_sil(args) -> int:
 
 
 def cmd_yedekle(args) -> int:
-    from nmemobot.backup import backup_logs
+    from nmemobot.core.backup import backup_logs
 
     r = backup_logs(_settings(args))
     print("Günlük yedeği:", r["status"], "|", r.get("reason") or
@@ -142,7 +142,7 @@ def cmd_yedekle(args) -> int:
 
 
 def cmd_n1_rapor(args) -> int:
-    from nmemobot.report_n1 import format_report, run
+    from nmemobot.reports.report_n1 import format_report, run
 
     s = _settings(args)
     rep, path = run(s.paths.data_dir, args.saat)
@@ -152,7 +152,7 @@ def cmd_n1_rapor(args) -> int:
 
 
 def cmd_n8_kontrol(args) -> int:
-    from nmemobot.report_n8 import format_preflight, preflight
+    from nmemobot.reports.report_n8 import format_preflight, preflight
 
     r = preflight(_settings(args))
     print(format_preflight(r))
@@ -160,7 +160,7 @@ def cmd_n8_kontrol(args) -> int:
 
 
 def cmd_n8_rapor(args) -> int:
-    from nmemobot.report_n8 import format_report, run
+    from nmemobot.reports.report_n8 import format_report, run
 
     s = _settings(args)
     rep, path = run(s.paths.data_dir, args.gun)
@@ -170,7 +170,7 @@ def cmd_n8_rapor(args) -> int:
 
 
 def cmd_n8_kesinti(args) -> int:
-    from nmemobot.report_n8 import format_outage, outage_run, parse_local
+    from nmemobot.reports.report_n8 import format_outage, outage_run, parse_local
 
     s = _settings(args)
     rep, path = outage_run(s.paths.data_dir, args.test, parse_local(args.baslangic), parse_local(args.bitis))
@@ -219,12 +219,12 @@ def cmd_gecmis(args) -> int:
     import json as _json
     from datetime import datetime, timezone
 
-    from nmemobot import history as H
+    from nmemobot.data import history as H
 
     s = _settings(args)
     _below_normal()
     if args.islem == "evren-arsivi":                    # N5-06: listeden çıkmışlar dahil tarihsel ilk 100
-        from nmemobot.universe_hist import build
+        from nmemobot.data.universe_hist import build
         arch = Path(s.paths.archive_dir) if s.paths.archive_dir else s.paths.data_dir / "archive"
         end = args.bitis or datetime.now(timezone.utc).strftime("%Y-%m-%d")
         r = build(str(arch), H.day_ms(args.baslangic), H.day_ms(end))
@@ -241,8 +241,8 @@ def cmd_gecmis(args) -> int:
                   workers=args.isci, min_free_gb=args.min_bos_gb, dry_run=args.deneme)
         print(_json.dumps({k: v for k, v in r.items() if k != "plan"}, ensure_ascii=False, indent=1))
         return 0 if not r["errors"] and not r["stopped"] else 1
-    from nmemobot.binance_rest import BinanceRest, RestError
-    from nmemobot.catalog import import_klines, precisions
+    from nmemobot.data.binance_rest import BinanceRest, RestError
+    from nmemobot.data.catalog import import_klines, precisions
     try:
         prec = precisions(BinanceRest("MAINNET").exchange_info())
     except RestError as e:
@@ -472,8 +472,8 @@ def cmd_haber(args) -> int:
 
 def cmd_optimize(args) -> int:
     """N5-03: Otomatik Backtest (Optuna) + kabul kapıları + §9.3 olgunluk.  Hiçbir ayar yazmaz (N5-05 onayı)."""
-    from nmemobot import backtest as B
-    from nmemobot.optimize.runner import optimize
+    from nmemobot.research import backtest as B
+    from nmemobot.research.optimize.runner import optimize
     from nmemobot.risk.limits import effective
     s = _settings(args)
     _below_normal()
@@ -496,7 +496,7 @@ def cmd_optimize(args) -> int:
     g, m = res["gates"], res["maturity"]["candidate"]
     print(f"Kabul kapıları: {g['status']} {g['reasons']}")
     print(f"§9.3 olgunluk (aday): {m['status']} — " + ", ".join(f"{c['name']}={c['status']}" for c in m["checks"]))
-    from nmemobot.optimize.tuner import Tuner
+    from nmemobot.research.optimize.tuner import Tuner
     rec = Tuner(s.paths.data_dir).process(res)
     if rec.get("version"):
         print(f"Yeni sürüm v{rec['version']} ONAY BEKLİYOR (UI: Otomatik Backtest -> canlıya al)")
@@ -506,7 +506,7 @@ def cmd_optimize(args) -> int:
 
 def cmd_backtest(args) -> int:
     """N5-01: canlıyla aynı kodla backtest (katalog + kayıtlı ayarlar; ayar dosyaların değişmez)."""
-    from nmemobot import backtest as B
+    from nmemobot.research import backtest as B
     s = _settings(args)
     _below_normal()
     cat = args.katalog or str((Path(s.paths.archive_dir) if s.paths.archive_dir else s.paths.data_dir / "archive") / "catalog")
@@ -534,7 +534,7 @@ def cmd_backtest(args) -> int:
     print(f"Koordinatör puanı: {len(rated)} RATED / {len(rep.get('scores') or {})} (strateji|sembol)")
     if args.puanlari_kaydet:
         import json as _json
-        from nmemobot.strategies.scorebook import build
+        from nmemobot.coordinator.scorebook import build
         ss = _json.loads((sdir / "strategy_settings.json").read_text(encoding="utf-8"))
         book = build(rep["closed_trades"], ss, funding=funding)
         p = s.paths.data_dir / "strategy" / "scores.json"
@@ -547,12 +547,12 @@ def cmd_backtest(args) -> int:
 
 def cmd_ui(args) -> int:
     """N6: UI-V2 sunucusu (ayrı süreç; bot döngüsüne dokunmaz).  Varsayılan http://127.0.0.1:8787/"""
-    from nmemobot.ui.server import main_from_settings
+    from nmemobot.api.server import main_from_settings
     return main_from_settings(_settings(args))
 
 
 def cmd_calistir(args) -> int:
-    from nmemobot.node import build_node, load_demo_credentials
+    from nmemobot.core.node import build_node, load_demo_credentials
 
     s = _settings(args)
     shard = getattr(args, "parca", 0) or 0
@@ -680,8 +680,8 @@ def main(argv=None) -> int:
     try:
         return args.fn(args)
     except Exception as e:  # ayar/anahtar hataları kısa ve net
-        from nmemobot.node import NodeBuildError
-        from nmemobot.settings import SettingsError
+        from nmemobot.core.node import NodeBuildError
+        from nmemobot.core.settings import SettingsError
         if isinstance(e, (SettingsError, NodeBuildError)):
             print(f"[HATA] {e}")
             return 2

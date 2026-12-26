@@ -36,7 +36,7 @@ class MarketContext:
 
     def _run(self) -> None:
         if self.rest is None:
-            from nmemobot.binance_rest import BinanceRest
+            from nmemobot.data.binance_rest import BinanceRest
             self.rest = BinanceRest("MAINNET")
         while not self._stop.is_set():
             for s in sorted(self.symbols):

@@ -261,7 +261,7 @@ class StrategyHost(Actor):
     def _act_batch(self, sym: str, batch: list) -> None:
         """Aynı sembolün aynı kapanışındaki çıktılar: sahibin çıkış / stop güncellemesi doğrudan; yeni giriş ve ters
         çevirme Koordinatör'den (eski decide_pure: puan sırası, karşıt sinyal, HOLD_EXISTING) geçer."""
-        from nmemobot.strategies.coordinator import UNRATED, decide_pure, load_policy
+        from nmemobot.coordinator.coordinator import UNRATED, decide_pure, load_policy
         iid = InstrumentId.from_str(f"{sym}-PERP.BINANCE")
         open_pos = self.cache.positions_open(instrument_id=iid)
         pos = None
@@ -280,7 +280,7 @@ class StrategyHost(Actor):
             if owner and out.stop_update is not None:
                 self._publish({"kind": "stop", "symbol": sym, "stop": out.stop_update, "src": sid}, sid, sym, out, xb)
             if out.result in ("LONG", "SHORT") and out.plan:
-                from nmemobot.strategies.scorebook import load, score_for
+                from nmemobot.coordinator.scorebook import load, score_for
                 book = load(Path(self.config.data_dir) / "strategy" / "scores.json")
                 entry = (self.runners.get((sid, sym)).entry if self.runners.get((sid, sym)) else {})
                 sigs.append({"strategy_id": sid, "direction": out.result, "reason_codes": [],

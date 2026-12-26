@@ -368,7 +368,7 @@ class ExecutionCore(GroupMixin, Strategy):
             if not key or not sec:
                 return
             try:
-                from nmemobot.binance_rest import BinanceRest, parse_leverage_brackets
+                from nmemobot.data.binance_rest import BinanceRest, parse_leverage_brackets
                 br = parse_leverage_brackets(BinanceRest("DEMO").get_signed("/fapi/v1/leverageBracket", key, sec))
                 if br:
                     self.brackets_live = br                 # tek atama (GIL altında atomik)

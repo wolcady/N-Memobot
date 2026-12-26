@@ -1,0 +1,554 @@
+"""N-Memobot bekçisi (N0-06).  Yalnız Python standart kütüphanesi (bozuk bir bağımlılık güncellemesi bekçiyi durdurmasın).
+
+Kaynak: wolcady/Memobot tools/supervisor.py + tools/bekci.py @ 4513deb (TAŞI).  N-Memobot uyarlaması:
+  * Güncellemeyi bot istemez; bekçi takip ettiği dalı (çalışma kopyasının dalı; main) POLL_S'de bir yoklar.
+    main yalnız kullanıcının "pushla" onayıyla değiştiği için yeniden başlatma kararı kullanıcıda kalır.
+  * Temiz kapanış: data/control/durdur.flag (içerik = neden).  Bot 2 sn içinde görür, node.stop() yapar.
+    60 sn'de kapanmazsa süreç sonlandırılır.  Açık pozisyon/Binance'teki stop emirleri kapatılmaz, iptal edilmez.
+  * Sağlık: HTTP arayüzü henüz yok (UI-01) -> data/status/feed.json bot açıldıktan sonra yazıldıysa sağlıklı;
+    hazır olduktan sonra HANG_S boyunca yazılmazsa (süreç açık ama asılı) öldürülüp yeniden başlatılır.
+  * Yeni sürüm HEALTH_S içinde sağlıklı açılmazsa önceki commit'e döner, o commit 'kötü' işaretlenir.
+  * Kilit dosyası değiştiyse pip (hash doğrulamalı).  Bekçinin kendi kodu değiştiyse 76 ile çıkar; bekci.py yeniden başlatır.
+
+    python -m nmemobot.core.bekci            (scripts\\N_MEMOBOT_BEKCI.bat bunu çağırır)
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DATA = os.path.join(ROOT, "data")
+CONTROL = os.path.join(DATA, "control")
+STOP_FLAG = os.path.join(CONTROL, "durdur.flag")
+STATE = os.path.join(DATA, "bekci_state.json")
+LOG = os.path.join(DATA, "bekci.log")
+FEED = os.path.join(DATA, "status", "feed.json")
+LOCK = "requirements-win.lock" if sys.platform == "win32" else "requirements-linux.lock"
+
+EXIT_RESTART_SUPERVISOR = 76
+USER_STOP = "KULLANICI"
+POLL_S = 180                 # güncelleme yoklama aralığı
+HEALTH_S = 300               # yeni sürüm bu sürede sağlıklı açılmalı
+HANG_S = 600                 # hazır olduktan sonra feed.json bu kadar yazılmazsa asılı say
+STOP_WAIT_S = 60             # temiz kapanış beklemesi
+BACKOFF = (5, 15, 30, 60, 120, 300)
+BACKUP_EVERY_S = 24 * 3600   # günlük yedeği (N0-07): açılışta ve günde bir
+SELF_FILES = ("nmemobot/supervisor.py", "nmemobot/bekci.py", "nmemobot/core/supervisor.py", "nmemobot/core/bekci.py")   # N9: şim + yeni yol
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def log(msg: str) -> None:
+    print("[bekçi] " + msg, flush=True)
+    try:
+        os.makedirs(DATA, exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as fh:
+            fh.write(time.strftime("%Y-%m-%d %H:%M:%S") + "  " + msg + "\n")
+    except OSError:
+        pass
+
+
+def load_state() -> dict:
+    try:
+        with open(STATE, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(st: dict) -> None:
+    os.makedirs(DATA, exist_ok=True)
+    tmp = STATE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(st, fh, ensure_ascii=False, indent=1)
+    os.replace(tmp, STATE)
+
+
+def event(st: dict, kind: str, **kw) -> dict:
+    e = {"kind": kind, "at_ms": now_ms(), **kw}
+    st.setdefault("events", []).append(e)
+    st["events"] = st["events"][-50:]
+    st["last_event"] = e
+    save_state(st)
+    log(f"{kind}: {json.dumps(kw, ensure_ascii=False)[:400]}")
+    return e
+
+
+def git(*args, timeout=120) -> tuple[int, str]:
+    try:
+        p = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=timeout,
+                           encoding="utf-8", errors="replace")
+        return p.returncode, (p.stdout + p.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, f"{type(e).__name__}: {e}"
+
+
+def read_flag() -> str | None:
+    try:
+        with open(STOP_FLAG, encoding="utf-8", errors="replace") as fh:
+            return fh.read().strip() or USER_STOP
+    except OSError:
+        return None
+
+
+def write_flag(reason: str) -> None:
+    os.makedirs(CONTROL, exist_ok=True)
+    with open(STOP_FLAG, "w", encoding="utf-8") as fh:
+        fh.write(reason)
+
+
+def clear_flag() -> None:
+    try:
+        os.remove(STOP_FLAG)
+    except OSError:
+        pass
+
+
+def shard_count() -> int:
+    """market_data.shards (her güncellemede yeniden okunur); okunamazsa 1."""
+    try:
+        from nmemobot.core.settings import load_settings
+        return load_settings().market_data.shards
+    except Exception:   # noqa: BLE001
+        return 1
+
+
+def feed_paths(k: int | None = None) -> list[str]:
+    k = shard_count() if k is None else k
+    if k <= 1:
+        return [FEED]
+    d = os.path.dirname(FEED)
+    return [os.path.join(d, f"feed_s{i}.json") for i in range(k)]
+
+
+def feed_mtime(k: int | None = None) -> float | None:
+    """En eski parçanın sağlık dosyası zamanı (biri yoksa None): bir parça asılıysa bütün grup asılı sayılır."""
+    ms = []
+    for f in feed_paths(k):
+        try:
+            ms.append(os.path.getmtime(f))
+        except OSError:
+            return None
+    return min(ms) if ms else None
+
+
+# ------------------------------------------------------------------ güncelleme
+def branch() -> str:
+    rc, b = git("rev-parse", "--abbrev-ref", "HEAD")
+    b = b.strip()
+    return b if rc == 0 and b and b != "HEAD" else "main"
+
+
+def remote_ahead(st: dict) -> str | None:
+    """Uzak dalda ileri sarılabilir yeni commit varsa onun hash'i."""
+    br = branch()
+    rc, out = git("fetch", "--quiet", "origin", br)
+    if rc:
+        st["last_fetch_error"] = out[-300:]
+        return None
+    _, head = git("rev-parse", "HEAD")
+    _, target = git("rev-parse", f"origin/{br}")
+    if not target or target == head or target == st.get("bad_commit"):
+        return None
+    rc, _ = git("merge-base", "--is-ancestor", head, target)
+    return target if rc == 0 else None
+
+
+def ensure_requirements(py: str, force: bool = False) -> tuple[bool, str]:
+    req, mark = os.path.join(ROOT, LOCK), os.path.join(DATA, ".kurulu_lock.txt")
+    try:
+        with open(req, "rb") as a:
+            cur = a.read()
+    except OSError as e:
+        return False, f"{LOCK} okunamadı: {e}"
+    if not force:
+        try:
+            with open(mark, "rb") as b:
+                if b.read() == cur:
+                    return True, "güncel"
+        except OSError:
+            pass
+    log(f"bağımlılıklar kuruluyor ({LOCK}, hash doğrulamalı)")
+    p = subprocess.run([py, "-m", "pip", "install", "--disable-pip-version-check", "-q", "--require-hashes",
+                        "--no-deps", "-r", req], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace")
+    if p.returncode != 0:
+        return False, (p.stdout + p.stderr)[-800:]
+    os.makedirs(DATA, exist_ok=True)
+    with open(mark, "wb") as fh:
+        fh.write(cur)
+    return True, "kuruldu"
+
+
+def do_update(st: dict, py: str, target: str) -> bool:
+    """Bot DURMUŞKEN çağrılır.  True: yeni sürüme geçildi (sağlık kontrolü bekliyor)."""
+    rc, prev = git("rev-parse", "HEAD")
+    if rc:
+        event(st, "UPDATE_FAILED", reason=f"git rev-parse: {prev}")
+        return False
+    _, dirty = git("status", "--porcelain", "--untracked-files=no")
+    if dirty:
+        event(st, "UPDATE_BLOCKED", reason="yerelde değiştirilmiş izlenen dosya var", files=dirty.splitlines()[:10])
+        return False
+    rc, out = git("merge", "--ff-only", target)
+    if rc:
+        event(st, "UPDATE_FAILED", reason=f"ileri sarma yapılamadı: {out[-300:]}")
+        return False
+    ok, why = ensure_requirements(py)
+    if not ok:
+        git("reset", "--hard", prev)
+        ensure_requirements(py, force=True)
+        st["bad_commit"] = target
+        event(st, "ROLLED_BACK", prev=prev, new=target, reason=f"pip başarısız: {why[-300:]}")
+        return False
+    _, subj = git("log", "-1", "--format=%s", target)
+    st["pending_verify"] = {"prev": prev, "new": target, "subject": subj, "at_ms": now_ms()}
+    _, changed = git("diff", "--name-only", prev, target, "--", *SELF_FILES)
+    if changed.strip():
+        st["restart_supervisor"] = True
+    save_state(st)
+    log(f"güncellendi {prev[:7]} -> {target[:7]} ({subj}); sağlık kontrolü bekleniyor")
+    return True
+
+
+def rollback(st: dict, py: str, reason: str, tail: str = "") -> None:
+    pv = st.pop("pending_verify", None) or {}
+    if pv.get("prev"):
+        git("reset", "--hard", pv["prev"])
+        ensure_requirements(py)
+        st["bad_commit"] = pv.get("new")
+    st.pop("restart_supervisor", None)
+    event(st, "ROLLED_BACK", prev=pv.get("prev"), new=pv.get("new"), subject=pv.get("subject"), reason=reason,
+          tail=tail[-1500:])
+
+
+def maybe_backup(st: dict, py: str, clock=time.time) -> None:
+    """Yedeği ayrı süreçte, düşük öncelikte başlatır; sonucu beklemez (canlı yol önce gelir)."""
+    if clock() - st.get("last_backup_s", 0) < BACKUP_EVERY_S:
+        return
+    st["last_backup_s"] = clock()
+    save_state(st)
+    flags = 0x00004000 if sys.platform == "win32" else 0          # BELOW_NORMAL_PRIORITY_CLASS
+    try:
+        with open(LOG, "a", encoding="utf-8") as out:
+            subprocess.Popen([py, "-m", "nmemobot", "yedekle"], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT,
+                             creationflags=flags)
+    except OSError as e:
+        log(f"yedek başlatılamadı: {e}")
+
+
+NOTIFY_PID = os.path.join(CONTROL, "bildirim.pid")
+NEWS_PID = os.path.join(CONTROL, "haber.pid")
+
+
+def _ensure_side(py: str, sub: str, pid_path: str) -> None:
+    """Yan süreç (python -m nmemobot <sub>) ayakta mı; değilse düşük öncelikte başlat.  Bot kilitlense de çalışır."""
+    try:
+        with open(pid_path, encoding="utf-8") as fh:
+            pid = int(fh.read().strip() or 0)
+    except (OSError, ValueError):
+        pid = 0
+    if pid:
+        try:
+            import psutil
+            cl = " ".join(psutil.Process(pid).cmdline())
+            if "nmemobot" in cl and sub in cl:
+                return
+        except Exception:  # noqa: BLE001 - yok / erişilemiyor: yeniden başlat
+            pass
+    flags = 0x00004000 if sys.platform == "win32" else 0
+    try:
+        os.makedirs(CONTROL, exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as out:
+            p = subprocess.Popen([py, "-m", "nmemobot", sub], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT,
+                                 creationflags=flags)
+        with open(pid_path, "w", encoding="utf-8") as fh:
+            fh.write(str(p.pid))
+        log(f"{sub} süreci başlatıldı (pid {p.pid})")
+    except OSError as e:
+        log(f"{sub} süreci başlatılamadı: {e}")
+
+
+def ensure_notifier(py: str) -> None:
+    """N7-01/N7-04 + N7-02: bildirim + günlük rapor süreci.  Ayar kapalıyken de çalışır ama hiçbir şey göndermez."""
+    _ensure_side(py, "bildirim", NOTIFY_PID)
+
+
+def ensure_news(py: str) -> None:
+    """NEWS: Haber Actor süreci.  Ayar kapalıyken (varsayılan) kaynak yoklamaz, yalnız durum yazar."""
+    _ensure_side(py, "haber", NEWS_PID)
+
+
+# ------------------------------------------------------------------ bot süreci
+class Bot:
+    def __init__(self, py: str, cmd=None):
+        self.py = py
+        self.cmd = cmd or [py, "-m", "nmemobot", "calistir"]
+        self.p: subprocess.Popen | None = None
+        self.tail: list[str] = []
+        self.started = 0.0
+
+    def start(self) -> None:
+        env = {**os.environ, "NMEMOBOT_SUPERVISED": "1", "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+        self.tail = []
+        self.started = time.time()
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0   # Ctrl+C yalnız bekçiye
+        self.p = subprocess.Popen(self.cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  text=True, encoding="utf-8", errors="replace", bufsize=1, creationflags=flags)
+        threading.Thread(target=self._pump, daemon=True).start()
+
+    def _pump(self) -> None:
+        for line in self.p.stdout:
+            print(line, end="", flush=True)
+            self.tail.append(line)
+            del self.tail[:-80]
+
+    def poll(self):
+        return self.p.poll() if self.p else 0
+
+    def wait(self, timeout=None):
+        try:
+            return self.p.wait(timeout)
+        except subprocess.TimeoutExpired:
+            return None
+
+    def stop(self, reason: str) -> int | None:
+        """Temiz kapanış (bayrak), olmazsa sonlandırma.  Çıkış kodunu döndürür."""
+        if self.poll() is not None:
+            return self.poll()
+        write_flag(reason)
+        rc = self.wait(STOP_WAIT_S)
+        if rc is None:
+            log(f"bot {STOP_WAIT_S} sn'de temiz kapanmadı; sonlandırılıyor")
+            self.p.kill()
+            rc = self.wait(20)
+        return rc
+
+    def ready(self) -> bool:
+        m = feed_mtime()
+        return m is not None and m >= self.started
+
+
+class BotGroup:
+    """Çok süreç (market_data.shards): her parça ayrı 'calistir --parca i' süreci, ayrı çekirdek.  Bekçi için tek bot
+    gibi davranır: biri düşerse hepsi durdurulur ve birlikte yeniden başlatılır (parçalar birbirinden bağımsız ama
+    kabul ve sağlık bütün evren için)."""
+
+    def __init__(self, py: str, cmd=None, k: int | None = None):
+        self.py = py
+        self.k = shard_count() if k is None else k
+        base = cmd or [py, "-m", "nmemobot", "calistir"]
+        self.bots = [Bot(py, base + (["--parca", str(i)] if self.k > 1 else [])) for i in range(self.k)]
+        self.started = 0.0
+
+    @property
+    def tail(self) -> list[str]:
+        return [ln for b in self.bots for ln in b.tail][-80:]
+
+    def start(self) -> None:
+        self.started = time.time()
+        for b in self.bots:
+            b.start()
+
+    def poll(self):
+        for b in self.bots:
+            rc = b.poll()
+            if rc is not None:
+                return rc
+        return None
+
+    def wait(self, timeout=None):
+        end = time.time() + (timeout or 0)
+        while True:
+            rc = self.poll()
+            if rc is not None:
+                if any(b.poll() is None for b in self.bots):        # bir parça düştü: diğerlerini de kapat
+                    log(f"bir parça kapandı (kod {rc}); diğer parçalar durduruluyor")
+                    self._stop_rest("BEKCI:PARCA_DUSTU")
+                return rc
+            if timeout is not None and time.time() >= end:
+                return None
+            time.sleep(min(0.5, max(0.0, end - time.time())) if timeout is not None else 0.5)
+
+    def _stop_rest(self, reason: str) -> None:
+        write_flag(reason)
+        for b in self.bots:
+            if b.poll() is None:
+                b.stop(reason)
+
+    def stop(self, reason: str) -> int | None:
+        rcs = []
+        if any(b.poll() is None for b in self.bots):
+            write_flag(reason)
+        for b in self.bots:
+            rcs.append(b.stop(reason))
+        return next((r for r in rcs if r not in (0, None)), rcs[0] if rcs else None)
+
+    def ready(self) -> bool:
+        m = feed_mtime(self.k)
+        return m is not None and m >= self.started
+
+
+def supervise_once(bot: Bot, st: dict, py: str, *, verifying: bool, poll_s=POLL_S, health_s=HEALTH_S,
+                   hang_s=HANG_S, tick=5.0, clock=time.time, sleep=time.sleep,
+                   kw_backup=None) -> tuple[str, int | None]:
+    """Bir bot ömrünü izler.  Döner: (neden, çıkış kodu); neden ∈ EXITED / UPDATE / HUNG / UNHEALTHY."""
+    started, ready_at, next_poll = clock(), None, clock() + poll_s
+    while True:
+        rc = bot.wait(tick)
+        if rc is not None:
+            return "EXITED", rc
+        now = clock()
+        if bot.ready():
+            if ready_at is None:
+                ready_at = now
+                log(f"bot hazır: {int(now - started)} sn")
+                if verifying:
+                    return "VERIFIED", None
+            m = feed_mtime()
+            if m is not None and time.time() - m >= hang_s:
+                return "HUNG", bot.stop("BEKCI:ASILI")
+        elif verifying and now - started >= health_s:
+            return "UNHEALTHY", bot.stop("BEKCI:SAGLIKSIZ")
+        elif ready_at is None and not verifying and now - started >= hang_s:
+            return "HUNG", bot.stop("BEKCI:ACILMADI")
+        if now >= next_poll:
+            next_poll = now + poll_s
+            if kw_backup is not None:
+                kw_backup()
+            target = remote_ahead(st)
+            if target:
+                log(f"yeni commit {target[:7]}: bot temiz kapatılıp güncellenecek")
+                st["update_target"] = target
+                save_state(st)
+                return "UPDATE", bot.stop("BEKCI:GUNCELLEME")
+
+
+LOCKFILE_NAME = "bekci.pid"
+
+
+def _pid_alive(pid: int) -> bool:
+    """PID yaşıyor VE gerçekten bir N-Memobot bekçisi mi?  Windows PID'leri yeniden kullanır: eski kilit dosyasındaki
+    numara artık başka bir programa ait olabilir (24.12.2026 hedef PC: yanlış 'zaten çalışıyor')."""
+    try:
+        import psutil  # venv'de var; yoksa temkinli davran (çalışıyor say)
+    except ImportError:
+        return True
+    try:
+        cmd = " ".join(psutil.Process(pid).cmdline())
+    except (psutil.NoSuchProcess, psutil.ZombieProcess):
+        return False
+    except psutil.AccessDenied:
+        return True
+    return "nmemobot.supervisor" in cmd or "nmemobot.core.supervisor" in cmd   # N9: eski yol (çalışan bekçi) + yeni yol
+
+
+def acquire_lock() -> bool:
+    """Aynı klasörde ikinci bekçi açılmasın (ikinci node aynı Demo hesabında çift emir riski demektir)."""
+    path = os.path.join(CONTROL, LOCKFILE_NAME)
+    os.makedirs(CONTROL, exist_ok=True)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            old = int(fh.read().strip() or 0)
+        if old and old != os.getpid() and _pid_alive(old):
+            return False
+    except (OSError, ValueError):
+        pass
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(str(os.getpid()))
+    return True
+
+
+def release_lock() -> None:
+    try:
+        os.remove(os.path.join(CONTROL, LOCKFILE_NAME))
+    except OSError:
+        pass
+
+
+def run(py: str | None = None, cmd=None, sleep=time.sleep, max_cycles=None, bot_factory=None, **kw) -> int:
+    py = py or sys.executable
+    st = load_state()
+    clear_flag()
+    ok, why = ensure_requirements(py)
+    if not ok:
+        log(f"bağımlılıklar kurulamadı, mevcut kurulumla devam: {why[-300:]}")
+    crashes, cycles = 0, 0
+    while max_cycles is None or cycles < max_cycles:
+        cycles += 1
+        bot = (bot_factory or BotGroup)(py, cmd)
+        verifying = bool(st.get("pending_verify"))
+        log("bot başlatılıyor" + (" (yeni sürüm, sağlık kontrolü)" if verifying else ""))
+        clear_flag()
+        bot.start()
+        backup = kw.pop("backup", lambda: (maybe_backup(st, py), ensure_notifier(py), ensure_news(py)))
+        why, rc = supervise_once(bot, st, py, verifying=verifying, kw_backup=backup, **kw)
+        if why == "VERIFIED":
+            pv = st.pop("pending_verify")
+            event(st, "UPDATED", prev=pv["prev"], new=pv["new"], subject=pv.get("subject"))
+            if st.pop("restart_supervisor", False):
+                save_state(st)
+                bot.stop("BEKCI:KENDI_GUNCELLEMESI")
+                log("bekçinin kendi kodu güncellendi: yeni koduyla yeniden başlatılıyor")
+                return EXIT_RESTART_SUPERVISOR
+            why, rc = supervise_once(bot, st, py, verifying=False, kw_backup=backup, **kw)
+        flag = read_flag()
+        up = time.time() - bot.started
+        log(f"bot durdu: {why}, kod {rc} ({int(up)} sn)")
+        if flag == USER_STOP:
+            clear_flag()
+            log("kullanıcı durdurdu (N_MEMOBOT_DURDUR); bekçi kapanıyor")
+            return 0
+        if why == "UNHEALTHY" or (st.get("pending_verify") and why == "EXITED"):
+            rollback(st, py, f"yeni sürüm sağlıklı açılmadı ({why}, kod {rc})", "".join(bot.tail))
+            continue
+        if why == "UPDATE":
+            crashes = 0
+            do_update(st, py, st.pop("update_target"))
+            continue
+        if why == "EXITED" and rc == 0 and flag is None:
+            log("bot düzgün kapandı; bekçi kapanıyor")
+            return 0
+        crashes = crashes + 1 if up < 600 else 1
+        wait_s = BACKOFF[min(crashes - 1, len(BACKOFF) - 1)]
+        event(st, "CRASHED" if why == "EXITED" else why, code=rc, restart_in_s=wait_s, tail="".join(bot.tail)[-1500:])
+        sleep(wait_s)
+    return 0
+
+
+def main() -> int:
+    bot_holder = {}
+    if not acquire_lock():
+        log("başka bir bekçi zaten çalışıyor (data/control/bekci.pid). Bu pencere kapanıyor.")
+        return 2
+    try:
+        rc = run(bot_factory=lambda py, cmd: _track(bot_holder, BotGroup(py, cmd)))
+        if rc != EXIT_RESTART_SUPERVISOR:
+            release_lock()
+        return rc
+    except KeyboardInterrupt:
+        b = bot_holder.get("b")
+        if b is not None and b.poll() is None:
+            log("Ctrl+C: bot temiz kapatılıyor (en fazla 60 sn)")
+            write_flag(USER_STOP)
+            b.stop(USER_STOP)
+        clear_flag()
+        release_lock()
+        log("Ctrl+C: bekçi kapandı")
+        return 0
+
+
+def _track(holder: dict, bot: Bot) -> Bot:
+    holder["b"] = bot
+    return bot
+
+
+if __name__ == "__main__":
+    sys.exit(main())

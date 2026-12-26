@@ -1,25 +1,9 @@
-"""Bekçi başlatıcısı (çok küçük; güncellemede değişmesi gerekmez): nmemobot.supervisor'ı çalıştırır, o 76 ile
-çıkarsa (kendi kodu güncellendi) yeni koduyla yeniden başlatır.
-Kaynak: wolcady/Memobot tools/bekci.py @ 4513deb (TAŞI; modül yolu uyarlandı)."""
-import os
-import subprocess
+"""N9 geçici yönlendirme (şim): eski modül yolu nmemobot.bekci -> nmemobot.core.bekci.
+Çalışan bekçi güncelleme sırasında eski yolu çağırır (`-m nmemobot.bekci`); bir sürüm sonra silinir (N9 §4.1)."""
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-
-def main():
-    while True:
-        p = subprocess.Popen([sys.executable, "-m", "nmemobot.supervisor"], cwd=ROOT)
-        while True:
-            try:
-                rc = p.wait()
-                break
-            except KeyboardInterrupt:          # Ctrl+C bekçiye de gider: onun botu temiz kapatmasını bekle
-                continue
-        if rc != 76:
-            return rc
-
+from nmemobot.core import bekci as _m
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(_m.main())
+sys.modules[__name__] = _m

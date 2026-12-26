@@ -18,7 +18,7 @@ import os
 import time
 from pathlib import Path
 
-from nmemobot.secret_store import SecretStoreError, pick_backend
+from nmemobot.core.secret_store import SecretStoreError, pick_backend
 from nmemobot.notify.telegram import TOKEN_RE, TelegramClient, TelegramError
 
 RETRY_S = (5, 15, 45, 120, 300)
@@ -357,7 +357,7 @@ class NotifyService:
 
 def write_drift(data_dir) -> dict:
     from nmemobot.reports.drift import compute
-    from nmemobot.ui.api import Api
+    from nmemobot.api.api import Api
     doc = compute(Api(data_dir))
     p = Path(data_dir) / "status" / "drift.json"
     p.parent.mkdir(parents=True, exist_ok=True)

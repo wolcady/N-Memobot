@@ -1,6 +1,6 @@
 """Günlük rapor içeriği (eski reports/daily.py'nin bölüm yapısı TAŞI; kaynaklar N-Memobot).
 
-Veri yalnız okunur, UI'nın okuma katmanından (nmemobot.ui.api.Api) alınır: işlem defteri, kapanan işlemler, risk
+Veri yalnız okunur, UI'nın okuma katmanından (nmemobot.api.api.Api) alınır: işlem defteri, kapanan işlemler, risk
 paneli, sağlık, otomatik backtest/bulut, haber kapısı, Telegram.  Eksik veri sıfır yazılmaz: '—' / VERİ YOK.
 Az örnekte (< 30 işlem) istatistiksel yorum yapılmaz.  Gün = İstanbul günü.
 """

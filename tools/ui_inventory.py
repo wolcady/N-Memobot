@@ -1,6 +1,6 @@
 """N6 UI-19: ui_inventory.json üretici.  Örnek data klasörüyle UI'ı açar, her ekrandaki öğeleri tarar, durumlarını yazar.
 
-python tools/ui_inventory.py  -> nmemobot/ui/ui_inventory.json (elle eklenen 'source'/'note' alanları korunur).
+python tools/ui_inventory.py  -> registers/ui_inventory.json (elle eklenen 'source'/'note' alanları korunur).
 Durumlar: GERÇEK (gerçek uca bağlı, testli) · BEKLİYOR (faz yazılı) · KALDIRILDI (yalnız kullanıcı onayıyla, elle).
 """
 from __future__ import annotations
@@ -41,7 +41,7 @@ def main() -> int:
     from playwright.sync_api import sync_playwright
     from ui_e2e_lib import keep_fresh, scan, start_server
     from ui_fixture import build
-    out = ROOT / "nmemobot" / "ui" / "ui_inventory.json"
+    out = ROOT / "registers" / "ui_inventory.json"
     old = {}
     if out.exists():
         old = {i["id"]: i for i in json.loads(out.read_text(encoding="utf-8"))["items"]}

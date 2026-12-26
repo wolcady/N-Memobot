@@ -66,7 +66,7 @@ class GroupHost(Actor):
         self.last_events: list[dict] = []
         self.mfn = None
         if config.members_data_dir or config.members_archive_dir:
-            from nmemobot.universe_hist import Membership
+            from nmemobot.data.universe_hist import Membership
             self.mfn = Membership(config.members_data_dir, config.members_archive_dir).members_fn()
 
     # ------------------------------------------------------------------ yaşam döngüsü

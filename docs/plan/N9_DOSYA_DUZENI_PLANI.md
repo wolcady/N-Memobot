@@ -1,4 +1,4 @@
-# N9 — GitHub dosya düzeni planı (yalnız liste; TAŞIMA YAPILMADI)
+# N9 — GitHub dosya düzeni planı (TAŞINDI: dal `n9-duzen`, 26.12.2026)
 
 Kaynak: plan v2.0 §15. Bu belge taşıma öncesi listedir; taşıma ayrı görev dalında, kullanıcı onayından sonra, tek commit
 serisi olarak yapılır (N9-01). Durum: 26.12.2026, dal `n6-gunluk-risk` (172 izlenen dosya; 80'i yerinde kalır).
@@ -88,7 +88,10 @@ Yardımcı modüller (`ui_fixture`, `news_fixtures`, `parity_sim`) için `tests/
 6. Eski repo `wolcady/Memobot`: README'ye yönlendirme + GitHub "archived" (silinmez) — **kullanıcı eylemi/onayı** (N9-07).
    `wolcady/Memobot-Hisse`'ye dokunulmaz.
 
-## 5. Kullanıcı kararı gereken noktalar
+## 5. Kullanıcı kararları (26.12.2026: öneriler aynen kabul; LICENSE yok)
+
+Uygulamadan farklar: test yardımcıları, `fixtures/` ve `ref/` `tests/` kökünde kaldı (conftest ile); `tests/strategies/` altına taşınmadı.
+
 - `optimize/`, `backtest.py`, `cloud/` → `research/` altına mı (öneri) yoksa kendi paketleri olarak mı kalsın?
 - UI ön yüzü kök `ui/` (plan) mı, paket içinde mi kalsın?
 - `mqtp_repos/experiments` → `registers/N_*_REGISTER.json` olarak yeniden adlandırılsın mı?

@@ -31,8 +31,8 @@ TOPBAR = [("topbar", "button", "Set 1R"), ("topbar", "button", "Senkronize"), ("
 
 
 def start_server(data_dir: Path, port: int = 0):
-    from nmemobot.ui.api import Api
-    from nmemobot.ui.server import ThreadingHTTPServer, make_handler
+    from nmemobot.api.api import Api
+    from nmemobot.api.server import ThreadingHTTPServer, make_handler
     api = Api(data_dir, {"orders_enabled": True, "strategies_enabled": True, "strategies_allowed": ["S20_SUPERTREND"],
                          "klines_fetch": False})
     api.ensure_token()

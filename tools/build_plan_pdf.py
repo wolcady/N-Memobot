@@ -3,7 +3,7 @@
     python tools/build_plan_pdf.py [--mqtp-register PATH] [--out docs/plan/N-Memobot_Ana_Plan_v2.0.pdf]
 
 İçerik bu dosyadadır (tek kaynak); MQTP görev eşleme eki MQTP_TASK_REGISTER.json'dan (eski repo, mqtp @ 4513deb)
-okunur — verilmezse docs/plan/mqtp_tasks_4513deb.json kullanılır.
+okunur — verilmezse docs/ref/mqtp_tasks_4513deb.json + registers/N_*_REGISTER.json kullanılır.
 """
 from __future__ import annotations
 
@@ -848,9 +848,10 @@ def appendix_b(exps):
 
 
 def build(out: Path, reg_dir: Path):
-    tasks = json.loads((reg_dir / "mqtp_tasks_4513deb.json").read_text(encoding="utf-8"))["tasks"]
-    repos = json.loads((reg_dir / "mqtp_repos_4513deb.json").read_text(encoding="utf-8"))["repos"]
-    exps = json.loads((reg_dir / "mqtp_experiments_4513deb.json").read_text(encoding="utf-8"))["experiments"]
+    # N9: görev listesi docs/ref/, depo ve deney kayıtları registers/ (yeniden adlandırıldı)
+    tasks = json.loads((ROOT / "docs" / "ref" / "mqtp_tasks_4513deb.json").read_text(encoding="utf-8"))["tasks"]
+    repos = json.loads((reg_dir / "N_REPO_REGISTER.json").read_text(encoding="utf-8"))["repos"]
+    exps = json.loads((reg_dir / "N_EXPERIMENT_REGISTER.json").read_text(encoding="utf-8"))["experiments"]
     by_phase, ex_phase = {}, {}
     for t in tasks:
         by_phase.setdefault(t["phase"], []).append(t)
@@ -869,6 +870,6 @@ def build(out: Path, reg_dir: Path):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "docs" / "plan" / "N-Memobot_Ana_Plan_v2.0.pdf"))
-    ap.add_argument("--registers", default=str(ROOT / "docs" / "plan"), help="mqtp_*_4513deb.json klasörü")
+    ap.add_argument("--registers", default=str(ROOT / "registers"), help="N_REPO_REGISTER / N_EXPERIMENT_REGISTER klasörü")
     a = ap.parse_args()
     print(build(Path(a.out), Path(a.registers)))
