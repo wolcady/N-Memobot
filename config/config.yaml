@@ -84,3 +84,4 @@ ui:                                # N6: UI-V2 ayrı süreç (python -m nmemobot
   host: 127.0.0.1                  # telefondan (Tailscale) erişim için config.local.yaml'da 0.0.0.0 ya da Tailscale IP'si
   port: 8787                       # açılışta dolu mu kontrol edilir (hisse botuyla çakışma olursa başka port seçin)
   allow_remote_writes: true        # Tailscale ağından kill switch / pozisyon kapatma / ayar (kullanıcı kararı)
+  autostart: true                  # bekçi arayüzü de açar (PC yeniden başlayınca arayüz kendiliğinden gelir)

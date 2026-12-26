@@ -32,6 +32,7 @@ trilyon; hepsi geri geliyor (evren 100 -> ~119).
 | Durumun Windows'tan görünmemesi | `NMEMOBOT_MIRROR_DIR` aynası: küçük durum/kayıt dosyaları 30 sn'de bir `C:\Bots\N-Memobot\data`'ya kopyalanır (günlük ve katalog kopyalanmaz) |
 | Saat kayması (uyku/VPN) | İmzalı istek öncesi sapma ölçülür; 1 sn'yi aşarsa istek gönderilmez (Binance recvWindow 10 sn). Eşitleme: `sudo hwclock -s` |
 | DNS/ağ | Önce varsayılan NAT + `localhostForwarding`; sorun çıkarsa `networkingMode=mirrored` |
+| Arayüzün yeniden başlatmada kapalı kalması | Bekçi arayüz sürecini de açar (`ui.autostart`); port doluysa ikincisini açmaz |
 | Windows güncellemesi / yeniden başlatma | `systemd` servisi (`Restart=always`) + açılışta WSL'i uyandıran görev + `loginctl enable-linger` |
 | P/E çekirdek seçimi | VM içinden yapılamaz (Windows planlar). Linux'ta `Nice=-5`; yük zaten 4 sürece bölünmüş. İstenirse Windows tarafında `vmmemWSL` önceliği yükseltilir |
 

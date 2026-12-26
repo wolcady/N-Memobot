@@ -523,6 +523,48 @@ def run(py: str | None = None, cmd=None, sleep=time.sleep, max_cycles=None, bot_
     return 0
 
 
+def ui_listening(host: str, port: int, timeout: float = 0.5) -> bool:
+    """Arayüz portunda dinleyen var mı (elle açılmış süreç varsa ikincisi başlatılmaz)."""
+    import socket
+    target = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
+    try:
+        with socket.create_connection((target, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def start_ui(every_s: float = 15.0) -> threading.Thread | None:
+    """UI-01: arayüz ayrı süreçtir ve bekçi onu açmıyordu -> bot PC'si yeniden başlayınca arayüz kapalı kalıyordu.
+    Artık bekçi açar ve düşerse yeniden başlatır.  Port doluysa (elle açılmış arayüz) yeni süreç başlatılmaz."""
+    from nmemobot.core.settings import load_settings
+    try:
+        ui = load_settings().ui
+    except Exception as e:  # noqa: BLE001
+        log(f"arayüz ayarı okunamadı, arayüz açılmadı: {type(e).__name__}: {e}")
+        return None
+    if not ui.autostart:
+        return None
+
+    def run():
+        said = False
+        while True:
+            if ui_listening(ui.host, ui.port):
+                said = False
+                time.sleep(every_s)
+                continue
+            p = subprocess.Popen([sys.executable, "-m", "nmemobot", "ui"], cwd=str(ROOT))
+            log(f"arayüz başlatıldı: http://{ui.host}:{ui.port}/ (pid {p.pid})")
+            rc = p.wait()
+            if not said:
+                log(f"arayüz süreci kapandı (çıkış {rc}); yeniden denenecek")
+                said = True
+            time.sleep(every_s)
+    t = threading.Thread(target=run, daemon=True, name="nm-ui")
+    t.start()
+    return t
+
+
 def start_mirror(every_s: float = 30.0) -> threading.Thread | None:
     """WSL2: NMEMOBOT_MIRROR_DIR ayarlıysa küçük durum dosyalarını Windows klasörüne aynalayan arka plan işi."""
     target = os.environ.get("NMEMOBOT_MIRROR_DIR")
@@ -553,6 +595,7 @@ def start_mirror(every_s: float = 30.0) -> threading.Thread | None:
 def main() -> int:
     bot_holder = {}
     start_mirror()
+    start_ui()
     if not acquire_lock():
         log("başka bir bekçi zaten çalışıyor (data/control/bekci.pid). Bu pencere kapanıyor.")
         return 2

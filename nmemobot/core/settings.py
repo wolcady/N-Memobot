@@ -126,6 +126,7 @@ class UiSettings:
     host: str = "127.0.0.1"
     port: int = 8787
     allow_remote_writes: bool = True     # kullanıcı 22.12.2026: telefondan tam kontrol (Tailscale)
+    autostart: bool = True               # bekçi arayüz sürecini de açar ve düşerse yeniden başlatır
     remote_networks: tuple = ("100.64.0.0/10", "fd7a:115c:a1e0::/48")
 
 
@@ -395,7 +396,8 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
 
     u = dict(_take(raw, "ui", "") or {}) if "ui" in raw else {}
     raw.pop("ui", None)
-    ui = UiSettings(host=str(u.pop("host", "127.0.0.1")), port=_pos_int(u.pop("port", 8787), "ui.port"),
+    ui = UiSettings(autostart=bool(u.pop("autostart", True)),
+                    host=str(u.pop("host", "127.0.0.1")), port=_pos_int(u.pop("port", 8787), "ui.port"),
                     allow_remote_writes=_bool(u.pop("allow_remote_writes", True), "ui.allow_remote_writes"),
                     remote_networks=tuple(u.pop("remote_networks", None) or UiSettings.remote_networks))
     if not 1024 <= ui.port <= 65535:

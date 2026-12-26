@@ -1,5 +1,5 @@
 [Unit]
-Description=N-Memobot bekcisi (bot surecini acar, gunceller, asilirsa yeniden baslatir)
+Description=N-Memobot bekcisi (bot ve arayuz sureclerini acar, gunceller, asilirsa yeniden baslatir)
 After=network-online.target
 Wants=network-online.target
 

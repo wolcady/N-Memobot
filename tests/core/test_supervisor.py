@@ -232,3 +232,29 @@ def test_n9_shim_old_module_path_is_same_module():
     assert osv is sv and ob is nb
     assert {"nmemobot/supervisor.py", "nmemobot/core/supervisor.py"} <= set(sv.SELF_FILES)
     assert sv.ROOT == str(__import__("pathlib").Path(sv.__file__).resolve().parents[2])
+
+
+def test_ui_listening_detects_running_process():
+    """UI-01: port doluysa bekçi ikinci arayüz süreci açmaz."""
+    import socket
+
+    from nmemobot.core.supervisor import ui_listening
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    port = srv.getsockname()[1]
+    try:
+        assert ui_listening("127.0.0.1", port) is True
+        assert ui_listening("0.0.0.0", port) is True          # dinleme adresi 0.0.0.0 olsa da yerelden sorulur
+    finally:
+        srv.close()
+    assert ui_listening("127.0.0.1", port) is False
+
+
+def test_ui_autostart_can_be_disabled(monkeypatch):
+    from nmemobot.core import supervisor as sup
+
+    class S:
+        ui = type("U", (), {"autostart": False, "host": "127.0.0.1", "port": 8787})()
+    monkeypatch.setattr("nmemobot.core.settings.load_settings", lambda *a, **k: S())
+    assert sup.start_ui() is None
