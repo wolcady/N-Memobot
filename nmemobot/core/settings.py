@@ -212,6 +212,23 @@ def _bool(v, where: str) -> bool:
     return v
 
 
+def _host_path(p: str | None, mnt_root: str = "/mnt") -> str | None:
+    """Windows sürücü yolunu WSL/Linux karşılığına çevirir (C:/Bots/... -> /mnt/c/Bots/...).
+
+    Kullanıcının kayıtlı ayarları Windows diskinde duruyor; bot WSL2'ye taşındığında aynı config dosyası iki
+    ortamda da çalışmalı.  Yalnız sürücü harfiyle başlayan yollar çevrilir ve yalnız /mnt/<harf> gerçekten varsa;
+    yoksa yol olduğu gibi bırakılır (sessiz yanlış yola düşmesin, hata ayarları okuyan yerde görünsün).
+    """
+    import re
+    if not p or os.name == "nt":
+        return p
+    m = re.match(r"^([A-Za-z]):[\\/](.*)$", p)
+    if not m:
+        return p
+    mnt = Path(mnt_root) / m.group(1).lower()
+    return str(mnt / m.group(2).replace("\\", "/")) if mnt.is_dir() else p
+
+
 def load_settings(
     config_path: Path | str | None = None,
     local_path: Path | str | None = None,
@@ -287,8 +304,8 @@ def parse_settings(raw: dict, root: Path = REPO_ROOT, sources: tuple[str, ...] =
     o = dict(_take(raw, "orders", "") or {})
     orders_enabled = _bool(_take(o, "enabled", "orders"), "orders.enabled")
     ex_raw = dict(o.pop("execution", None) or {})
-    ex = ExecutionSettings(risk_import_from=ex_raw.pop("risk_import_from", None),
-                           strategy_import_from=ex_raw.pop("strategy_import_from", None),
+    ex = ExecutionSettings(risk_import_from=_host_path(ex_raw.pop("risk_import_from", None)),
+                           strategy_import_from=_host_path(ex_raw.pop("strategy_import_from", None)),
                            strategies_enabled=bool(ex_raw.pop("strategies_enabled", False)),
                            strategies_allowed=tuple(ex_raw.pop("strategies_allowed", None) or ()),
                            brackets=dict(ex_raw.pop("brackets", None) or {}),

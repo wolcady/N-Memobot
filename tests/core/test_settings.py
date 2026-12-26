@@ -120,3 +120,14 @@ def test_takip_command_general_and_strategy(tmp_path, monkeypatch, capsys):
     assert ts.general["activation_r"] == 0.75 and ts.general["atr_mult"] == 1.0
     assert ts.effective("S20_SUPERTREND", "15m")["enabled"] is False
     assert ts.effective("S01_ALPHATREND", "15m")["enabled"] is True
+
+
+def test_windows_paths_map_to_wsl_mounts(tmp_path):
+    """WSL2: kullanıcının kayıtlı ayarları Windows diskinde; C:/... yolu /mnt/c/... olarak okunur."""
+    from nmemobot.core.settings import _host_path
+    (tmp_path / "c" / "Bots").mkdir(parents=True)
+    assert _host_path("C:/Bots/risk_limits.json", str(tmp_path)) == str(tmp_path / "c/Bots/risk_limits.json")
+    assert _host_path("C:\\Bots\\risk_limits.json", str(tmp_path)) == str(tmp_path / "c/Bots/risk_limits.json")
+    assert _host_path("D:/yok/x.json", str(tmp_path)) == "D:/yok/x.json"      # bağlı değil: olduğu gibi kalır
+    assert _host_path("/etc/x.json", str(tmp_path)) == "/etc/x.json"
+    assert _host_path(None, str(tmp_path)) is None
