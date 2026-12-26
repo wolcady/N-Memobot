@@ -403,3 +403,25 @@ def test_rejected_stop_update_backs_off(tmp_path):
     eng, s, out, ledger = run_engine(tmp_path, acts, [50000.0] * 30)
     assert out["u"] is False
     assert len([o for o in eng.cache.orders() if o.order_type == OrderType.STOP_MARKET]) == 1
+
+
+def test_entry_blocked_when_venue_price_makes_stop_invalid(tmp_path, monkeypatch):
+    """N2-10: Demo borsasının defteri mainnet'ten saparsa (26.12 INITUSDT) stop yanlış tarafta kalır ve koruma emri
+    reddedilir.  Giriş öncesinde emir borsasının fiyatına bakılır; yanlış taraftaysa pozisyon hiç açılmaz."""
+    import nmemobot.data.binance_rest as br
+
+    class FakeRest:
+        def __init__(self, *a, **k):
+            pass
+
+        def get(self, path, params=None):
+            return {"bidPrice": "49000", "askPrice": "49010"}       # LONG stop 49500 > bid: yanlış taraf
+    monkeypatch.setattr(br, "BinanceRest", FakeRest)
+
+    def act(s):
+        s._venue_check = True
+        return s.submit_entry(intent())
+    eng, s, out, ledger = run_engine(tmp_path, [(1, "e", act)], [50000.0] * 20)
+    assert out["e"] is False and not eng.cache.positions_open()
+    assert [r for r in ledger if r["t"] == "venue_price_block"]
+    assert [r for r in ledger if r["t"] == "intent_rejected" and "VENUE_PRICE" in r["why"]]

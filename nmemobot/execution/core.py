@@ -227,6 +227,7 @@ class ExecutionCoreConfig(StrategyConfig, frozen=True):
     repo_tests_path: str = "config/demo_tests.yaml"
     margin_mode: str | None = None               # canlı: ISOLATED (eski bot); None = hizalama yok (backtest/test)
     auto_align: bool = False
+    venue_price_check: bool = False              # veri ve emir ortamı farklıysa (mainnet veri + Demo emir) açılır
 
 
 from nmemobot.execution.groups import GroupMixin  # noqa: E402
@@ -276,6 +277,8 @@ class ExecutionCore(GroupMixin, Strategy):
         self._stop_replacing: dict[str, tuple[str, str]] = {}   # sembol -> (eski stop, yeni stop): iptal-yeniden gönder
         self._stop_last_ns: dict[str, int] = {}
         self._mark: dict[str, Decimal] = {}             # son mark fiyatı (stop anında tetiklenir mi kontrolü)
+        self._venue_px: dict[str, tuple[float, Decimal, Decimal]] = {}   # sembol -> (zaman, bid, ask) emir borsası
+        self._venue_check = bool(config.venue_price_check)
         self._stop_fail_until: dict[str, int] = {}      # reddedilen stop sonrası sembol başına bekleme
         self._aligned: dict[str, tuple] = {}         # sembol -> (marjin türü, kaldıraç) bu oturumda doğrulandı
         self._external_seen: set[str] = set()
@@ -388,6 +391,32 @@ class ExecutionCore(GroupMixin, Strategy):
         self._aligned[symbol] = want
         self.log.info(f"[MARJİN] {symbol}: {'; '.join(notes)}")
         return None
+
+    def _venue_price_block(self, symbol: str, long_: bool, stop: Decimal) -> str | None:
+        """N2-10: Demo borsasının kendi defteri mainnet fiyatından çok sapabiliyor (26.12 INITUSDT: mainnet 0,1775,
+        Demo doluşu 0,1965).  Stop o fiyatın yanlış tarafına düşerse koruma emri -2021 ile reddediliyor ve pozisyon
+        korumasız açılıp 30 sn sonra kapatılıyordu.  Bu yüzden giriş ÖNCESİNDE emir borsasının fiyatına bakılır;
+        stop yanlış taraftaysa giriş yapılmaz.  Fiyat okunamazsa engellenmez (uydurma yok); koruma bekçisi devrede."""
+        if not self._venue_check:
+            return None
+        now = self.clock.timestamp_ns() / 1e9
+        hit = self._venue_px.get(symbol)
+        if hit is None or now - hit[0] > 5.0:
+            try:
+                from nmemobot.data.binance_rest import BinanceRest
+                r = BinanceRest("DEMO", timeout_s=3.0).get("/fapi/v1/ticker/bookTicker", {"symbol": symbol})
+                hit = (now, Decimal(str(r["bidPrice"])), Decimal(str(r["askPrice"])))
+                self._venue_px[symbol] = hit
+            except Exception as e:  # noqa: BLE001
+                self.log.warning(f"[BORSA FİYATI] {symbol} okunamadı: {type(e).__name__}")
+                return None
+        bid, ask = hit[1], hit[2]
+        if (long_ and stop < bid) or (not long_ and stop > ask):
+            return None
+        self._ledger({"t": "venue_price_block", "s": symbol, "side": "LONG" if long_ else "SHORT",
+                      "stop": str(stop), "venue_bid": str(bid), "venue_ask": str(ask)})
+        return (f"VENUE_PRICE: emir borsası {bid}/{ask}, stop {stop} yanlış tarafta "
+                f"(koruma emri reddedilirdi)")
 
     def _fetch_brackets_bg(self) -> None:
         """N3-06: gerçek bakım marjı kademeleri arka planda (olay döngüsü beklemez); hata -> config varsayımı kalır."""
@@ -963,7 +992,8 @@ class ExecutionCore(GroupMixin, Strategy):
                                   "after": (pr["metrics"].get("after") or {}).get("es_pct")})
                 if pr["block"]:
                     raise IntentRejected(f"Risk politikası: {', '.join(pr['block'])}")
-            why = self._ensure_margin(it.symbol, iid)
+            long_hint, sl_hint = it.side == "LONG", Decimal(str(it.stop_price))
+            why = self._ensure_margin(it.symbol, iid) or self._venue_price_block(it.symbol, long_hint, sl_hint)
             if why:
                 raise IntentRejected(why)
             long_ = it.side == "LONG"

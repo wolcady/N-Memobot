@@ -290,3 +290,8 @@ Kararsızlar (kesinti testleri, sabah kontrolü, sıradaki quant işi) kullanıc
 - Düzeltme: son mark fiyatı saklanır; yeni stop piyasanın yanlış tarafındaysa emir hiç gönderilmez. Red olursa o
   sembolde 60 sn beklenir. İki test eklendi.
 - Ayrıca: bekçi arayüzü de açar (ui.autostart) — 17:05'te çalıştığı doğrulandı.
+- N2-10 (aynı dal): Demo borsasının defteri mainnet'ten sapabiliyor (26.12 09:15 INITUSDT: mainnet 0,1775, Demo doluşu
+  0,1965 = %11). Stop yanlış tarafta kaldığı için koruma emri -2021 ile reddedildi, pozisyon 30 sn korumasız kalıp
+  PROTECTION_FAILED ile kapandı (-1,01 USDT; güvenlik ağı çalıştı). Düzeltme: giriş öncesinde emir borsasının
+  bookTicker'ına bakılır (5 sn önbellek); stop yanlış taraftaysa giriş hiç açılmaz. Fiyat okunamazsa engellenmez.
+  Yalnız veri ve emir ortamı farklıyken açık (mainnet veri + Demo emir); canlıda aynı borsa olduğu için etkisiz.
