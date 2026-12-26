@@ -85,8 +85,11 @@ def test_protected_entry_ouo_stop_mark_price(tmp_path):
     sl, tp = orders[OrderType.STOP_MARKET], orders[OrderType.MARKET_IF_TOUCHED]
     assert sl.is_reduce_only and tp.is_reduce_only
     assert sl.trigger_type == TriggerType.MARK_PRICE and tp.trigger_type == TriggerType.MARK_PRICE
-    assert sl.status == OrderStatus.FILLED and tp.status == OrderStatus.CANCELED          # OUO
+    assert sl.status == OrderStatus.FILLED and tp.status == OrderStatus.CANCELED          # OUO (bizim iptalimiz)
+    # 26.12: Binance istemcisi bağlı emir listesini reddeder -> hiçbir emirde bağ/contingency yok
+    assert all(not o.linked_order_ids and o.contingency_type.name == "NO_CONTINGENCY" for o in eng.cache.orders())
     kinds = [r["t"] for r in ledger]
+    assert "protection_submitted" in kinds and "protection_cancelled" in kinds
     assert "entry_submitted" in kinds and "position_closed" in kinds and kinds.count("fill") == 2
     rd = next(r for r in ledger if r["t"] == "risk_decision")
     assert rd["decision"] == "APPROVE" and rd["binding"] == "risk_per_trade"

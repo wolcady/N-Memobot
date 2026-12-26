@@ -142,10 +142,10 @@ class GroupMixin:
             tick = inst.price_increment.as_decimal()
             sl = round_price(Decimal(str(lg["stop"])), tick, side_up=not long_)
             tp = round_price(Decimal(str(lg["target"])), tick, side_up=long_) if lg.get("target") is not None else None
-            orders = self._leg_orders(inst, long_, qty, sl, tp, [f"src:{sid}", f"grp:{gid}"])
+            entry, spec = self._leg_orders(inst, long_, qty, sl, tp, [f"src:{sid}", f"grp:{gid}"])
             g["legs"][s] = {"side": lg["side"], "qty": float(qty), "sl": float(sl), "tp": float(tp) if tp else None,
                             "ref": float(lg["ref_price"]), "filled": False, "closed": False,
-                            "entry_order": str(orders.orders[0].client_order_id)}
+                            "entry_order": str(entry.client_order_id)}
             self._leg_group[s] = gid
             self._planned_risk[s] = (float(per_leg_risk.get(s) or 0), sid)
             self._entry_meta[s] = (sid, "1h")
@@ -153,7 +153,7 @@ class GroupMixin:
                                    "src": sid, "reason": f"GRUP {gid}", "qty": float(qty), "at_ms": now_ms, "group_id": gid}
             if self.cache.quote_tick(iid) is None:
                 self.subscribe_quote_ticks(iid)
-            self.submit_order_list(orders)
+            self.submit_protected(entry, spec)
         self.groups[gid] = g
         self._ledger({"t": "group_submitted", "gid": gid, "src": sid, "type": g["signal_type"],
                       "legs": {s: {k: v[k] for k in ("side", "qty", "sl", "tp", "ref")} for s, v in g["legs"].items()},
@@ -163,16 +163,12 @@ class GroupMixin:
         return True
 
     def _leg_orders(self, inst, long_: bool, qty: Decimal, sl: Decimal, tp: Decimal | None, tags: list[str]):
-        from nmemobot.execution.core import entry_with_stop, mark_price_stop
+        from nmemobot.execution.core import entry_and_protection
         kw = dict(instrument_id=inst.id, order_side=OrderSide.BUY if long_ else OrderSide.SELL,
-                  quantity=inst.make_qty(qty), entry_order_type=OrderType.MARKET,
-                  sl_order_type=OrderType.STOP_MARKET, sl_trigger_price=inst.make_price(sl),
-                  sl_trigger_type=TriggerType.MARK_PRICE, time_in_force=TimeInForce.GTC, entry_tags=tags)
+                  quantity=inst.make_qty(qty), sl_trigger_price=inst.make_price(sl), entry_tags=tags)
         if tp is not None:
-            kw.update(tp_order_type=OrderType.MARKET_IF_TOUCHED, tp_trigger_price=inst.make_price(tp),
-                      tp_trigger_type=TriggerType.MARK_PRICE)
-            return mark_price_stop(self.order_factory.bracket(**kw))
-        return entry_with_stop(self.order_factory, kw)
+            kw["tp_trigger_price"] = inst.make_price(tp)
+        return entry_and_protection(self.order_factory, kw)
 
     def _news_block_group(self, legs, sid) -> dict:
         """N4-09 haber kapısı bağlandığında bacak başına engel kodu; kapalıyken boş."""

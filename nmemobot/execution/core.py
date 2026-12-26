@@ -3,7 +3,9 @@
 Kurallar (CLAUDE_NOTLAR / N_DEVAM, değişmez):
   * Risk onayı olmadan emir yok: her giriş niyeti `RiskGate.check`'ten geçer (N3 tam Risk'i buraya bağlanır).
   * Her giriş korumalıdır: market giriş + reduce-only STOP_MARKET (MARK_PRICE tetik) + reduce-only kâr al
-    (MARKET_IF_TOUCHED -> Binance TAKE_PROFIT_MARKET), OUO: biri dolunca diğeri iptal (Nautilus contingency yöneticisi).
+    (MARKET_IF_TOUCHED -> Binance TAKE_PROFIT_MARKET).  26.12: Nautilus Binance istemcisi bağlı emir listesini
+    (OTO/OUO) reddediyor (UNSUPPORTED_OCO_CONDITIONAL_ORDERS) -> giriş tek emir; koruma emirleri giriş dolunca
+    ayrı reduce-only emirler olarak gönderilir; pozisyon kapanınca kalan koruma iptal edilir (OUO yerine).
   * Kill switch yeni girişi durdurur, kapanışı engellemez, kendiliğinden sıfırlanmaz: data/control/kill.flag ->
     RiskEngine REDUCING (Nautilus yalnız pozisyon azaltan emre izin verir).  Bayrak yalnız kullanıcı komutuyla silinir.
   * Elle kapatma: data/control/close/<SEMBOL>.req (ya da ALL.req) -> market reduce-only kapanış + o coinin
@@ -187,48 +189,28 @@ def fill_vs_reference(side: str, px: Decimal, quote) -> dict:
     return {"ref_bid": str(bid), "ref_ask": str(ask), "slip_bps": round(float(slip), 2)}
 
 
-def entry_with_stop(factory, kw):
-    """Hedefsiz giriş: market giriş (OTO) + tek reduce-only STOP_MARKET (MARK_PRICE).  Stop yalnız giriş dolunca
-    gönderilir (Nautilus contingency yöneticisi); koruma korumasız-pozisyon bekçisiyle de denetlenir."""
-    from nautilus_trader.core.uuid import UUID4
-    from nautilus_trader.model.enums import ContingencyType
-    from nautilus_trader.model.orders import MarketOrder, OrderList, StopMarketOrder
-    olid = factory.generate_order_list_id()
-    eid, sid = factory.generate_client_order_id(), factory.generate_client_order_id()
-    ts = factory._clock.timestamp_ns() if hasattr(factory, "_clock") else 0
-    side = kw["order_side"]
-    opp = OrderSide.SELL if side == OrderSide.BUY else OrderSide.BUY
-    entry = MarketOrder(trader_id=factory.trader_id, strategy_id=factory.strategy_id, instrument_id=kw["instrument_id"],
-                        client_order_id=eid, order_side=side, quantity=kw["quantity"], init_id=UUID4(), ts_init=ts,
-                        time_in_force=TimeInForce.GTC, contingency_type=ContingencyType.OTO, order_list_id=olid,
-                        linked_order_ids=[sid], tags=kw.get("entry_tags"))
-    stop = StopMarketOrder(trader_id=factory.trader_id, strategy_id=factory.strategy_id,
-                           instrument_id=kw["instrument_id"], client_order_id=sid, order_side=opp,
-                           quantity=kw["quantity"], trigger_price=kw["sl_trigger_price"],
-                           trigger_type=TriggerType.MARK_PRICE, init_id=UUID4(), ts_init=ts,
-                           time_in_force=TimeInForce.GTC, reduce_only=True, order_list_id=olid,
-                           parent_order_id=eid)
-    return OrderList(olid, [entry, stop])
+def entry_and_protection(factory, kw):
+    """Bağsız giriş (market) + giriş dolunca gönderilecek koruma tanımı (stop MARK_PRICE, isteğe bağlı hedef).
+    Binance istemcisi bağlı emir listesini kabul etmediği için koruma emirleri ayrı gönderilir (submit_protection)."""
+    entry = factory.market(instrument_id=kw["instrument_id"], order_side=kw["order_side"], quantity=kw["quantity"],
+                           time_in_force=TimeInForce.GTC, tags=kw.get("entry_tags"))
+    spec = {"sl": kw["sl_trigger_price"], "tp": kw.get("tp_trigger_price"), "side": kw["order_side"],
+            "iid": kw["instrument_id"]}
+    return entry, spec
 
 
-def mark_price_stop(bracket):
-    """nautilus_trader 1.231.0 OrderFactory.bracket STOP_MARKET bacağında sl_trigger_type'ı yok sayıyor
-    (factories.pyx: trigger_type=TriggerType.DEFAULT sabit) -> Binance'te workingType=CONTRACT_PRICE (son fiyat) olurdu.
-    Stop bacağı aynı kimlik/bağlarla MARK_PRICE tetikli olarak yeniden kurulur (eski botta stop MARK_PRICE'tı)."""
-    from nautilus_trader.core.uuid import UUID4
-    from nautilus_trader.model.orders import OrderList, StopMarketOrder
-    entry, sl, *rest = bracket.orders
-    if sl.order_type != OrderType.STOP_MARKET or sl.trigger_type == TriggerType.MARK_PRICE:
-        return bracket
-    new_sl = StopMarketOrder(
-        trader_id=sl.trader_id, strategy_id=sl.strategy_id, instrument_id=sl.instrument_id,
-        client_order_id=sl.client_order_id, order_side=sl.side, quantity=sl.quantity,
-        trigger_price=sl.trigger_price, trigger_type=TriggerType.MARK_PRICE, init_id=UUID4(), ts_init=sl.ts_init,
-        time_in_force=sl.time_in_force, reduce_only=True, quote_quantity=sl.is_quote_quantity,
-        emulation_trigger=sl.emulation_trigger, trigger_instrument_id=sl.trigger_instrument_id,
-        contingency_type=sl.contingency_type, order_list_id=sl.order_list_id, linked_order_ids=sl.linked_order_ids,
-        parent_order_id=sl.parent_order_id, tags=sl.tags)
-    return OrderList(bracket.id, [entry, new_sl, *rest])
+def protection_orders(factory, spec, qty, parent_id):
+    """Reduce-only STOP_MARKET (MARK_PRICE) + varsa reduce-only MARKET_IF_TOUCHED (MARK_PRICE); bağ (contingency) yok."""
+    opp = OrderSide.SELL if spec["side"] == OrderSide.BUY else OrderSide.BUY
+    out = [factory.stop_market(instrument_id=spec["iid"], order_side=opp, quantity=qty, trigger_price=spec["sl"],
+                               trigger_type=TriggerType.MARK_PRICE, time_in_force=TimeInForce.GTC, reduce_only=True,
+                               tags=[f"parent:{parent_id}", "prot:sl"])]
+    if spec.get("tp") is not None:
+        out.append(factory.market_if_touched(instrument_id=spec["iid"], order_side=opp, quantity=qty,
+                                             trigger_price=spec["tp"], trigger_type=TriggerType.MARK_PRICE,
+                                             time_in_force=TimeInForce.GTC, reduce_only=True,
+                                             tags=[f"parent:{parent_id}", "prot:tp"]))
+    return out
 
 
 # ------------------------------------------------------------------ Nautilus stratejisi
@@ -285,6 +267,7 @@ class ExecutionCore(GroupMixin, Strategy):
         self.roundtrip: dict | None = None          # {"s", "phase": WAIT_PRICE|OPEN|HOLD|CLOSING, "t"}
         self.modes = dict(DEFAULT_MODES)
         self._unprotected_since: dict[str, int] = {}
+        self._protect: dict[str, dict] = {}           # giriş emri kimliği -> koruma tanımı (giriş dolunca gönderilir)
         self._external_seen: set[str] = set()
         self._started_ns = 0
         from nmemobot.news.gate import NewsGate
@@ -850,21 +833,19 @@ class ExecutionCore(GroupMixin, Strategy):
             self._planned_risk[it.symbol] = (float(dec.detail.get("planned_risk_usdt") or 0), it.source)
             self._entry_meta[it.symbol] = (it.source, it.timeframe)
             if tp is not None:
-                kw.update(tp_order_type=OrderType.MARKET_IF_TOUCHED, tp_trigger_price=inst.make_price(tp),
-                          tp_trigger_type=TriggerType.MARK_PRICE)
-                bracket = mark_price_stop(self.order_factory.bracket(**kw))
-            else:                                    # hedefsiz strateji (ör. S20: çıkış stop ya da ters sinyal)
-                bracket = entry_with_stop(self.order_factory, kw)
+                kw.update(tp_trigger_price=inst.make_price(tp))
+            entry, spec = entry_and_protection(self.order_factory, kw)
             if self.cache.quote_tick(iid) is None:
                 self.subscribe_quote_ticks(iid)             # N2-10: doluş anındaki mainnet fiyatı için
-            self.submit_order_list(bracket)
+            self.submit_protected(entry, spec)
+            bracket_ids = [str(entry.client_order_id)]
             self._entry_plan[it.symbol] = {"sl": float(sl), "tp": float(tp) if tp is not None else None,
                                            "ref": float(it.ref_price), "src": it.source, "reason": it.reason,
                                            "qty": float(qty), "at_ms": now_ms}
             self._ledger({"t": "entry_submitted", "s": it.symbol, "side": it.side, "qty": str(qty), "sl": str(sl),
                           "tp": str(tp), "ref": str(it.ref_price),
                           "src": it.source, "reason": it.reason,
-                          "orders": [str(o.client_order_id) for o in bracket.orders]})
+                          "orders": bracket_ids})
             return True
         except IntentRejected as e:
             self.rejected.append((it, str(e)))
@@ -906,8 +887,33 @@ class ExecutionCore(GroupMixin, Strategy):
             self.log.info(f"[KAPAT] {symbol or 'TÜMÜ'}: açık pozisyon yok")
         return n
 
+    # ---- koruma (bağsız): giriş dolunca stop + hedef ayrı reduce-only emirler
+    def submit_protected(self, entry, spec: dict) -> None:
+        self._protect[str(entry.client_order_id)] = spec
+        self.submit_order(entry)
+
+    def submit_protection(self, entry_id, qty) -> list:
+        spec = self._protect.pop(str(entry_id), None)
+        if spec is None:
+            return []
+        orders = protection_orders(self.order_factory, spec, qty, entry_id)
+        for o in orders:
+            self.submit_order(o)
+        self._ledger({"t": "protection_submitted", "s": spec["iid"].symbol.value, "entry": str(entry_id),
+                      "qty": str(qty), "orders": [f"{o.order_type.name}:{o.client_order_id}" for o in orders]})
+        return orders
+
+    def _protection_on_fill(self, event) -> None:
+        if str(event.client_order_id) not in self._protect:
+            return
+        o = self.cache.order(event.client_order_id)
+        if o is not None and o.is_closed:              # tam doldu (kısmi doluşta pozisyon olayı da tetikler)
+            pos = self.cache.position(event.position_id) if event.position_id else None
+            self.submit_protection(event.client_order_id, pos.quantity if pos is not None else o.filled_qty)
+
     # ---- olaylar -> işlem defteri
     def on_order_filled(self, event) -> None:
+        self._protection_on_fill(event)
         rec = {"t": "fill", "order": str(event.client_order_id), "s": event.instrument_id.symbol.value,
                "side": event.order_side.name, "qty": str(event.last_qty), "px": str(event.last_px),
                "commission": str(event.commission), "liq": event.liquidity_side.name}
@@ -927,13 +933,14 @@ class ExecutionCore(GroupMixin, Strategy):
 
     # ---- N3-04 ortak takip eden stop (eski risk_agent/trailing.py, aynı kural)
     def on_position_opened(self, event) -> None:
+        self.submit_protection(event.opening_order_id, event.quantity)   # pozisyon olayı doluş olayından önce gelir
         if self._group_leg_opened(event):            # grup bacağı: takip stopu grup düzeyinde (bacak başına yok)
             return
         sym = event.instrument_id.symbol.value.removesuffix("-PERP")
         src, tf = self._entry_meta.get(sym, (None, "15m"))
         iid = event.instrument_id
         stops = [o for o in self.cache.orders(instrument_id=iid) if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET
-                 and o.parent_order_id == event.opening_order_id] or \
+                 and f"parent:{event.opening_order_id}" in (o.tags or [])] or \
                 [o for o in self.cache.orders_open(instrument_id=iid) if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET]
         init_stop = float(stops[0].trigger_price) if stops else None
         pos = self._trail_pos(event)
@@ -1038,6 +1045,12 @@ class ExecutionCore(GroupMixin, Strategy):
 
     def on_position_closed(self, event) -> None:
         sym = event.instrument_id.symbol.value.removesuffix("-PERP")
+        left = [o for o in self.cache.orders_open(instrument_id=event.instrument_id) if o.is_reduce_only] + \
+               [o for o in self.cache.orders_inflight(instrument_id=event.instrument_id) if o.is_reduce_only]
+        for o in left:                                 # OUO yerine: kalan koruma emri iptal (yetim kalmaz)
+            self.cancel_order(o)
+        if left:
+            self._ledger({"t": "protection_cancelled", "s": sym, "orders": [str(o.client_order_id) for o in left]})
         why = self.close_reason(event)
         self._trailed.discard(sym)
         self.trail_state.pop(sym, None)

@@ -1,4 +1,5 @@
 # Kullanıcı onaylı Demo testleri (repo üzerinden uzaktan başlatma). Her id bir kez çalışır;
 # yapılanlar hedef PC'de data/ledger/tests_done.json'da. Yalnız orders.enabled=true iken etkilidir.
 tests:
-  - {id: RT-001, test: round-trip, symbol: XRPUSDT}
+  - {id: RT-001, test: round-trip, symbol: XRPUSDT}   # 26.12 FAIL: Binance istemcisi bağlı emir listesini reddetti (düzeltildi)
+  - {id: RT-002, test: round-trip, symbol: XRPUSDT}
