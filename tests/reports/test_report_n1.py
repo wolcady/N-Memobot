@@ -94,3 +94,13 @@ def test_boundary_shift_pairs_only_exact_opposite():
          ev("HYPE", "2026-12-25T05:29:59Z", 100, 90), ev("HYPE", "2026-12-25T05:44:59Z", 100, 109)]      # +-10/9: değil
     p = boundary_pairs(m)
     assert len(p) == 1 and p[0][0]["s"] == "LINK"
+
+
+def test_boundary_shift_chain_exact_zero_sum():
+    from nmemobot.report_n1 import boundary_pairs
+    ev = lambda close, k, t: {"s": "ZEC", "close": close, "kline_raw": k, "trades_raw": t}
+    m = [ev("2026-12-25T08:14:59Z", 1000, 1779), ev("2026-12-25T08:29:59Z", 1000, 235), ev("2026-12-25T08:44:59Z", 100, 86)]
+    g = boundary_pairs(m)
+    assert len(g) == 1 and len(g[0]) == 3
+    m[2]["trades_raw"] = 87                          # toplam sıfır değil -> sınır kayması sayılmaz
+    assert boundary_pairs(m) == []

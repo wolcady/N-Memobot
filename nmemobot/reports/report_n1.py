@@ -53,27 +53,33 @@ def hist_pct(buckets: list[float], counts: list[int], p: float):
     return float("inf")
 
 
-def boundary_pairs(mism: list[dict]) -> list[tuple[dict, dict]]:
-    """Sınır kayması: aynı coinde ardışık iki kovada eşit ve ters fark (bir aggTrade'in kova sınırındaki ms farkıyla
-    Binance mumunda komşu kovaya yazılması).  İki kovanın toplam hacmi birebir tutar: işlem kaybı/fazlası YOK.
-    Yalnız tam eşit (ham birim) ters farklar eşlenir; tahmin yok."""
+def boundary_pairs(mism: list[dict]) -> list[tuple[dict, ...]]:
+    """Sınır kayması: aynı coinde ardışık (<=15 dk) kovalarda farkların toplamı ham birimde TAM sıfır (aggTrade'in
+    kova sınırındaki ms farkıyla Binance mumunda komşu kovaya yazılması; 2'li ya da zincir halinde 3-4 kova).
+    Grubun toplam hacmi birebir tutar: işlem kaybı/fazlası YOK.  Yalnız tam sıfır toplam; tahmin yok."""
     by = {}
     mism = [e for e in mism if {"s", "close", "kline_raw", "trades_raw"} <= set(e)]
     for e in sorted(mism, key=lambda x: (x["s"], x["close"])):
         by.setdefault(e["s"], []).append(e)
-    pairs = []
+    groups = []
     for evs in by.values():
         i = 0
         while i + 1 < len(evs):
-            a, b = evs[i], evs[i + 1]
-            da, db = a["trades_raw"] - a["kline_raw"], b["trades_raw"] - b["kline_raw"]
-            ta, tb = _ts(a["close"]), _ts(b["close"])
-            if da == -db and da != 0 and ta and tb and 0 < (tb - ta).total_seconds() <= 15 * 60:
-                pairs.append((a, b))
-                i += 2
+            tot, found = evs[i]["trades_raw"] - evs[i]["kline_raw"], None
+            for j in range(i + 1, len(evs)):
+                ta, tb = _ts(evs[j - 1]["close"]), _ts(evs[j]["close"])
+                if not (ta and tb and 0 < (tb - ta).total_seconds() <= 15 * 60):
+                    break
+                tot += evs[j]["trades_raw"] - evs[j]["kline_raw"]
+                if tot == 0:
+                    found = j
+                    break
+            if found is not None and evs[i]["trades_raw"] != evs[i]["kline_raw"]:
+                groups.append(tuple(evs[i:found + 1]))
+                i = found + 1
             else:
                 i += 1
-    return pairs
+    return groups
 
 
 def load_records(metrics_dir: Path, since: datetime | None) -> list[dict]:
@@ -188,7 +194,7 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
     mism = [e for e in events if e["kind"] == "recon_mismatch"]
     boundary = boundary_pairs(mism)
     agg = [e for e in events if e["kind"] == "agg_gap"]
-    recon_ok = (recon_match + 2 * len(boundary)) if recon_total else None
+    recon_ok = (recon_match + sum(len(g) for g in boundary)) if recon_total else None
     m = {
         "recon_match_pct": round(recon_ok / recon_total * 100, 3) if recon_total else None,
         "recon_strict_pct": round(recon_match / recon_total * 100, 3) if recon_total else None,
@@ -235,7 +241,7 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
                  "unresolved_last": pending_last},
         "dups": sum(1 for e in events if e["kind"] == "dup"),
         "recon": {"total": recon_total, "match": recon_match, "mismatch_events": len(mism),
-                  "boundary_shift_pairs": len(boundary),
+                  "boundary_shift_pairs": len(boundary), "boundary_shift_buckets": sum(len(g) for g in boundary),
                   "worst": sorted(mism, key=lambda e: -abs(e.get("diff_pct") or 0))[:10]},
         "agg_gaps": {"events": len(agg), "missing_trades": sum(e.get("missing", 0) for e in agg),
                      "symbols": sorted({e["s"] for e in agg})[:20]},
@@ -262,7 +268,7 @@ def format_report(rep: dict) -> str:
               f"paket->karar P95 {b['pkt_to_dec']['p95_ms']} ms; Binance kapanış mesajı gecikmesi P95 "
               f"{b['binance_close_msg_delay']['p95_ms']} ms (Binance kaynaklı, bilgi; kullanıcı kararı 25.12.2026: kabul ölçütü bizim payımız)",
               f"  mum-aggTrade mutabakatı %{m['recon_match_pct']} (birebir %{m.get('recon_strict_pct')} "
-              f"{rep['recon']['match']}/{rep['recon']['total']} + sınır kayması {rep['recon'].get('boundary_shift_pairs', 0)} çift); "
+              f"{rep['recon']['match']}/{rep['recon']['total']} + sınır kayması {rep['recon'].get('boundary_shift_pairs', 0)} grup/{rep['recon'].get('boundary_shift_buckets', 0)} kova); "
               f"aggTrade kimlik boşluğu {rep['agg_gaps']['events']} olay, {rep['agg_gaps']['missing_trades']} işlem",
               f"  olay döngüsü P95 {rep['loop_lag']['p95_ms']} ms (maks {rep['loop_lag']['max_ms']}); "
               f"tik işleme P95 {rep['tick_lag']['p95_ms']} ms ({rep['tick_lag']['n']} tik)",
