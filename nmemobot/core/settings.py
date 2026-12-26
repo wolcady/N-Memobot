@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import os
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -219,8 +220,7 @@ def _host_path(p: str | None, mnt_root: str = "/mnt") -> str | None:
     ortamda da çalışmalı.  Yalnız sürücü harfiyle başlayan yollar çevrilir ve yalnız /mnt/<harf> gerçekten varsa;
     yoksa yol olduğu gibi bırakılır (sessiz yanlış yola düşmesin, hata ayarları okuyan yerde görünsün).
     """
-    import re
-    if not p or os.name == "nt":
+    if not p or sys.platform.startswith("win"):
         return p
     m = re.match(r"^([A-Za-z]):[\\/](.*)$", p)
     if not m:
