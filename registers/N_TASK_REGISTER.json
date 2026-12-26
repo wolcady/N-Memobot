@@ -140,8 +140,9 @@
     "id": "N2-01",
     "task": "Exec DEMO; ISOLATED + 3x (futures_leverages/margin_types)",
     "kind": "HAZIR",
-    "status": "KISMİ",
-    "note": "kaldıraç 3x + ISOLATED yalnız çekirdek semboller için bağlantıda (orders.enabled iken); evrendeki diğer coinler ilk girişten önce -> kalan"
+    "status": "TAMAM (test)",
+    "note": "kaldıraç 3x + ISOLATED yalnız çekirdek semboller için bağlantıda (orders.enabled iken); evrendeki diğer coinler ilk girişten önce -> kalan",
+    "not_26_12": "marjin türü+kaldıraç girişten önce coin başına (eski auto_align TAŞI)"
    },
    {
     "id": "N2-02",
@@ -154,8 +155,9 @@
     "id": "N2-03",
     "task": "ROUND_TRIP bağlantı testi (kullanıcı onayıyla)",
     "kind": "TAŞI",
-    "status": "ZAMANLANDI",
-    "note": "demo-test round-trip: en küçük miktar giriş + 2 koruma + 20 sn + elle kapat + düz; backtest PASS. Demo'da çalıştırmak için kullanıcı onayı + orders.enabled=true (config.local) | 26.12.2026 ~04:30 TSİ otomatik (kullanıcı önceden onayladı); XRPUSDT (BTC min tutar 100 USDT > limit 50)"
+    "status": "TAMAM",
+    "note": "demo-test round-trip: en küçük miktar giriş + 2 koruma + 20 sn + elle kapat + düz; backtest PASS. Demo'da çalıştırmak için kullanıcı onayı + orders.enabled=true (config.local) | 26.12.2026 ~04:30 TSİ otomatik (kullanıcı önceden onayladı); XRPUSDT (BTC min tutar 100 USDT > limit 50)",
+    "not_26_12": "RT-002 PASS"
    },
    {
     "id": "N2-04",
