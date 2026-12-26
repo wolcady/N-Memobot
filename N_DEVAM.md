@@ -256,3 +256,12 @@ Kararsızlar (kesinti testleri, sabah kontrolü, sıradaki quant işi) kullanıc
 - main zinciri: n2-yurutme -> n3 -> n4 -> n5 -> n6 -> n7 -> n8-risk-oto -> n9-duzen (her biri bir öncekinin üstünde;
   main'e yalnız n9-duzen ucunu birleştirmek yeterli). Birleştirme sonrası hedef PC'de bekçi UPDATED + yeni yapıyla
   yeniden başlama kontrol edilir (kabul: bot sağlıklı, ROLLED_BACK yok).
+
+## 26.12 07:05 — gece özeti (main @ ee2dbc2, bot sağlıklı)
+- Kullanıcı 04:24: tüm dallar testler yeşilse sormadan main'e. main = n9-duzen + n1-olcum + aşağıdakiler.
+- N1 20 sa: 4/6 geçti; döngü gecikmesi ölçüm hatasıydı (düzeltildi, n1-olcum); mutabakat %99,61 (00:07 Binance 1,5 dk kesinti + zincir sınır kayması). Kapanış için yeni ölçümle 24 sa rapor alınacak.
+- RT-001 FAIL: Nautilus Binance istemcisi bağlı emir listesini (OTO/OUO) reddediyor -> koruma emirleri bağsız (giriş dolunca stop+hedef ayrı, kapanışta kalan iptal). RT-002 PASS.
+- S20 Demo'da açıldı (03:09Z). İlk mumda 4 SHORT (ETH, BTC, BCH, XRP) açıldı: max_positions 2 aşıldı (bekleyen girişler Risk'te sayılmıyordu) -> düzeltildi (cdb7418). Mevcut 4 pozisyon korumalı (sunucu stopları), kapatılmadı.
+- Takip stopu: Binance STOP_MARKET değiştirmeyi desteklemiyor -> iptal-yeniden gönder.
+- cdb7418 açılmadı (geri alındı): bağlantıda marjin türü yazımı açık pozisyonda reddediliyor, Nautilus bağlantıyı düşürüyor -> marjin türü yazılmıyor (ee2dbc2).
+- KALAN: (1) yeniden başlatmada kendi pozisyonlarımız "dış pozisyon" sayılıyor (takip/çıkış yönetilmiyor; yalnız sunucu stopu) -> sahiplenme (external_order_claims ya da açılış emri kimliğiyle); (2) marjin türü coin başına, pozisyon yokken REST ile (N2-01 kalan); (3) BLESSUSDT 4h geçmiş mum isteği hatası; (4) N1 24 sa yeni ölçümle rapor.
