@@ -282,3 +282,13 @@ Kararsızlar (kesinti testleri, sabah kontrolü, sıradaki quant işi) kullanıc
 - KULLANICIDAN: toplam RAM (.wslconfig bellek sınırı), WSL kurulumu, Demo anahtarlarının Linux tarafına girilmesi.
 - AÇIK SORU: geçmiş veri indirmesi (gecmis indir) başlatıldı mı? data/ altında katalog/arşiv yok; archive_dir null
   (G: arşivi ayarlıysa göremiyorum). Backtest/Optuna sonuçları buna bağlı.
+
+## 26.12 18:15 — tam sistem kararı + Ana Plan v3.0
+- Kullanıcı kararı: gölgede bekletme yok, tüm sistem (haber kararı etkiler, tüm stratejiler + S17/S19, backtest gerçek
+  sonuç üretir) Demo'da tam çalışsın; testler bu sistem üzerinde yapılsın.
+- Sıra (kullanıcı seçti): 1) WSL2 taşıması 2) eksiksiz katalog 3) her şey tek seferde açık 4) testler 5) VAL 6) canary.
+- S17/S19 Demo'da açılacak. Genişletilmiş risk GÖLGEDE kalacak: veri üretir, karara etkisini yalnız kullanıcı UI'dan
+  açar — Claude dokunmaz. UI'da bu anahtar YOK: eklenecek (api risk_shadow uçları var, arayüz bağı yok).
+- Haber kaynağı kesintisinde: takvim önbelleğiyle devam, takvim de eskirse yeni giriş durur.
+- docs/plan/N-Memobot_Ana_Plan_v3.0.pdf (24 sayfa): N-planı 92 + MQTP 119 görev tek tek, durum ve karşılıklarıyla;
+  üreteci tools/build_master_plan_pdf.py (MQTP eşlemesi eksikse üretim hata verir, görev atlanamaz).
