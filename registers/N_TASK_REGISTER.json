@@ -816,5 +816,32 @@
   "user_decisions_open": [],
   "found_issue": "DÜZELTİLDİ 25.12.2026 (n6-ui): optfilters.py 'from statlib.core' -> 'from nmemobot.statlib.core' (SM06 regresyon, SM02 hacim/fiyat z, HTF REGRESSION); test_optfilters_statlib_paths_import",
   "bekliyor_25_12_aksam": "UI BEKLİYOR 34 -> 27 (N4-09, N5-03 bağlandı); kalanlar N7, NEWS kaynakları, RES/UI-13-14, RISK, takvim yıl"
+ },
+ "audit_26_12_2026": {
+  "dosya": "docs/ref/DENETIM_2026-12-26.md",
+  "ozet": "N-planı 92 görev: 44 kapandı, 44 yazıldı+testli (ölçüm/koşu bekliyor), 4 bekliyor. MQTP 119 görevin 101'i ayrılma anında hiç başlanmamıştı.",
+  "mqtp_bos_fazlar": [
+   "ALPHA (7)",
+   "PORT (7)",
+   "ML (6)"
+  ],
+  "mqtp_kismi": [
+   "RES",
+   "REG",
+   "PROB",
+   "STAT",
+   "NEWS",
+   "EXEC",
+   "ORCH",
+   "AUTO",
+   "REP"
+  ],
+  "bagimsiz_acik_isler": [
+   "RISK-005 Fractional Kelly / risk bütçesi (hiç yok)",
+   "EXEC-003 limit/post-only emirler",
+   "INFRA-002 Numba/Polars kıyaslaması (gerek yok)"
+  ],
+  "zincir": "WSL2 -> katalog -> backtest/VAL -> olgunluk kapıları -> canary",
+  "news_gate": "HALT değil: haber kaynakları kapalı (NEWS fazı) -> kapsam UNAVAILABLE -> gölgede WAIT kaydı; hiçbir girişi engellemiyor"
  }
 }
