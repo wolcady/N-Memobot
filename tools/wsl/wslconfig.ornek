@@ -1,0 +1,13 @@
+# C:\Users\<kullanici>\.wslconfig  (WSL2 taşıması — docs/runbooks/WSL2_TASIMA.md)
+# <RAM_GB> taşıma başında makinenin toplam RAM'ine göre doldurulur (toplamın ~%60'ı; bot 4 süreçle ~1,2 GB kullanıyor).
+[wsl2]
+memory=<RAM_GB>GB
+processors=0                 # 0 = tüm mantıksal işlemciler (i7-14700F: 28)
+autoMemoryReclaim=gradual    # vmmem'in dosya önbelleğiyle şişmesini engeller
+swap=0                       # takas yok: gecikme yaratmasın (bellek sınırı yeterli)
+localhostForwarding=true     # arayüz: Windows tarayıcısından localhost ile erişim
+# networkingMode=mirrored    # yalnız DNS sorunu çıkarsa açılır (VPN'le bilinen pürüzleri var)
+nestedVirtualization=false
+
+[experimental]
+hostAddressLoopback=true

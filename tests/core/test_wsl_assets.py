@@ -1,0 +1,25 @@
+"""WSL2 taşıma dosyaları: servis birimi anahtar içermez, kurulum betiği Linux kilidini kullanır (N9/WSL2)."""
+from pathlib import Path
+
+UNIT = Path("tools/wsl/nmemobot-bekci.service").read_text(encoding="utf-8")
+KUR = Path("tools/wsl/kur.sh").read_text(encoding="utf-8")
+WSLCFG = Path("tools/wsl/wslconfig.ornek").read_text(encoding="utf-8")
+
+
+def test_unit_has_no_secret_values_and_restarts():
+    for line in UNIT.splitlines():
+        if line.startswith("Environment=") or "API_KEY=" in line and not line.startswith("#"):
+            raise AssertionError(f"birimde anahtar olmaz: {line}")
+    assert "EnvironmentFile=%h/.config/nmemobot/env" in UNIT
+    assert "Restart=always" in UNIT and "KillSignal=SIGINT" in UNIT        # temiz kapanış (bot pozisyonu bırakmaz)
+
+
+def test_setup_uses_linux_lock_and_runs_tests():
+    assert "requirements-linux.lock" in KUR and "requirements-win.lock" not in KUR
+    assert "pytest -q tests" in KUR and "chmod 600" in KUR
+    assert "mainnet" not in KUR.lower() or "Mainnet anahtarı buraya yazılmaz" in KUR
+
+
+def test_wslconfig_limits_memory_and_keeps_all_cpus():
+    assert "autoMemoryReclaim=gradual" in WSLCFG and "memory=<RAM_GB>GB" in WSLCFG
+    assert "processors=0" in WSLCFG and WSLCFG.count("\nnetworkingMode=mirrored") == 0   # mirrored varsayılan değil

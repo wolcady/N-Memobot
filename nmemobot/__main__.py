@@ -281,7 +281,18 @@ def _live_performance() -> str:
     E çekirdeğine atabiliyor.  Canlı süreç: güç kısıtlaması kapalı + HIGH öncelik + P çekirdeklerine sabit
     (i7-14700F: 8 P çekirdek / 16 mantıksal).  Ağır yan işler (yedek, geçmiş indirme) BELOW_NORMAL kalır."""
     if sys.platform != "win32":
-        return "yok (Windows değil)"
+        out = []                       # WSL2/Linux: çekirdek sınıfı seçimi VM içinden yapılamaz (Windows planlar);
+        try:                           # yük 4 sürece bölündüğü için öncelik yeterli (bkz. docs/runbooks/WSL2_TASIMA.md)
+            out.append(f"{len(os.sched_getaffinity(0))} mantıksal işlemci")
+        except (AttributeError, OSError):
+            pass
+        try:
+            import psutil
+            psutil.Process().nice(-5)
+            out.append("öncelik -5")
+        except Exception as e:  # noqa: BLE001
+            out.append(f"öncelik ayarlanamadı ({type(e).__name__}); systemd birimindeki Nice= geçerli")
+        return "; ".join(out) or "varsayılan"
     out = []
     try:
         import ctypes

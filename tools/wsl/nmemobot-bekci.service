@@ -1,0 +1,24 @@
+[Unit]
+Description=N-Memobot bekcisi (bot surecini acar, gunceller, asilirsa yeniden baslatir)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/n-memobot
+# Anahtarlar burada DEGIL: kullanici %h/.config/nmemobot/env dosyasina kendi yazar (chmod 600).
+# Dosyada: BINANCE_DEMO_API_KEY=..., BINANCE_DEMO_API_SECRET=..., NMEMOBOT_MIRROR_DIR=/mnt/c/Bots/N-Memobot/data
+EnvironmentFile=%h/.config/nmemobot/env
+ExecStart=%h/n-memobot/.venv/bin/python -m nmemobot.core.bekci
+Restart=always
+RestartSec=10
+Nice=-5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=2
+KillSignal=SIGINT
+TimeoutStopSec=90
+StandardOutput=append:%h/n-memobot/data/logs/bekci-stdout.log
+StandardError=append:%h/n-memobot/data/logs/bekci-stdout.log
+
+[Install]
+WantedBy=default.target

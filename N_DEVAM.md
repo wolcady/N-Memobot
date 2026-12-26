@@ -272,3 +272,13 @@ Kararsızlar (kesinti testleri, sabah kontrolü, sıradaki quant işi) kullanıc
 - (2) Marjin türü ERTELENDİ: hesap ayarı olduğu gibi (BTC/ETH ISOLATED, diğerleri hesap varsayılanı). Pozisyon yokken coin başına REST ile yazma N2-01 kalanında.
 - (3) BLESSUSDT: geçmiş 4h mumun adet hacmi (19,3 milyar) Windows Nautilus sınırını (18,4 milyar) aşıyor -> o coinin 4h geçmişi gelmiyor. Kalıcı çözüm WSL2/Linux yüksek hassasiyet (plan: WSL2 değerlendirmesi); şimdilik bilinen kısıt.
 - (4) N1 24 sa yeni ölçüm raporu 27.12 07:10 TSİ (hatırlatıcı).
+
+## 26.12 14:30 — WSL2 hazırlığı + N2-08 + N9 bakımı (dal: n2-kismi-dolum)
+- N2-08: kısmi dolumda koruma pozisyonun tamamına göre yeniden kurulur (stop cancel-replace, hedef yeniden gönderilir).
+- WSL2 hazırlığı: tools/wsl/{kur.sh, nmemobot-bekci.service, wslconfig.ornek}, docs/runbooks/WSL2_TASIMA.md,
+  durum aynası (NMEMOBOT_MIRROR_DIR -> C:\Bots\N-Memobot\data, 30 sn), imzalı istek öncesi saat sapması kapısı (>1 sn),
+  Linux öncelik ayarı (-5; P/E seçimi VM içinden yapılamaz).
+- N9: CHANGELOG, docs/adr 0001-0003, docs/ref/ADLANDIRMA.md, .github/ISSUE_TEMPLATE, CI'da tools/tarama.py (gizli bilgi + büyük dosya).
+- KULLANICIDAN: toplam RAM (.wslconfig bellek sınırı), WSL kurulumu, Demo anahtarlarının Linux tarafına girilmesi.
+- AÇIK SORU: geçmiş veri indirmesi (gecmis indir) başlatıldı mı? data/ altında katalog/arşiv yok; archive_dir null
+  (G: arşivi ayarlıysa göremiyorum). Backtest/Optuna sonuçları buna bağlı.

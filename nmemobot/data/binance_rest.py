@@ -17,6 +17,8 @@ import urllib.request
 BASE = {"MAINNET": "https://fapi.binance.com", "DEMO": "https://demo-fapi.binance.com"}
 WEIGHT_LIMIT_1M = 2400
 WEIGHT_SOFT = int(WEIGHT_LIMIT_1M * 0.7)
+CLOCK_MAX_OFFSET_MS = 1000      # imzalı istek: sapma bunu aşarsa gönderilmez (Binance recvWindow 10 sn)
+CLOCK_CHECK_EVERY_S = 60
 
 
 class RestError(RuntimeError):
@@ -36,6 +38,8 @@ class BinanceRest:
         self._lock = threading.Lock()
         self.used_weight = 0
         self._weight_at = 0.0
+        self._offset_ms: float | None = None     # sunucu - yerel saat; WSL2'de uyku/kayma sonrası imzalı istek bozulur
+        self._offset_at = 0.0
 
     def get_signed(self, path: str, api_key: str, api_secret: str, params: dict | None = None, method: str = "GET"):
         """İmzalı GET/POST (HMAC-SHA256).  Yalnız DEMO ortamında (exec ortamı kilitli); anahtar günlüğe yazılmaz.
@@ -44,6 +48,7 @@ class BinanceRest:
         import hmac
         if self.environment != "DEMO":
             raise RestError("imzalı istek yalnız DEMO ortamında")
+        self._check_clock()
         q = dict(params or {})
         q["timestamp"] = int(self._clock() * 1000)
         q["recvWindow"] = 10000
@@ -65,6 +70,19 @@ class BinanceRest:
             raise err from e
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
             raise RestError(f"{path}: {type(e).__name__}") from e
+
+    def _check_clock(self) -> None:
+        """İmzalı istekten önce saat sapması: ölçülebiliyorsa ve sınırı aşıyorsa istek gönderilmez (uydurma yok).
+        Ölçülemiyorsa engelleme yapılmaz; sapma bilgisi yok sayılır."""
+        now = self._clock()
+        if now - self._offset_at >= CLOCK_CHECK_EVERY_S:
+            self._offset_at = now
+            try:
+                self._offset_ms = measure_clock_offset_ms(self, samples=1, clock=self._clock)["offset_ms"]
+            except (RestError, KeyError, TypeError):
+                self._offset_ms = None
+        if self._offset_ms is not None and abs(self._offset_ms) > CLOCK_MAX_OFFSET_MS:
+            raise RestError(f"saat sapması {self._offset_ms:.0f} ms (>{CLOCK_MAX_OFFSET_MS}): imzalı istek gönderilmedi")
 
     def get(self, path: str, params: dict | None = None):
         with self._lock:

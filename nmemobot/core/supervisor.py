@@ -523,8 +523,36 @@ def run(py: str | None = None, cmd=None, sleep=time.sleep, max_cycles=None, bot_
     return 0
 
 
+def start_mirror(every_s: float = 30.0) -> threading.Thread | None:
+    """WSL2: NMEMOBOT_MIRROR_DIR ayarlıysa küçük durum dosyalarını Windows klasörüne aynalayan arka plan işi."""
+    target = os.environ.get("NMEMOBOT_MIRROR_DIR")
+    if not target:
+        return None
+    from nmemobot.core.mirror import mirror_once
+
+    def run():
+        last_err, seen = None, {}
+        while True:
+            try:
+                st = mirror_once(DATA, target, seen)
+                err = "; ".join(st["errors"][:3]) if st["errors"] else None
+                if err and err != last_err:
+                    log(f"ayna uyarısı: {err}")
+                last_err = err
+            except Exception as e:  # noqa: BLE001
+                if str(e) != last_err:
+                    log(f"ayna çalışmadı: {type(e).__name__}: {e}")
+                    last_err = str(e)
+            time.sleep(every_s)
+    t = threading.Thread(target=run, daemon=True, name="nm-ayna")
+    t.start()
+    log(f"durum aynası açık: {target}")
+    return t
+
+
 def main() -> int:
     bot_holder = {}
+    start_mirror()
     if not acquire_lock():
         log("başka bir bekçi zaten çalışıyor (data/control/bekci.pid). Bu pencere kapanıyor.")
         return 2

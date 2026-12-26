@@ -11,7 +11,13 @@
   "N1_LATENCY_GATE": "25.12.2026 kullanıcı: 'mum kapanışı -> karar < 3 sn' kabul ölçütünden çıkarıldı (Binance kapanış mesajı P95 ~3,2 sn, bizim payımız 2,4 ms). Kabul: paket -> karar P95 < 1 sn; Binance gecikmesi raporda bilgi.",
   "N6_UI": "25.12.2026 kullanıcı: Risk genişletilmiş politika alanları RISK fazına; Quant Lab gerçeğe bağlanacak; UI-15 kapsamı onaylandı (renk/tema değiştirme); UI-11 Veri ekranı planda yazıldığı gibi",
   "MULTILEG": "25.12.2026: S17/S19 grup yürütmesi execution_modes.multileg_enabled=false varsayılan (gölge); açma yalnız kullanıcı (UI Risk › Çalışma modları).",
-  "26.12.2026 gece": "N9 taşıma onaylandı (öneriler aynen), LICENSE yok; prototip risk alanları: uygun olanlar bağlandı, diğerleri kaldırıldı; otomatik başlatma PC açılışında; main birleştirme testler bitince; N8 açma sabah veri testi geçince"
+  "26.12.2026 gece": "N9 taşıma onaylandı (öneriler aynen), LICENSE yok; prototip risk alanları: uygun olanlar bağlandı, diğerleri kaldırıldı; otomatik başlatma PC açılışında; main birleştirme testler bitince; N8 açma sabah veri testi geçince",
+  "WSL2": {
+   "at": "26.12.2026",
+   "karar": "bot WSL2/Ubuntu altında çalışacak (Quantity sınırı); Windows geri dönüş yolu olarak kalır",
+   "runbook": "docs/runbooks/WSL2_TASIMA.md",
+   "adr": "docs/adr/0003-wsl2-linux-calisma.md"
+  }
  },
  "phases": {
   "N0": [
@@ -191,8 +197,9 @@
     "id": "N2-08",
     "task": "Kısmi dolum, idempotency, kesinti senaryoları (EXEC-005 kalan)",
     "kind": "HAZIR+test",
-    "status": "KISMİ",
-    "note": "çift giriş: açık pozisyon ya da bekleyen/yolda emir varken giriş reddi; kısmi dolumda OUO miktar güncellemesi Nautilus contingency yöneticisinde (Demo'da gözlenecek); kesinti: açılış mutabakatı + bekçi"
+    "status": "TAMAM (test)",
+    "note": "çift giriş: açık pozisyon ya da bekleyen/yolda emir varken giriş reddi; kısmi dolumda OUO miktar güncellemesi Nautilus contingency yöneticisinde (Demo'da gözlenecek); kesinti: açılış mutabakatı + bekçi",
+    "not_26_12": "kısmi dolumda koruma pozisyonun tamamına göre yeniden kurulur"
    },
    {
     "id": "N2-09",
@@ -627,26 +634,30 @@
     "id": "N9-03",
     "task": "docs/: plan sürümleri, ADR, runbook",
     "kind": "YENİ",
-    "status": "PLAN (kullanıcı onayı bekler)",
-    "note": "docs/ref/ (KAYNAK_KOPYALAR, mqtp_tasks), docs/plan/ (v1.0 pdf) taşındı; ADR/CHANGELOG/.github şablonları/gitleaks sonraki adım (N9 §6 2-3)"
+    "status": "TAMAM (test)",
+    "note": "docs/ref/ (KAYNAK_KOPYALAR, mqtp_tasks), docs/plan/ (v1.0 pdf) taşındı; ADR/CHANGELOG/.github şablonları/gitleaks sonraki adım (N9 §6 2-3)",
+    "not_26_12": "docs/adr 0001-0003 + CHANGELOG + konu şablonları"
    },
    {
     "id": "N9-04",
     "task": "GitHub Issues/etiket/şablon/milestone (REP-004)",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "not_26_12": ".github/ISSUE_TEMPLATE (hata, görev); etiket/milestone GitHub'da elle"
    },
    {
     "id": "N9-05",
     "task": "Sürüm etiketleri + CHANGELOG",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "TAMAM",
+    "not_26_12": "CHANGELOG.md; sürüm etiketleri v0.1.0/v0.2.0/v0.2.1"
    },
    {
     "id": "N9-06",
     "task": "Temizlik + büyük dosya/gizli bilgi taraması CI'da",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (test)",
+    "not_26_12": "tools/tarama.py CI kapısı: gizli bilgi + büyük dosya"
    },
    {
     "id": "N9-07",
@@ -658,7 +669,8 @@
     "id": "N9-08",
     "task": "Adlandırma kuralları",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "TAMAM",
+    "not_26_12": "docs/ref/ADLANDIRMA.md"
    }
   ],
   "NEWS": [

@@ -1,0 +1,41 @@
+# WSL2 taşıması (Windows -> Ubuntu/WSL2)
+
+**Neden:** NautilusTrader'ın Windows sürümünde bir mumun adet hacmi en çok ~18,4 milyar olabiliyor; BLESSUSDT'nin
+geçmiş bir 4 saatlik mumu (19,3 milyar) bu sınırı aştığı için o coinin 4 saatlik geçmişi gelmiyor ve yüksek hacimli
+19 coin (1000PEPE, BOME, NEIRO, MEME, NOT, PUMP, GALA, ZIL…) evrene hiç alınamıyor. Linux sürümünde sınır ~34
+trilyon; hepsi geri geliyor (evren 100 -> ~119).
+
+**Kural:** Windows kurulumu silinmez. Linux'ta sorun çıkarsa bot tek komutla Windows'tan yeniden başlatılır.
+
+## Kullanıcının yapacakları (3 adım)
+1. Yönetici PowerShell: `wsl --install -d Ubuntu-24.04` → bilgisayarı yeniden başlat → Ubuntu'da kullanıcı adı/parola.
+2. Toplam RAM'i söyle: `(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB`
+   (`.wslconfig` bellek sınırı buna göre yazılır; şablon: `tools/wsl/wslconfig.ornek`).
+3. Kurulum bitince Demo anahtarlarını kendin gir: `nano ~/.config/nmemobot/env` (sohbete/repoya girmez).
+
+## Taşıma adımları (Claude)
+1. `bash tools/wsl/kur.sh` — paketler, depo, sanal ortam, klasörler, systemd kullanıcı servisi, testler.
+2. `.wslconfig` yazılır (bellek sınırı + `autoMemoryReclaim=gradual` + tüm işlemciler), `wsl --shutdown` ile uygulanır.
+3. `/etc/wsl.conf`: `[boot] systemd=true`, `[network] generateResolvConf=true`.
+4. Windows'ta oturum açılışında WSL'i uyandıran görev (Task Scheduler): `wsl.exe -d Ubuntu-24.04 -e true`.
+5. Ayarlar taşınır: `data/settings/*.json`, `data/risk/state.json`, `data/ledger/*` Windows'tan kopyalanır
+   (risk limitleri ve strateji ayarları kullanıcıya ait; içerikleri değiştirilmez).
+6. Windows bekçisi durdurulur (`data/control/durdur.flag`), Linux servisi başlatılır.
+7. İlk saat kontrolü: evren üye sayısı (~119), boşluk 0, mark/funding tam, imzalı istek hatası yok, ayna çalışıyor.
+8. Kısa N1 doğrulaması (yeni ölçümle) ve ardından N1 kapanışı.
+
+## Bilinen pürüzler ve bu kurulumdaki karşılıkları
+| Pürüz | Karşılık |
+|---|---|
+| `vmmem` belleğinin şişmesi | `.wslconfig`: `memory=<RAM_GB>GB`, `autoMemoryReclaim=gradual`, `swap=0` |
+| `/mnt/c` üzerinde yavaşlık | Depo, sanal ortam, katalog, günlükler ext4'te (`~/n-memobot`); `/mnt/c`'de sıcak dosya yok |
+| Durumun Windows'tan görünmemesi | `NMEMOBOT_MIRROR_DIR` aynası: küçük durum/kayıt dosyaları 30 sn'de bir `C:\Bots\N-Memobot\data`'ya kopyalanır (günlük ve katalog kopyalanmaz) |
+| Saat kayması (uyku/VPN) | İmzalı istek öncesi sapma ölçülür; 1 sn'yi aşarsa istek gönderilmez (Binance recvWindow 10 sn). Eşitleme: `sudo hwclock -s` |
+| DNS/ağ | Önce varsayılan NAT + `localhostForwarding`; sorun çıkarsa `networkingMode=mirrored` |
+| Windows güncellemesi / yeniden başlatma | `systemd` servisi (`Restart=always`) + açılışta WSL'i uyandıran görev + `loginctl enable-linger` |
+| P/E çekirdek seçimi | VM içinden yapılamaz (Windows planlar). Linux'ta `Nice=-5`; yük zaten 4 sürece bölünmüş. İstenirse Windows tarafında `vmmemWSL` önceliği yükseltilir |
+
+## Geri dönüş
+1. `systemctl --user stop nmemobot-bekci`
+2. Windows: `C:\Bots\N-Memobot` içinde bekçiyi başlat (eski yol değişmedi; `data/` aynadan güncel).
+3. Evren yine 100 coine düşer (19 coin + BLESS 4h geçmişi yeniden dışarıda kalır).
