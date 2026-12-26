@@ -782,7 +782,21 @@ const PROTO_MAP={'Günlük net kayıp limiti':'Risk limitleri › Günlük zarar
   'VaR tavanı (95%, 1 gün)':'bu panel','Expected Shortfall (95%, 1 gün)':'bu panel','Trailing stop izni':'Ortak takip eden stop','Trailing stop mesafesi':'Ortak takip eden stop (ATR ×)',
   'Başabaşa taşıma eşiği':'Ortak takip eden stop (etkinleşme R)','Margin modu':'kural: İZOLE (sabit)','Likidasyon tamponu':'kural: stop–tasfiye tamponu ≥ %0,5',
   'Yüksek etkili olay öncesi bekleme':'Haber kapısı (EVENT_GATED_V1)','Yüksek etkili olay sonrası bekleme':'Haber kapısı (EVENT_GATED_V1)',
-  'Büyük haber / düzenleme olayı veto':'Haber kapısı','Aynı varlığa ek giriş':'kural: kapalı (çift giriş önleme)'};
+  'Büyük haber / düzenleme olayı veto':'Haber kapısı','Aynı varlığa ek giriş':'kural: kapalı (çift giriş önleme)',
+  'Toparlanma risk katsayısı':'kural: azaltılmış mod (düşüş %3 → risk yarıya, %2 altı normal)',
+  'Azami tek pozisyon büyüklüğü':'Risk limitleri › İşlem başı azami teminat (USDT)',
+  'Dayanak varlık yoğunlaşması':'izleme: Risk gölge ölçümleri › BTC/endeks beta maruziyeti (limit değil)',
+  'Yeni giriş izni':'Kill switch (açıkken yeni giriş yok, kapanış serbest)',
+  'Asgari güven skoru':'Koordinatör › yeni pozisyon için asgari puan',
+  'Asgari 24s işlem hacmi':'kural: evren = 24 sa hacimce ilk 100 coin',
+  'Azami fiyat yaşı':'Koordinatör › sinyal azami yaşı',
+  'Azami funding rate maruziyeti':'izleme: Risk gölge ölçümleri › funding/gün (limit değil)',
+  'Azami pozisyon / teminat oranı':'Risk limitleri › Brüt nominal (× özsermaye)',
+  'Asgari kapanan örneklem':'Quant Lab kapıları › işlem sayısı + canlı kapı ≥100 OOS işlem',
+  'Asgari Profit Factor':'canlı kapı: maliyetli kâr faktörü ≥ 1,2',
+  'Asgari Sharpe':'Quant Lab kapıları › DSR ≥ 0,95 + Sharpe iyileşmesi',
+  'Azami Risk of Ruin':'izleme: Risk gölge ölçümleri › sermaye MC iflas olasılığı (limit değil)',
+  'Ruin tanımı: sermaye kaybı':'kural: gölge MC iflas eşiği %50'};
 function riskPolicyHtml(V){
   if(!V) return '<div class="panel"><h3>GENİŞLETİLMİŞ RİSK POLİTİKASI</h3><p class="mut">VERİ YOK — /api/risk/policy okunamadı</p></div>';
   const s=V.settings||{}, f=V.fields||{}, lv=V.live||{}, st=lv.state||V.state_file||{}, m=lv.metrics||{}, pf=m.portfolio||{};
@@ -802,8 +816,9 @@ function riskPolicyHtml(V){
   const hist=V.history||[];
   if(hist.length) h+='<details><summary class="mut" style="font-size:11.5px;cursor:pointer">Politika geçmişi</summary>'+hist.slice().reverse().map(x=>'<div class="togglerow"><span>'+when(x.at_ms)+' · '+esc(x.by)+'</span><span class="mut" style="font-size:11.5px">'+(x.changes||[]).map(c=>esc(c.field)+' '+esc(c.old)+'→'+esc(c.new)+' ('+esc(c.direction)+')').join(', ')+(x.note?' · '+esc(x.note):'')+'</span></div>').join('')+'</details>';
   const rows=(typeof RISK_SECTIONS!=='undefined'?RISK_SECTIONS:[]).flatMap(sec=>sec.rows.map(r=>[sec.title,r[0]]));
-  if(rows.length) h+='<details style="margin-top:6px"><summary class="mut" style="font-size:11.5px;cursor:pointer">Prototip risk alanlarının karşılığı ('+rows.length+')</summary>'+
-    rows.map(([t,n])=>'<div class="togglerow"><span class="mut" style="font-size:11.5px">'+esc(t)+' › '+esc(n)+'</span><span style="font-size:11.5px">'+(PROTO_MAP[n]?esc(PROTO_MAP[n]):'<span class="mut">karşılığı yok · kaldırma adayı (kullanıcı kararı)</span>')+'</span></div>').join('')+'</details>';
+  if(rows.length) h+='<details style="margin-top:6px"><summary class="mut" style="font-size:11.5px;cursor:pointer">Prototip risk alanları → gerçek ayar ('+rows.length+')</summary>'+
+    rows.map(([t,n])=>'<div class="togglerow"><span class="mut" style="font-size:11.5px">'+esc(t)+' › '+esc(n)+'</span><span style="font-size:11.5px">'+esc(PROTO_MAP[n]||'—')+'</span></div>').join('')+
+    '<p class="mut" style="font-size:11px">Karşılığı olmayan prototip alanları kullanıcı kararıyla kaldırıldı (26.12.2026).</p></details>';
   return h+'</div>';
 }
 window.nmSavePolicy=async()=>{ const V=(NM_RISK||{}).pol||{}, f=V.fields||{}, b={mode:document.getElementById('nmP_mode').value};

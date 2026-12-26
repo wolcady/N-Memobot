@@ -700,8 +700,8 @@
     "task": "Risk › Genişletilmiş risk politikası paneli gerçek (/api/risk/policy)",
     "kind": "YENİ",
     "status": "YAZILDI (test)",
-    "branch": "n6-gunluk-risk",
-    "note": "mod OFF varsayılan / SHADOW / ON; yalnız kullanıcı, gevşetme onay+not; prototipin 70 alanının karşılık listesi (47'si karşılıksız -> kaldırma adayı, kullanıcı kararı); BEKLİYOR 1 -> 0"
+    "branch": "n6-gunluk-risk + n8-risk-oto",
+    "note": "mod OFF varsayılan / SHADOW / ON; yalnız kullanıcı, gevşetme onay+not; prototipin 70 alanının karşılık listesi (47'si karşılıksız -> kaldırma adayı, kullanıcı kararı); BEKLİYOR 1 -> 0; 26.12 kullanıcı kararı: 70 prototip alanından 37'si gerçek ayara/kurala/izlemeye bağlandı, 33'ü kaldırıldı: Günlük R kayıp sınırı, Azami mutlak net maruziyet, Günlük yeni giriş, Asgari nakit rezervi, Pozisyon yöntemi, Kelly katsayısı, Long giriş, Short giriş, Asgari temel skor, Asgari teknik skor, Asgari risk/getiri (hedef/stop), Azami spread, Azami tahmini kayma, Azami ani fiyat sıçraması, Azami ATR / fiyat, Funding ödemesi öncesi bekleme, Olumsuz piyasa rejimi veto, Gece / hafta sonu taşıma izni, Azami ilk stop mesafesi, Azami taşıma, Kademeli kâr alımı, İlk kâr alım eşiği, İlk kâr alım miktarı, Veri eskirse çıkış incelemesi, Mark / last fiyat sapma eşiği, Emir defteri derinliği eşiği, ADL (ters-tasfiye) riski izleme, API / emir gecikme toleransı, Çarpraz-marjin acil kapama eşiği, Asgari net expectancy, Asgari Sortino, Asgari Calmar, Negatif funding'de pozisyon azaltma"
    },
    {
     "id": "RISK-001",
