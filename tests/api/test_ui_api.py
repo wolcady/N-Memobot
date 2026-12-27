@@ -328,3 +328,11 @@ def test_strategy_line_is_computed_from_15m_on_any_chart_interval(api, monkeypat
     assert d["interval"] == "1h" and "15m" in seen                 # grafik 1s, strateji katmanı 15d
     assert "Supertrend" in {x.get("name") for x in d["figure"]["data"]}
     assert t["symbol"] == "BTCUSDT"
+
+
+def test_risk_shadow_does_not_compute_while_disabled(api):
+    """Gölge ölçüm KAPALIYKEN hesaplamaz (canlı süreçte boşuna CPU yakmaz) ve uç ayar/geçmişi yine verir."""
+    d = get(api, "/api/risk/shadow")
+    assert d["settings"]["enabled"] is False and "okumaz" in d["note"]
+    r = api.risk_shadow_runner().run_once()                   # zorlamasız: kapalıyken koşmaz
+    assert r["ran"] is False and "kapalı" in r["note"]

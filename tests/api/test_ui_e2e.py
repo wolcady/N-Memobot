@@ -211,3 +211,27 @@ def test_screens_refresh_themselves(env):
     assert after > 0 and before is not None
     assert page.locator("#openBox .oprow").count() == 1              # yeniden çizim veriyi korudu
     page.close()
+
+
+def test_extended_risk_shadow_panel(env):
+    """RISK gölge ölçümleri panelde görünür: ölçüm kapalı gelir, açma anahtarı kullanıcıda, karar yolu okumaz."""
+    url, browser, d = env
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(500)
+    page.evaluate("goNav('risk')")
+    page.wait_for_function("[...document.querySelectorAll('#riskBody h3')].some(h=>h.textContent.includes('GÖLGE'))",
+                           timeout=8000)
+    govde = page.inner_text("#riskBody")
+    assert "RİSK GÖLGE ÖLÇÜMLERİ" in govde
+    assert "KAPALI" in govde                                   # varsayılan: ölçüm kapalı
+    assert "OKUMAZ" in govde.upper()                           # emir/risk motoru bu ölçümleri okumaz
+    # ölçüm yoksa sayı uydurulmaz; ölçüm varsa kartlar görünür — iki durum da geçerli
+    assert ("VERİ YOK" in govde or "henüz ölçüm yok" in govde) or "VaR" in govde
+    assert page.locator("#riskBody button", has_text="Gölge ölçümü kaydet").count() == 1   # anahtar kullanıcıda
+    assert page.locator("#riskBody button", has_text="Şimdi hesapla").count() == 1
+    assert not errs, errs[:3]                                  # ilk yüklemede boş yanıt / JS hatası olmamalı
+    page.close()

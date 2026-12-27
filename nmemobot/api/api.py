@@ -72,6 +72,23 @@ def _num(x):
         return None
 
 
+# Nautilus (Cython) modülleri iki iş parçacığından AYNI ANDA ilk kez yüklenince bozuluyor:
+# "KeyError: '__reduce_cython__'" ya da içe aktarma kilidi ölü kilidi -> istek boş yanıt döner (UI'da boş kart).
+# Arayüz sunucusu her isteği ayrı iş parçacığında işlediği için ilk sayfa yüklemesinde bu çakışma gerçekleşiyordu.
+# Çözüm: nautilus'a dokunan tembel içe aktarmalar tek kapıdan geçer (ilkinden sonrası zaten önbellekten gelir).
+_IMPORT_LOCK = threading.RLock()
+
+
+def _lazy(path: str, *names):
+    """Nautilus'a dokunan modülü kilit altında içe aktar; adları sırayla döndür (tek ad -> tek değer)."""
+    with _IMPORT_LOCK:
+        mod = __import__(path, fromlist=list(names) or ["__name__"])
+        if not names:
+            return mod
+        vals = tuple(getattr(mod, n) for n in names)
+        return vals[0] if len(vals) == 1 else vals
+
+
 class ApiError(Exception):
     def __init__(self, code: int, msg: str, **extra):
         super().__init__(msg)
@@ -815,7 +832,7 @@ class Api:
         return last
 
     def _strategy_item(self, sid, cfg, sigs, trades, run) -> dict:
-        from nmemobot.strategies.host import GROUP_SIDS, PORTED, TIMEFRAMES
+        GROUP_SIDS, PORTED, TIMEFRAMES = _lazy("nmemobot.strategies.host", "GROUP_SIDS", "PORTED", "TIMEFRAMES")
         short = sid[:3]
         allowed = self.cfg.get("strategies_allowed")
         why = None
@@ -848,7 +865,7 @@ class Api:
                 "higher_timeframe_filter": (cfg.get("opt_filters") or {}).get("htf") if isinstance(cfg.get("opt_filters"), dict) else None}
 
     def strategies(self, q):
-        from nmemobot.strategies.host import GROUP_SIDS, PORTED
+        GROUP_SIDS, PORTED = _lazy("nmemobot.strategies.host", "GROUP_SIDS", "PORTED")
         ss, err, p = self._sset()
         st = self._json(self.d / "status" / "strategies.json") or {}
         run = st.get("runners") or [] if (self._age_s(self.d / "status" / "strategies.json") or 1e9) < STALE_STATUS_S else []
@@ -883,7 +900,7 @@ class Api:
 
     # ---- backtest
     def bt_config(self, q):
-        from nmemobot.strategies.host import GROUP_SIDS, PORTED
+        GROUP_SIDS, PORTED = _lazy("nmemobot.strategies.host", "GROUP_SIDS", "PORTED")
         cat = self._catalog_dir()
         syms = sorted({p.name.split("-")[0] for p in (cat / "data" / "bar").glob("*")}) if cat and (cat / "data" / "bar").exists() else []
         ss, _, _ = self._sset()
@@ -986,14 +1003,14 @@ class Api:
         return {**ts.snapshot(), "fields": GENERAL_FIELDS}
 
     def _modes(self):
-        from nmemobot.execution.core import load_modes
+        load_modes = _lazy("nmemobot.execution.core", "load_modes")
         try:
             return load_modes(self.d / "settings" / "execution_modes.json")
         except (ValueError, OSError) as e:
             return {"error": str(e)}
 
     def modes(self, q):
-        from nmemobot.execution.core import MODES
+        MODES = _lazy("nmemobot.execution.core", "MODES")
         return {"modes": self._modes(), "choices": {k: list(v) for k, v in MODES.items()}}
 
     def system(self, q):
@@ -1134,7 +1151,7 @@ class Api:
         return {"ok": True, "kill_switch": f.exists()}
 
     def close_position(self, b, local):
-        from nmemobot.execution.core import request_close
+        request_close = _lazy("nmemobot.execution.core", "request_close")
         if b.get("confirm") is not True:
             raise ApiError(400, "confirm:true gerekli")
         pid, sym = b.get("position_id"), b.get("symbol")
@@ -1154,7 +1171,7 @@ class Api:
         return {"ok": True, "request": f.name, "note": "bot 2 sn içinde uygular (reduce-only market)"}
 
     def reset_lock(self, b, local):
-        from nmemobot.execution.core import write_request
+        write_request = _lazy("nmemobot.execution.core", "write_request")
         if not local:
             raise ApiError(403, "düşüş kilidi yalnız bu bilgisayardan açılır (127.0.0.1)")
         if b.get("confirm") is not True or not str(b.get("note") or "").strip():
@@ -1220,11 +1237,16 @@ class Api:
 
     def risk_shadow(self, q):
         from nmemobot.risk.shadow import read_settings
-        r = self.risk_shadow_runner()
         st = read_settings(self.d)
-        return {"settings": {"enabled": st["enabled"]}, "by": st["by"], "updated_at_ms": st["updated_at_ms"],
-                "history": st["history"][-20:], "latest": r.latest(), "error": r.last_error,
-                "note": "GÖLGE: emir, risk motoru ve genişletilmiş politika bu ölçümleri okumaz"}
+        out = {"settings": {"enabled": st["enabled"]}, "by": st["by"], "updated_at_ms": st["updated_at_ms"],
+               "history": st["history"][-20:], "latest": {}, "error": None,
+               "note": "GÖLGE: emir, risk motoru ve genişletilmiş politika bu ölçümleri okumaz"}
+        try:                                      # ölçüm motoru yüklenemese de ayar ve geçmiş görünsün
+            r = self.risk_shadow_runner()
+            out["latest"], out["error"] = r.latest(), r.last_error
+        except Exception as e:                    # noqa: BLE001
+            out["error"] = f"ölçüm modülü yüklenemedi: {type(e).__name__}"
+        return out
 
     def risk_shadow_save(self, b, local):
         from nmemobot.risk.shadow import save_settings
@@ -1340,7 +1362,7 @@ class Api:
         return {"ok": True, "note": f"{len(changed)} strateji {'aktif' if on else 'pasif'}"}
 
     def strategy_settings(self, sid, b):
-        from nmemobot.strategies.host import TIMEFRAMES
+        TIMEFRAMES = _lazy("nmemobot.strategies.host", "TIMEFRAMES")
         ss, err, p = self._sset()
         if err and p.exists():
             raise ApiError(409, err)
@@ -1428,7 +1450,7 @@ class Api:
         return {"ok": True, **ts.snapshot()}
 
     def modes_save(self, b, local):
-        from nmemobot.execution.core import save_modes
+        save_modes = _lazy("nmemobot.execution.core", "save_modes")
         try:
             m = save_modes(self.d / "settings" / "execution_modes.json", b.get("modes") or {}, by="KULLANICI:ui")
         except ValueError as e:

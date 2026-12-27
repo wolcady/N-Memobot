@@ -20,7 +20,8 @@ STATIC = Path(__file__).resolve().parents[2] / "ui"          # N9: ön yüz repo
 FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/v2": ("index.html", "text/html; charset=utf-8"),
          "/index.html": ("index.html", "text/html; charset=utf-8"),
          "/nm_bridge.js": ("nm_bridge.js", "application/javascript; charset=utf-8"),
-         "/vendor/plotly.min.js": ("vendor/plotly.min.js", "application/javascript; charset=utf-8")}
+         "/vendor/plotly.min.js": ("vendor/plotly.min.js", "application/javascript; charset=utf-8"),
+         "/favicon.svg": ("favicon.svg", "image/svg+xml")}
 MAX_BODY = 256 * 1024
 
 
