@@ -3,6 +3,13 @@
 Biçim: en yeni üstte. Sürüm etiketleri `v0.<faz>.<sıra>`; her etiket main'de testleri geçmiş bir commit'e konur.
 Ayrıntılı görev durumu `registers/N_TASK_REGISTER.json`, günlük devir notu `N_DEVAM.md`.
 
+## 27.12.2026 — dal `duzen` (ui-plotly üstünde)
+- Belgeler yerine oturdu: `docs/KURALLAR.md` (tek kural kaynağı), `docs/CALISMA_BICIMI.md`, `docs/MIMARI.md`,
+  `docs/STRATEJI_EKLEME.md` (yeni strateji nereye bağlanır), `docs/README.md` (harita), `docs/plan/README.md`.
+- `N_DEVAM.md` yalnız güncel durumu tutuyor; tarihli kayıtlar `docs/gunluk/2026-12.md`'ye alındı.
+- N9 şimleri kaldırıldı (`nmemobot/supervisor.py`, `nmemobot/bekci.py`): canlı yol `nmemobot.core.bekci`.
+- Tamamlanan plan belgeleri `docs/plan/arsiv/` altına taşındı.
+
 ## v0.2.1 — 26.12.2026 (Demo)
 - Kısmi dolumda koruma pozisyonun tamamına göre yeniden kurulur (N2-08).
 - WSL2 taşıma hazırlığı: kurulum betiği, systemd servisi, `.wslconfig` şablonu, durum aynası, saat sapması kapısı,

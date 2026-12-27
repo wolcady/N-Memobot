@@ -17,6 +17,17 @@
    "karar": "bot WSL2/Ubuntu altında çalışacak (Quantity sınırı); Windows geri dönüş yolu olarak kalır",
    "runbook": "docs/runbooks/WSL2_TASIMA.md",
    "adr": "docs/adr/0003-wsl2-linux-calisma.md"
+  },
+  "GRAFIK_MOTORU": {
+   "at": "27.12.2026",
+   "karar": "strateji grafiği stratejinin kendi kodu koşturularak çizilir; gösterge yeniden yazılmaz (ikinci motor yok)",
+   "adr": "docs/adr/0004-grafik-strateji-katmani.md",
+   "kod": "nmemobot/api/overlay.py + figures.py"
+  },
+  "BELGE_DUZENI": {
+   "at": "27.12.2026",
+   "karar": "kurallar tek kaynakta (docs/KURALLAR.md); N_DEVAM yalnız güncel durum, tarihli kayıtlar docs/gunluk/; yeni strateji bağlantı noktaları docs/STRATEJI_EKLEME.md",
+   "test": "tests/test_duzen.py"
   }
  },
  "phases": {

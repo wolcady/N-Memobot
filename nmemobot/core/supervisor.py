@@ -38,7 +38,7 @@ HANG_S = 600                 # hazır olduktan sonra feed.json bu kadar yazılma
 STOP_WAIT_S = 60             # temiz kapanış beklemesi
 BACKOFF = (5, 15, 30, 60, 120, 300)
 BACKUP_EVERY_S = 24 * 3600   # günlük yedeği (N0-07): açılışta ve günde bir
-SELF_FILES = ("nmemobot/supervisor.py", "nmemobot/bekci.py", "nmemobot/core/supervisor.py", "nmemobot/core/bekci.py")   # N9: şim + yeni yol
+SELF_FILES = ("nmemobot/core/supervisor.py", "nmemobot/core/bekci.py")   # bu dosyalar değişirse bekçi kendini yeniler
 
 
 def now_ms() -> int:

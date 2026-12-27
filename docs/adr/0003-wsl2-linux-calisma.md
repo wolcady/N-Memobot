@@ -1,6 +1,6 @@
 # ADR 0003 — Bot WSL2 (Linux) üzerinde çalışır
 
-**Durum:** önerildi (26.12.2026; kullanıcı onayı alındı, taşıma bekliyor)
+**Durum:** kabul · uygulandı (27.12.2026 00:47; `Quantity` üst sınırı 3,4e13, evrenden elenen coin kalmadı)
 
 **Bağlam.** Nautilus'un Windows sürümünde `Quantity` üst sınırı ~1,8e10. Yüksek hacimli 19 coin evrene alınamıyor,
 BLESSUSDT'nin geçmiş bir 4 saatlik mumu (19,3 milyar adet) sınırı aştığı için o coinin 4 saatlik geçmişi gelmiyor.

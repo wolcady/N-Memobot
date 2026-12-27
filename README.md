@@ -1,34 +1,65 @@
 # N-Memobot
 
 Memobot (Binance USD-M futures kripto botu) — NautilusTrader 1.231.0 üzerinde sıfırdan kuruluş.
-Plan: N-Memobot_Plan v1.0 (N0–N8 + quant fazları). Devir notu: `N_DEVAM.md`. Görev kaydı: `registers/N_TASK_REGISTER.json`. Paketler (N9): `nmemobot/{core,data,execution,risk,strategies,coordinator,research,news,notify,reports,api}`, ön yüz `ui/`.
 
-**Mainnet kilitli — yalnız Binance Demo.** API anahtarı repoya/ayar dosyasına girmez (Windows DPAPI).
+**Mainnet kilitli — yalnız Binance Demo.** API anahtarı repoya/ayar dosyasına girmez.
 
-## Kurulum (Windows 11, Python 3.12)
+## Nereye bakılır
+
+| Soru | Dosya |
+|---|---|
+| Bugün ne durumdayız? | [`N_DEVAM.md`](N_DEVAM.md) |
+| Değişmez kurallar | [`docs/KURALLAR.md`](docs/KURALLAR.md) |
+| Hangi iş hangi pakette | [`docs/MIMARI.md`](docs/MIMARI.md) |
+| **Yeni strateji ekleme** | [`docs/STRATEJI_EKLEME.md`](docs/STRATEJI_EKLEME.md) |
+| Çalışma biçimi (dil, onay, test, commit) | [`docs/CALISMA_BICIMI.md`](docs/CALISMA_BICIMI.md) |
+| Belge haritası | [`docs/README.md`](docs/README.md) |
+| Görev kaydı / kararlar | [`registers/N_TASK_REGISTER.json`](registers/N_TASK_REGISTER.json) |
+
+Paketler: `nmemobot/{core,data,strategies,coordinator,risk,execution,news,research,reports,notify,api}`, ön yüz `ui/`.
+
+## Kurulum
+
+**Linux / WSL2 (botun çalıştığı yer).** Adım adım: [`docs/runbooks/WSL2_TASIMA.md`](docs/runbooks/WSL2_TASIMA.md)
+
+```bash
+git clone https://github.com/wolcady/N-Memobot.git ~/n-memobot
+cd ~/n-memobot && bash tools/wsl/kur.sh          # venv + bağımlılıklar + testler + systemd servisi
+#   anahtarlar: ~/.config/nmemobot/env  (chmod 600; BINANCE_DEMO_API_KEY/SECRET, NMEMOBOT_MIRROR_DIR)
+systemctl --user enable --now nmemobot-bekci
+```
+
+**Windows 11 (yedek yol).**
+
 ```powershell
-cd C:\Bots
-git clone https://github.com/wolcady/N-Memobot.git
-cd N-Memobot
+cd C:\Bots; git clone https://github.com/wolcady/N-Memobot.git; cd N-Memobot
 powershell -ExecutionPolicy Bypass -File scripts\kurulum.ps1
-.\.venv\Scripts\python.exe -m nmemobot anahtar        # Demo API anahtarı (gizli giriş)
-powershell -ExecutionPolicy Bypass -File scripts\calistir.ps1
+.\.venv\Scripts\python.exe -m nmemobot anahtar     # Demo anahtarı (DPAPI, gizli giriş)
+scripts\N_MEMOBOT_BEKCI.bat
 ```
 
 ## Komutlar
+
 | Komut | İş |
 |---|---|
 | `python -m nmemobot kontrol` | Ayarları doğrula, node yapılandırmasını göster (ağ yok) |
-| `python -m nmemobot anahtar` / `anahtar-durum` / `anahtar-sil` | Demo anahtarı (DPAPI) |
-| `python -m nmemobot calistir [--sure SN]` | TradingNode (N0: emir yok) |
+| `python -m nmemobot calistir [--sure SN]` | TradingNode (bot) |
+| `python -m nmemobot ui` | Arayüz, http://127.0.0.1:8787/ |
+| `python -m nmemobot gecmis indir \| katalog` | Binance Public Data → yerel katalog (backtest girdisi) |
+| `python -m nmemobot backtest` / `optimize` | Backtest (canlıyla aynı kod) / Optuna + kabul kapıları |
+| `python -m nmemobot n1-rapor` / `n8-kontrol` / `n8-rapor` / `n8-kesinti` | Ölçüm ve kabul raporları (salt okunur) |
+| `python -m nmemobot kill-switch` / `kapat` / `limit` / `risk-sifirla` | Kullanıcı kontrolleri (CLI karşılığı) |
+| `python -m nmemobot anahtar` / `anahtar-durum` / `anahtar-sil` | Demo anahtarı (yalnız Windows/DPAPI) |
 | `python -m nmemobot yedekle` | Günlükleri `paths.backup_dir`'e kopyala |
-| `scripts\N_MEMOBOT_BEKCI.bat` | Bekçi: başlatır, çökünce yeniden başlatır, `main` güncellemesini uygular |
-| `scripts\N_MEMOBOT_DURDUR.bat` | Botu ve bekçiyi temiz durdurur (pozisyon/stop'a dokunmaz) |
-| `scripts\N_MEMOBOT_OTOBASLAT_KUR.bat` / `_KALDIR.bat` | PC açılışında (oturum açmadan) otomatik başlatma — zamanlanmış görev; durum: `scripts\otobaslat.ps1 durum` |
+| `scripts\N_MEMOBOT_*.bat` | Windows: bekçi, durdurma, otomatik başlatma |
 
 ## Ayarlar
-`config/config.yaml` (repoda) + `config/config.local.yaml` (makineye özel, Git dışı; örnek: `config.local.example.yaml`).
+`config/config.yaml` (repoda) + `config/config.local.yaml` (makineye özel, Git dışı; örnek:
+`config.local.example.yaml`). Risk limitleri, strateji ayarları ve kullanıcı tercihleri `data/settings/` altında,
+**yalnız kullanıcı** değiştirir (arayüzden).
 
-## Durum (N0)
-Veri: mainnet herkese açık akış (K1) · Hesap/emir istemcisi: Binance Demo · Emir: KAPALI (RiskEngine HALTED, strateji yok).
-Akış durumu: `data/status/feed.json`, günlükler: `data/logs/`.
+## Testler
+```bash
+python -m pytest -q                 # tam süit (CI: Linux + Windows, her push)
+python tools/tarama.py .            # gizli bilgi + büyük dosya taraması
+```

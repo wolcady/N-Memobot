@@ -224,13 +224,9 @@ def test_feed_mtime_multi_shard(tmp_path, monkeypatch):
     assert [b.cmd[-1] for b in g.bots] == ["0", "1", "2"] and g.bots[0].cmd[-2] == "--parca"
 
 
-def test_n9_shim_old_module_path_is_same_module():
-    """N9: çalışan bekçi güncellemede `-m nmemobot.supervisor` / `nmemobot.bekci` çağırır -> yeni koda yönlenir."""
-    import nmemobot.bekci as ob
-    import nmemobot.core.bekci as nb
-    import nmemobot.supervisor as osv
-    assert osv is sv and ob is nb
-    assert {"nmemobot/supervisor.py", "nmemobot/core/supervisor.py"} <= set(sv.SELF_FILES)
+def test_supervisor_knows_its_own_files_and_root():
+    """Bekçi kendi dosyalarını tanır (güncellemede kendini yeniden başlatır); N9 şimleri 27.12'de kaldırıldı."""
+    assert "nmemobot/core/supervisor.py" in set(sv.SELF_FILES)
     assert sv.ROOT == str(__import__("pathlib").Path(sv.__file__).resolve().parents[2])
 
 
