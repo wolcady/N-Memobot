@@ -113,5 +113,6 @@ def test_outage_measurement(tmp_path):
     _led(d, [{"at": iso(b + 30_000), "t": "external_position", "s": "X"}])
     assert R.outage(d, "KT-3", a, b, late)["acceptance"]["korumasız / mutabakat hatası 0"] == R.FAIL
     assert R.parse_local("2026-12-27 10:00") == a                                # İstanbul = UTC+3
-    rep, p = R.outage_run(d, "KT-1", a, b)
+    nb = int(datetime.now(timezone.utc).timestamp() * 1000)                     # pencere şimdi bitti: yerleşme süresi sürüyor
+    rep, p = R.outage_run(d, "KT-1", nb - 600_000, nb)                           # (sabit tarih kullanılırsa test o gün gelince düşüyordu)
     assert p.exists() and not rep["complete"] and R.outage_summary(d)["KT-1"] == R.NODATA   # tamamlanmamış sayılmaz
