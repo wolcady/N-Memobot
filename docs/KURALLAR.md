@@ -24,6 +24,10 @@ Nasıl çalıştığımız (dil, onay, test, commit biçimi) ayrı dosyada: [CAL
 - **İkinci motor kurulmaz**: tek emir/risk/stop/backtest motoru vardır (Nautilus + bu paketler). Grafik, rapor ve
   araştırma kodu var olan motoru çağırır, kendi hesabını kurmaz.
 - Kill switch yeni girişi durdurur, **kapanışı engellemez**, kendiliğinden sıfırlanmaz.
+- **Düşüş kilidi canlıda yalnız elle açılır** (`risk-sifirla`). Backtest'te **uygulanmaz, yalnız sayılır**
+  (28.12.2026 kullanıcı kararı): açacak kimse olmadığı için ilk kilit pencerenin geri kalanını ölçülemez hale
+  getiriyordu. Rapor eşiğin kaç kez aşıldığını ve en kötü düşüşü yazar; diğer tüm risk kuralları backtest'te de
+  aynen çalışır. Bayrak (`RiskState.dd_lock_enabled`) diske yazılmaz, arayüzden değişmez — canlı yol etkilenemez.
 - Risk limitleri ve kullanıcının kayıtlı ayarları onaysız değişmez; değişikliği **yalnız kullanıcı** yapar (arayüzden,
   yukarı ya da aşağı). Bot ya da strateji değiştiremez.
 - Stop genişlerse **miktar azalır** (risk sabit kalır).

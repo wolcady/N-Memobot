@@ -113,3 +113,30 @@ def test_parse_leverage_brackets_and_signed_only_demo():
     assert list(r) == ["XRPUSDT"] and r["XRPUSDT"][0] == {"notional_cap": 5000.0, "mmr": 0.01, "maint_amount": 0.0}
     with pytest.raises(RestError):
         BinanceRest("MAINNET").get_signed("/x", "k", "s")
+
+
+def test_drawdown_lock_enabled_by_default_and_countable_when_off(tmp_path):
+    """Canlı: kilit açık ve yalnız elle açılır. Backtest: kilit uygulanmaz, eşik aşımı sayılır (28.12.2026 kararı)."""
+    lim = {"drawdown_lock_pct": 6.0, "daily_loss_limit_pct": 1.5}
+
+    live = RiskState(tmp_path / "live.json")
+    assert live.dd_lock_enabled is True                        # canlı varsayılanı
+    live.update(5000.0, 1, lim)
+    live.update(4600.0, 2, lim)                                # zirveden %8 düşüş
+    assert live.dd_lock is not None and "yalnız elle" in live.dd_lock["unlock"]
+    assert live.dd_lock_shadow["count"] == 0
+
+    bt = RiskState(tmp_path / "bt.json")
+    bt.dd_lock_enabled = False
+    bt.update(5000.0, 1, lim)
+    assert "DRAWDOWN_LOCK_SHADOW" in bt.update(4600.0, 2, lim)
+    assert bt.dd_lock is None                                  # yeni giriş durmaz
+    bt.update(4590.0, 3, lim)                                  # hâlâ eşiğin üstünde: ikinci kez sayma
+    assert bt.dd_lock_shadow["count"] == 1 and bt.dd_lock_shadow["worst_dd_pct"] == 8.2
+    bt.update(4950.0, 4, lim)                                  # eşiğin altına dönüş
+    assert "DRAWDOWN_LOCK_SHADOW" in bt.update(4600.0, 5, lim)
+    assert bt.dd_lock_shadow["count"] == 2
+
+    bt.save()                                                  # bayrak diske yazılmaz, diskten okunmaz
+    assert "dd_lock_enabled" not in json.loads((tmp_path / "bt.json").read_text(encoding="utf-8"))
+    assert RiskState(tmp_path / "bt.json").dd_lock_enabled is True

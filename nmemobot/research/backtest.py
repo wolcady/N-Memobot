@@ -186,6 +186,10 @@ def run(spec: BacktestSpec) -> dict:
                                            brackets_json=json.dumps({"_source": "backtest: muhafazakâr varsayım",
                                                                      "*": [{"notional_cap": 1e12, "mmr": 0.05,
                                                                             "maint_amount": 0}]})))
+    # Düşüş kilidi backtest'te UYGULANMAZ, yalnız sayılır (28.12.2026 kullanıcı kararı): canlıda kilidi yalnız
+    # kullanıcı açar, backtest'te açacak kimse olmadığı için ilk kilit pencerenin geri kalanını ölçülemez hale
+    # getiriyordu. Diğer tüm risk kuralları (işlem başı risk, günlük zarar, kademe, bütçe) aynen çalışır.
+    ex.risk_state.dd_lock_enabled = False
     eng.add_strategy(ex)
     eng.add_actor(StrategyHost(StrategyHostConfig(data_dir=str(work), market_context=False, reload_s=3600)))
     from nmemobot.data.universe_hist import Membership
@@ -310,6 +314,12 @@ def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
                           + (f" ({lock_rej} giriş düşüş kilidine takıldı; kilit kendiliğinden sıfırlanmaz)"
                              if lock_rej else "")
                           + f": sonuç {days} günün tamamını değil, {window['active_days']} günlük etkin dönemi ölçüyor")
+    shadow = [r for r in ledger if r.get("t") == "risk_state" and r.get("code") == "DRAWDOWN_LOCK_SHADOW"]
+    dds = [round((float(r["peak"]) - float(r["equity"])) / float(r["peak"]) * 100, 4)
+           for r in shadow if r.get("peak") and r.get("equity")]
+    sh = {"count": len(shadow), "worst_dd_pct": max(dds) if dds else 0.0,
+          "note": ("düşüş kilidi backtest'te uygulanmaz (yalnız sayılır); canlıda eşik aşılsaydı yeni giriş durur ve "
+                   "yalnız elle açılırdı")}
     rej = {}
     for r in ledger:
         if r["t"] == "risk_decision" and r["decision"] not in ("APPROVE", "APPROVE_REDUCED"):
@@ -322,6 +332,6 @@ def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
             "symbols_used": used, "symbols_skipped": skipped, "coverage": coverage(used, skipped),
             "trades": len(closed), "by_strategy": gate_rows(by, days, mdd, work, bool(spec.funding)),
             "net_usdt": round(sum(float(r.get("net") or 0) for r in closed), 4), "end_balance_usdt": end_bal,
-            "max_drawdown_pct_closed": round(mdd, 4), "risk_rejections": rej, "trade_window": window,
+            "max_drawdown_pct_closed": round(mdd, 4), "risk_rejections": rej, "trade_window": window, "drawdown_lock_shadow": sh,
             "note": "Sonuçlar geçmiş veriyle simülasyondur; gelecekteki kârın göstergesi değildir. Kayma 1 tick varsayım, "
                     "funding dahil değil (N5 kalan)."}

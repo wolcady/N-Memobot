@@ -83,6 +83,12 @@ class RiskState:
         self.dd_lock: dict | None = None
         self.daily_lock_day: str | None = None
         self.mode = "NORMAL"
+        # Düşüş kilidi CANLIDA her zaman açıktır ve yalnız elle sıfırlanır. Yalnız backtest koşucusu bunu False yapar
+        # (28.12.2026 kullanıcı kararı): kilit olmadan stratejinin tüm pencere boyunca performansı ölçülsün diye.
+        # Diske YAZILMAZ ve diskten OKUNMAZ; UI'dan değiştirilemez — yani canlı yol bu bayraktan etkilenemez.
+        self.dd_lock_enabled = True
+        self.dd_lock_shadow = {"count": 0, "first_ms": None, "worst_dd_pct": 0.0}
+        self._dd_over = False
         if path.exists():
             d = json.loads(path.read_text(encoding="utf-8"))
             for k in ("day_key", "day_start", "peak", "dd_lock", "daily_lock_day", "mode"):
@@ -115,10 +121,21 @@ class RiskState:
             self.peak = equity
         dd = (self.peak - equity) / self.peak * 100 if self.peak else 0.0
         daily = (self.day_start - equity) / self.day_start * 100 if self.day_start else 0.0
-        if dd >= lim["drawdown_lock_pct"] and self.dd_lock is None:
+        if dd >= lim["drawdown_lock_pct"] and self.dd_lock is None and self.dd_lock_enabled:
             self.dd_lock = {"since_ms": now_ms, "drawdown_pct": round(dd, 4), "equity": equity, "peak": self.peak,
                             "unlock": "yalnız elle: risk-sifirla"}
             ch.append("DRAWDOWN_LOCK")
+        elif not self.dd_lock_enabled:                      # backtest: kilit uygulanmaz, yalnız sayılır
+            if dd >= lim["drawdown_lock_pct"]:
+                sh = self.dd_lock_shadow
+                sh["worst_dd_pct"] = max(sh["worst_dd_pct"], round(dd, 4))
+                if not self._dd_over:
+                    self._dd_over = True
+                    sh["count"] += 1
+                    sh["first_ms"] = sh["first_ms"] or now_ms
+                    ch.append("DRAWDOWN_LOCK_SHADOW")
+            else:
+                self._dd_over = False
         if daily >= lim["daily_loss_limit_pct"] and self.daily_lock_day != day:
             self.daily_lock_day = day
             ch.append("DAILY_LOSS_LIMIT")

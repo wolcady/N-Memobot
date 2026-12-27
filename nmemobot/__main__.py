@@ -548,6 +548,10 @@ def cmd_backtest(args) -> int:
         kapi = f"  [{m.get('status')}{(': ' + ', '.join(kalan)) if kalan else ''}]" if m else ""
         print(f"  {sid:32s} işlem {b['trades']:4d}  kazanma {b['win_rate']}  PF {b['profit_factor']}  "
               f"net {b['net']}{kapi}")
+    sh = rep.get("drawdown_lock_shadow") or {}
+    if sh.get("count"):
+        print(f"[RİSK] düşüş kilidi backtest'te uygulanmadı: eşik {sh['count']} kez aşıldı "
+              f"(en kötü %{sh.get('worst_dd_pct')}) · canlıda bu, yeni girişleri durdurur ve elle açılır")
     w = rep.get("trade_window") or {}
     if w.get("note"):
         print(f"[UYARI] {w['note']}  ·  etkin gün {w.get('active_days')}/{w.get('window_days')}")

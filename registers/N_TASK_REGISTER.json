@@ -28,6 +28,13 @@
    "at": "27.12.2026",
    "karar": "kurallar tek kaynakta (docs/KURALLAR.md); N_DEVAM yalnız güncel durum, tarihli kayıtlar docs/gunluk/; yeni strateji bağlantı noktaları docs/STRATEJI_EKLEME.md",
    "test": "tests/test_duzen.py"
+  },
+  "BACKTEST_DUSUS_KILIDI": {
+   "tarih": "2026-12-28",
+   "karar": "Backtest'te düşüş kilidi uygulanmaz, yalnız sayılır (eşik aşımı sayısı + en kötü düşüş raporda).",
+   "gerekce": "Kilit canlıda yalnız elle açılır; backtest'te açacak kimse yok, bu yüzden 87 günlük pilot koşunun 38 günü ölçülmüştü (8 Kasım'da kilit, sonrasında tek yeni giriş yok).",
+   "kapsam": "yalnız nmemobot/research/backtest.py; canlı yol ve risk limitleri değişmedi",
+   "kaynak": "kullanıcı kararı (seçenek: 'Kilit backtest'te hiç uygulanmasın')"
   }
  },
  "phases": {
