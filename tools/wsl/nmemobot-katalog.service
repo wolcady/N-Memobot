@@ -1,0 +1,23 @@
+# Katalog kurulumu: G:\BotArchive'daki doğrulanmış kline zip'leri -> ParquetDataCatalog (backtest girdisi).
+# Uzun sürer; yarıda kesilirse kaldığı yerden devam eder (_imported.jsonl, sha256 bazlı atlama).
+# Kurulum:  install -m 644 tools/wsl/nmemobot-katalog.service ~/.config/systemd/user/ && systemctl --user daemon-reload
+# Başlat :  systemctl --user start nmemobot-katalog   ·   izle: journalctl --user -u nmemobot-katalog -f
+[Unit]
+Description=N-Memobot gecmis veri katalogu (zip -> Parquet)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/n-memobot
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/nice -n 15 /usr/bin/ionice -c3 %h/n-memobot/.venv/bin/python -m nmemobot gecmis katalog
+Restart=on-failure
+RestartSec=120
+Nice=15
+IOSchedulingClass=idle
+StandardOutput=append:%h/n-memobot/data/logs/katalog.log
+StandardError=append:%h/n-memobot/data/logs/katalog.log
+
+[Install]
+WantedBy=default.target

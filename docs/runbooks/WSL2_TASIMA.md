@@ -53,8 +53,17 @@ find /mnt/g/BotArchive/N-Memobot -name '*.zip' | wc -l
 ```
 
 Servis düşük öncelikli koşar (`Nice=15`, `IOSchedulingClass=idle`), canlı botu yormaz; ağ/disk hatasında
-120 sn sonra yeniden dener, iş başarıyla bitince kendiliğinden durur. Bitince katalog:
+120 sn sonra yeniden dener, iş başarıyla bitince kendiliğinden durur.
+
+Birimler depodan gelir; yeni birim eklendiğinde bir kez kurulur:
 
 ```bash
-./.venv/bin/python -m nmemobot gecmis katalog
+install -m 644 tools/wsl/nmemobot-*.service ~/.config/systemd/user/ && systemctl --user daemon-reload
+```
+
+İndirme bitince katalog (zip -> Parquet; aynı şekilde kaldığı yerden devam eder, `_imported.jsonl`):
+
+```bash
+systemctl --user start nmemobot-katalog
+journalctl --user -u nmemobot-katalog -f
 ```

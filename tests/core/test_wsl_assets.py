@@ -38,3 +38,14 @@ def test_history_unit_resumes_and_runs_low_priority():
     assert "Restart=on-failure" in GECMIS and "Type=simple" in GECMIS  # başarıyla bitince yeniden başlamaz
     assert "Nice=15" in GECMIS and "IOSchedulingClass=idle" in GECMIS  # canlı botu yormasın
     assert "nmemobot-gecmis" in KUR                                    # kurulum betiği birimi kuruyor
+
+
+KATALOG = Path("tools/wsl/nmemobot-katalog.service").read_text(encoding="utf-8")
+
+
+def test_catalog_unit_resumes_and_runs_low_priority():
+    """Katalog servisi: anahtarsız, düşük öncelikli, kesilirse kaldığı yerden devam (_imported.jsonl)."""
+    assert "API_KEY" not in KATALOG and "SECRET" not in KATALOG
+    assert "gecmis katalog" in KATALOG and "Type=simple" in KATALOG
+    assert "Restart=on-failure" in KATALOG and "Nice=15" in KATALOG and "IOSchedulingClass=idle" in KATALOG
+    assert "katalog.log" in KATALOG and "nmemobot-katalog" in KUR
