@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from nmemobot.api.figures import trade_figure
-from nmemobot.api.overlay import strategy_overlay
+from nmemobot.api.overlay import default_tf, need_bars_15m, strategy_overlay
 
 ENV = "BINANCE_DEMO"
 STALE_STATUS_S = 60          # durum dosyası bundan eskiyse bot çalışmıyor sayılır (UNKNOWN; eski değer gösterilmez)
@@ -361,20 +361,56 @@ class Api:
         last = stops[-1]["price"] if stops else t.get("initial_stop")
         if cur is not None and last is not None and abs(cur - last) > 1e-12:
             stops.append({"ms": b, "price": cur, "src": "güncel stop"})
-        ov = self.strategy_layer(t.get("strategy_id"), t["symbol"], cd.get("candles") or [], iv)
+        shown = cd.get("candles") or []
+        win = (shown[0]["t"], shown[-1]["t"]) if shown else None   # ısınma barları hesaba girer, çizilmez
+        ov = self.strategy_layer(t.get("strategy_id"), t["symbol"], a,
+                                 max(b, shown[-1]["t"]) if shown else b, win)   # çizgi grafiğin sağ kenarına kadar
         fig = trade_figure(dict(t, stop=t.get("initial_stop") if t.get("initial_stop") is not None else cur),
                            cd.get("candles") or [], stops, note=cd.get("error"), overlay=ov)
         return {"available": True, "trade": t, "interval": iv, "source": cd.get("source"), "figure": fig,
                 "strategy_layer": {"lines": [ln["label"] for ln in ov.get("lines") or []],
+                                   "panels": [pl["label"] for pl in ov.get("panels") or []],
+                                   "zones": len(ov.get("zones") or []), "pivots": len(ov.get("pivots") or []),
                                    "signals": len(ov.get("signals") or []), "note": ov.get("note"),
                                    "timeframe": ov.get("timeframe"), "params": ov.get("params")}}
 
-    def strategy_layer(self, sid, symbol, candles, iv) -> dict:
-        """Stratejinin kendi çizgisi: ayarlardaki zaman dilimi ve parametrelerle, kendi kodu koşturularak."""
-        if not sid or not candles:
-            return {"lines": [], "signals": [], "note": None}
-        cfg = (self._sset()[0].get("strategies") or {}).get(sid) or {}   # canlıdaki ayar: zaman dilimi + parametreler
-        return strategy_overlay(sid, symbol, cfg.get("timeframe", "15m"), cfg.get("params") or {}, candles, iv)
+    def candles_range(self, symbol, interval, a, b, max_bars=4000) -> list[dict]:
+        """Uzun pencere: Binance tek istekte 1500 mum verir, parça parça çekip birleştirir."""
+        step = self.IV_MS[interval]
+        a = max(a, b - max_bars * step)
+        out: list[dict] = []
+        t = a
+        while t < b and len(out) < max_bars:
+            chunk = self.candles({"symbol": symbol, "interval": interval, "from_ms": t,
+                                  "to_ms": min(b, t + 1500 * step)})
+            cs = chunk.get("candles") or []
+            if not cs:
+                break
+            out += [c for c in cs if not out or c["t"] > out[-1]["t"]]
+            nt = cs[-1]["t"] + step
+            if nt <= t:
+                break
+            t = nt
+        return out
+
+    def strategy_layer(self, sid, symbol, a_ms, b_ms, window=None) -> dict:
+        """Stratejinin kendi çizgisi: ayarlardaki zaman dilimi ve parametrelerle, kendi kodu koşturularak.
+
+        Girdi her zaman 15 dakikalık mumlardır (botun kullandığı taban); üst zaman dilimi strateji içinde
+        canlıdaki yolun aynısıyla kurulur.  Grafik hangi aralıkta olursa olsun çizgi aynı barlardan gelir.
+        """
+        if not sid:
+            return {"lines": [], "panels": [], "pivots": [], "zones": [], "signals": [], "note": None}
+        cfg = (self._sset()[0].get("strategies") or {}).get(sid) or {}   # canlıdaki ayar
+        tf = cfg.get("timeframe") or default_tf(sid) or "15m"     # ayarda yoksa stratejinin kendi dilimi
+        params = cfg.get("params") or {}
+        need = need_bars_15m(sid, tf, params)
+        span = max(need + 20, 300)
+        cs = self.candles_range(symbol, "15m", a_ms - span * self.IV_MS["15m"], b_ms)
+        if not cs:
+            return {"lines": [], "panels": [], "pivots": [], "zones": [], "signals": [],
+                    "note": "strateji çizgisi için 15 dakikalık mum alınamadı"}
+        return strategy_overlay(sid, symbol, tf, params, cs, window)
 
     def candles(self, q):
         sym = (q.get("symbol") or "").upper()
@@ -396,7 +432,7 @@ class Api:
             return {"candles": [], "error": f"Binance mum isteği başarısız: {type(e).__name__}"}
         out = {"symbol": sym, "interval": iv, "source": "Binance USD-M (mainnet, herkese açık)",
                "candles": [{"t": int(x[0]), "o": float(x[1]), "h": float(x[2]), "l": float(x[3]), "c": float(x[4]),
-                            "v": float(x[5])} for x in rows]}
+                            "v": float(x[5]), "q": float(x[7]), "tbb": float(x[9])} for x in rows]}
         if len(self._klines) > 200:
             self._klines.clear()
         self._klines[key] = out

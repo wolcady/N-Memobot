@@ -299,7 +299,32 @@ def test_figure_draws_strategy_own_line(api, tmp_path, monkeypatch):
 
 def test_figure_says_why_strategy_line_missing(api, monkeypatch):
     """Çizgi çizilemiyorsa sebebi yazılır, sessizce boş bırakılmaz."""
-    monkeypatch.setattr(api, "candles", lambda q: {"candles": _candles(40), "source": "test"})
+    monkeypatch.setattr(api, "candles", lambda q: {"candles": _candles(12), "source": "test"})
+    d = get(api, "/api/trades/figure", trade_id="P-0")
+    note = d["strategy_layer"]["note"] or ""
+    assert "mum" in note and not d["strategy_layer"]["lines"]      # ısınma için mum yetmiyor, sebebi yazılı
+    assert any(note in str(a.get("text", "")) for a in d["figure"]["layout"].get("annotations", []))
+
+
+def test_strategy_line_is_computed_from_15m_on_any_chart_interval(api, monkeypatch):
+    """Grafik 1 saatlik olsa da strateji çizgisi botun kullandığı 15 dakikalık mumlardan gelir."""
+    seen = []
+    t = next(x for x in api.closed_trades() if x["trade_id"] == "P-0")
+
+    def fake(q):
+        seen.append(q.get("interval"))
+        step = api.IV_MS[q.get("interval", "15m")]
+        n = min(600, max(1, (int(q["to_ms"]) - int(q["from_ms"])) // step))
+        px = 48000.0
+        cs = []
+        for i in range(n):
+            px *= 1 + (0.0035 if (i // 40) % 2 == 0 else -0.0035)
+            cs.append({"t": int(q["from_ms"]) + i * step, "o": px, "h": px * 1.004, "l": px * 0.996,
+                       "c": px * 1.001, "v": 500})
+        return {"candles": cs, "source": "test"}
+
+    monkeypatch.setattr(api, "candles", fake)
     d = get(api, "/api/trades/figure", trade_id="P-0", interval="1h")
-    assert "15m" in (d["strategy_layer"]["note"] or "")            # grafik aralığı stratejinin dilimi değil
-    assert any("15m" in str(a.get("text", "")) for a in d["figure"]["layout"].get("annotations", []))
+    assert d["interval"] == "1h" and "15m" in seen                 # grafik 1s, strateji katmanı 15d
+    assert "Supertrend" in {x.get("name") for x in d["figure"]["data"]}
+    assert t["symbol"] == "BTCUSDT"

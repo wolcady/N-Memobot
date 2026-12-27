@@ -15,6 +15,8 @@ UP, DOWN = "#39dc97", "#ff6f6f"
 INK, MUT, LINE = "#e7ecf3", "#8b96a8", "#262f4d"
 STOP_C, TRAIL_C, TARGET_C, ENTRY_C = "#ff6f6f", "#f5b544", "#39dc97", "#6f9bff"
 STRAT_C = ("#c08cff", "#5bc8ff", "#ffa6d2", "#9ad36b")       # strateji çizgileri (fiyattan ayrışsın)
+PANEL_C = ("#c08cff", "#5bc8ff")
+ZONE_C = {"LONG": "#39dc97", "SHORT": "#ff6f6f", None: "#8b96a8"}
 TR = {"INITIAL_STOP": "ilk stop", "TRAILING_STOP": "takip stopu", "TARGET": "hedef",
       "MANUAL_CLOSE": "elle kapatma", "PROTECTION_FAILED": "koruma kurulamadı", "REVERSE": "ters sinyal",
       "STRATEGY_EXIT": "strateji çıkışı"}
@@ -57,11 +59,47 @@ def _stop_steps(initial: float | None, stops: list[dict], t0: int, t1: int) -> t
     return xs, ys, tx
 
 
+def _zone_shapes(overlay: dict | None, t1: int) -> tuple[list[dict], list[dict]]:
+    """Stratejinin alanları (FVG, order block, arz/talep, destek-direnç, Fibonacci) dikdörtgen olarak."""
+    if not overlay:
+        return [], []
+    shapes, kinds = [], {}
+    for z in (overlay.get("zones") or [])[:12]:
+        col = ZONE_C.get(z.get("dir"), ZONE_C[None])
+        x1 = t1 if z.get("active") else z["to_ms"]        # yalnız hâlâ geçerli alan sağa uzar
+        shapes.append({"type": "rect", "xref": "x", "yref": "y", "x0": z["from_ms"], "x1": x1,
+                       "y0": z["low"], "y1": z["high"], "fillcolor": col, "opacity": 0.15,
+                       "line": {"color": col, "width": 0.8, "dash": "dot"}, "layer": "below"})
+        kinds.setdefault(z["label"], col)
+    legend = [{"type": "scatter", "mode": "lines", "name": lb, "x": [None], "y": [None],   # açıklama şeridi için
+               "line": {"color": c, "width": 6}, "opacity": 0.45, "hoverinfo": "skip",
+               "xaxis": "x", "yaxis": "y"} for lb, c in kinds.items()]
+    return shapes, legend
+
+
+def _panel_traces(overlay: dict | None) -> list[dict]:
+    """Fiyat ölçeğinde olmayan seriler (RSI, ADX, CVD…) alt panele."""
+    out = []
+    for i, pl in enumerate((overlay or {}).get("panels") or []):
+        out.append({"type": "scatter", "mode": "lines", "name": pl["label"], "x": pl["x"], "y": pl["y"],
+                    "line": {"color": PANEL_C[i % len(PANEL_C)], "width": 1.3}, "connectgaps": False,
+                    "hovertemplate": pl["label"] + " %{y:.4g}<extra></extra>", "xaxis": "x", "yaxis": "y3"})
+    return out
+
+
 def _strategy_traces(overlay: dict | None) -> list[dict]:
-    """Stratejinin kendi çizgisi ve ürettiği AL/SAT sinyalleri (nmemobot.api.overlay çıktısı)."""
+    """Stratejinin kendi çizgisi, pivot zikzağı ve ürettiği AL/SAT sinyalleri (nmemobot.api.overlay çıktısı)."""
     if not overlay:
         return []
     out: list[dict] = []
+    piv = overlay.get("pivots") or []
+    if len(piv) >= 2:
+        out.append({"type": "scatter", "mode": "lines+markers", "name": "pivot zikzağı",
+                    "x": [p["ms"] for p in piv], "y": [p["price"] for p in piv],
+                    "line": {"color": "#8b96a8", "width": 1, "dash": "dot"},
+                    "marker": {"size": 5, "color": "#8b96a8"},
+                    "text": [("tepe" if p.get("kind") == "H" else "dip") for p in piv],
+                    "hovertemplate": "%{text} %{y}<extra></extra>", "xaxis": "x", "yaxis": "y"})
     for i, ln in enumerate(overlay.get("lines") or []):
         out.append({"type": "scatter", "mode": "lines", "name": ln["label"], "x": ln["x"], "y": ln["y"],
                     "line": {"color": STRAT_C[i % len(STRAT_C)], "width": 1.5}, "connectgaps": False,
@@ -127,7 +165,12 @@ def trade_figure(trade: dict, candles: list[dict], stops: list[dict] | None = No
                      "textfont": {"color": INK, "size": 10},
                      "marker": {"symbol": "x", "size": 11, "color": INK, "line": {"color": "#0a0d12", "width": 1}},
                      "hovertemplate": why + " %{y}<extra></extra>", "xaxis": "x", "yaxis": "y"})
-    lay = _layout(sym, trade, note, has_volume=True, window=(entry_ms, exit_ms or t1))
+    data += _panel_traces(overlay)
+    zsh, zleg = _zone_shapes(overlay, t1)
+    data += zleg
+    lay = _layout(sym, trade, note, has_volume=True, window=(entry_ms, exit_ms or t1),
+                  has_panel=bool((overlay or {}).get("panels")))
+    lay["shapes"] = (lay.get("shapes") or []) + zsh
     sn = (overlay or {}).get("note")
     if sn:
         lay.setdefault("annotations", []).append(
@@ -138,7 +181,7 @@ def trade_figure(trade: dict, candles: list[dict], stops: list[dict] | None = No
 
 
 def _layout(sym: str, trade: dict, note: str | None, has_volume: bool,
-            window: tuple[int | None, int | None] | None = None) -> dict:
+            window: tuple[int | None, int | None] | None = None, has_panel: bool = False) -> dict:
     shapes = []
     if window and window[0]:
         shapes.append({"type": "rect", "xref": "x", "yref": "paper", "x0": window[0], "x1": window[1],
@@ -149,9 +192,11 @@ def _layout(sym: str, trade: dict, note: str | None, has_volume: bool,
         "margin": {"l": 12, "r": 66, "t": 26, "b": 30},
         "xaxis": {**_axis(), "rangeslider": {"visible": False}, "type": "date",
                   "anchor": "y2" if has_volume else "y"},   # saat etiketleri hacim şeridinin altında
-        "yaxis": {**_axis(), "domain": [0.26, 1.0] if has_volume else [0, 1], "side": "right",
-                  "nticks": 6, "separatethousands": True, "automargin": True},
-        "yaxis2": {**_axis(), "domain": [0, 0.18], "showticklabels": False},
+        "yaxis": {**_axis(), "domain": ([0.46, 1.0] if has_panel else [0.26, 1.0]) if has_volume else [0, 1],
+                  "side": "right", "nticks": 6, "separatethousands": True, "automargin": True},
+        "yaxis2": {**_axis(), "domain": [0, 0.16] if has_panel else [0, 0.18], "showticklabels": False},
+        "yaxis3": {**_axis(), "domain": [0.22, 0.40], "side": "right", "nticks": 3,
+                   "visible": has_panel, "showticklabels": has_panel},
         "showlegend": True, "hovermode": "x unified", "dragmode": "pan",
         "legend": {"orientation": "h", "x": 0, "y": 1.02, "xanchor": "left", "yanchor": "bottom",
                    "bgcolor": "rgba(0,0,0,0)", "font": {"size": 10.5, "color": MUT}},

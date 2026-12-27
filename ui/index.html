@@ -7214,10 +7214,16 @@ function nmStratLayerText(d){
   const el=document.getElementById('tmStratLayer'); if(!el) return;
   const L=d&&d.strategy_layer;
   if(!L){ el.textContent=''; return; }
-  if(L.note){ el.textContent='grafik katmanı yok · '+L.note; return; }
+  const parts=[];
+  if((L.lines||[]).length) parts.push('çizgi: '+L.lines.join(', '));
+  if((L.panels||[]).length) parts.push('panel: '+L.panels.join(', '));
+  if(L.zones) parts.push(L.zones+' alan');
+  if(L.pivots) parts.push(L.pivots+' pivot');
+  if(L.signals) parts.push(L.signals+' sinyal');
   const ps=L.params?Object.entries(L.params).map(([k,v])=>k+' '+v).join(' · '):'';
-  el.textContent='grafikte: '+(L.lines||[]).join(', ')+' · '+L.timeframe+(ps?' · '+ps:'')+
-    ' · '+(L.signals||0)+' sinyal (strateji bu mumlar üzerinde yeniden koşturuldu)';
+  const head=parts.length? 'grafikte '+parts.join(' · ')+' · '+(L.timeframe||'')+(ps?' · '+ps:'') : '';
+  el.textContent=(head? head+' (strateji kendi kodu ile bu mumlar üzerinde yeniden koşturuldu)' : '')+
+    (L.note? (head?' · ':'')+L.note : '');
 }
 function nmIvBar(){
   const cur=window.NM_IV||'15m';
