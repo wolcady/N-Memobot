@@ -17,9 +17,11 @@ aktif() { systemctl --user is-active --quiet "$(birim "$1")"; }
 case "$islem" in
   durum)
     for i in bekci gecmis katalog backtest; do
-      printf '%-10s %s\n' "$i" "$(systemctl --user is-active "$(birim "$i")" 2>/dev/null || echo yok)"
+      d=$(systemctl --user is-active "$(birim "$i")" 2>/dev/null || true)   # inactive de 3 döndürür
+      printf '%-10s %s\n' "$i" "${d:-yok}"
     done
     [ -f data/logs/katalog.log ] && echo "--- katalog son satır: $(tail -1 data/logs/katalog.log)"
+    exit 0
     ;;
   katalog)
     aktif katalog && { echo "katalog zaten koşuyor"; exit 0; }
