@@ -2519,7 +2519,9 @@ async function renderTradeModalReal(){
         '<div class="val '+(raw.realized_usdt>=0?'good':'bad')+'" style="font-size:26px;margin-top:6px">'+(r==null?fmtUsd(raw.realized_usdt):mv(raw.realized_usdt,r))+'</div>'+
         (r==null?'':'<div class="rbar"><i style="left:'+((Math.max(-2,Math.min(5,r))+2)/7*100)+'%;background:'+(r>=0?'var(--good)':'var(--bad)')+'"></i></div><div style="display:flex;justify-content:space-between;font-size:10.5px" class="mut"><span>-2R</span><span>0</span><span>+5R</span></div>')+'</div>'+
       '<div class="panel" style="padding:12px"><h3>Fiyat Önizleme <a href="#" onclick="event.preventDefault();tmTab(\'ch\')" style="font-size:11.5px;font-weight:600">Grafiği aç ›</a></h3><div id="tmPreviewChart">Yükleniyor…</div></div>'+
-      '<div class="panel" style="padding:12px"><h3>Strateji</h3><div style="font-weight:700">'+(raw.strategy_id||'—')+'</div><div class="mut" style="font-size:11.5px;margin-top:4px">Ad/versiyon eşlemesi için Stratejiler ekranına bakın · bot tarafından otomatik atandı</div></div>'+
+      '<div class="panel" style="padding:12px"><h3>Strateji</h3><div style="font-weight:700">'+(raw.strategy_id||'—')+'</div>'+
+        '<div id="tmStratLayer" class="mut" style="font-size:11.5px;margin-top:4px">grafik katmanı yükleniyor…</div>'+
+        '<div class="mut" style="font-size:11.5px;margin-top:4px">Ad/versiyon eşlemesi için Stratejiler ekranına bakın · bot tarafından otomatik atandı</div></div>'+
       '<div class="foot-note">Bu kayıt bot tarafından otomatik oluşturuldu; elle düzenlenemez veya silinemez.</div>'+
     '</div></div>';
   document.getElementById('tmOv').innerHTML=ov;
@@ -2531,7 +2533,7 @@ async function renderTradeModalReal(){
   const myId=REAL_TRADE_ID;
   const iv=window.NM_IV||'15m';
   const [, , decisionD]=await Promise.all([
-    nmFigure('tmPreviewChart', raw.trade_id, {interval:iv, mini:true}),
+    nmFigure('tmPreviewChart', raw.trade_id, {interval:iv, mini:true}).then(d=>{nmStratLayerText(d); return d;}),
     nmFigure('tmFullChart', raw.trade_id, {interval:iv, height:520}),
     fetchJSON('/api/trades/decision?trade_id='+encodeURIComponent(raw.trade_id))
   ]);
@@ -7197,6 +7199,7 @@ async function renderPositionModal(quiet){
         '<div class="mut" style="font-size:11.5px;margin-top:4px">gerçekleşmemiş · borsa anlık işaret fiyatına göre</div></div>'+
       '<div class="panel" style="padding:12px"><h3>Grafik <a href="#" onclick="event.preventDefault();tmTab(\'ch\')" style="font-size:11.5px;font-weight:600">Tam ekran ›</a></h3><div id="tmPreviewChart">Yükleniyor…</div></div>'+
       '<div class="panel" style="padding:12px"><h3>Strateji</h3><div style="font-weight:700">'+(p.strategy_id||'—')+'</div>'+
+        '<div id="tmStratLayer" class="mut" style="font-size:11.5px;margin-top:4px">grafik katmanı yükleniyor…</div>'+
         '<div class="mut" style="font-size:11.5px;margin-top:4px">pozisyon açık olduğu sürece takip stopu strateji kurallarına göre taşınır</div></div>'+
     '</div></div>';
   document.getElementById('tmCh').innerHTML=nmIvBar()+'<div id="tmFullChart">Yükleniyor…</div>';
@@ -7204,8 +7207,17 @@ async function renderPositionModal(quiet){
   if(!quiet) tmTab('ov');
   applyMode();
   const iv=window.NM_IV||'15m';
-  nmFigure('tmPreviewChart', p.trade_id, {interval:iv, mini:true, quiet:quiet});
+  nmFigure('tmPreviewChart', p.trade_id, {interval:iv, mini:true, quiet:quiet}).then(d=>nmStratLayerText(d));
   nmFigure('tmFullChart', p.trade_id, {interval:iv, height:520, quiet:quiet});
+}
+function nmStratLayerText(d){
+  const el=document.getElementById('tmStratLayer'); if(!el) return;
+  const L=d&&d.strategy_layer;
+  if(!L){ el.textContent=''; return; }
+  if(L.note){ el.textContent='grafik katmanı yok · '+L.note; return; }
+  const ps=L.params?Object.entries(L.params).map(([k,v])=>k+' '+v).join(' · '):'';
+  el.textContent='grafikte: '+(L.lines||[]).join(', ')+' · '+L.timeframe+(ps?' · '+ps:'')+
+    ' · '+(L.signals||0)+' sinyal (strateji bu mumlar üzerinde yeniden koşturuldu)';
 }
 function nmIvBar(){
   const cur=window.NM_IV||'15m';

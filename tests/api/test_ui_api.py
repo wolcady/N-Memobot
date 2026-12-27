@@ -275,3 +275,31 @@ def test_figure_uses_trailing_stop_steps_from_ledger(api, tmp_path, monkeypatch)
     st = next(x for x in get(api, "/api/trades/figure", trade_id="P-0")["figure"]["data"] if x.get("name") == "stop")
     assert 49250.0 in st["y"] and "TAKIP:ATR" in st["text"]
     assert st["y"][0] == pytest.approx(48510.0)             # ilk stop önce
+
+
+def test_figure_draws_strategy_own_line(api, tmp_path, monkeypatch):
+    """UI-22: grafikte stratejinin kendi çizgisi ve ürettiği AL/SAT sinyalleri var (kendi kodu koşturulur)."""
+    t = next(x for x in api.closed_trades() if x["trade_id"] == "P-0")
+    step, n = 900_000, 260
+    base = {"symbol": "BTCUSDT", "interval": "15m"}
+    cs, px = [], 48000.0
+    for i in range(n):                                            # yönü dönen bir seyir: Supertrend sinyal üretsin
+        px *= 1 + (0.0035 if (i // 40) % 2 == 0 else -0.0035)
+        cs.append({"t": t["entry_ms"] - (n - i) * step + step, "o": px, "h": px * 1.004, "l": px * 0.996,
+                   "c": px * 1.001, "v": 500 + i})
+    monkeypatch.setattr(api, "candles", lambda q: {"candles": cs, "source": "test", **base})
+    d = get(api, "/api/trades/figure", trade_id="P-0")
+    names = {x.get("name") for x in d["figure"]["data"]}
+    assert "Supertrend" in names, names                            # strateji çizgisi çizili
+    assert d["strategy_layer"]["note"] is None and d["strategy_layer"]["params"]["period"] == 10
+    assert {"strateji AL", "strateji SAT"} & names                 # kendi sinyalleri işaretli
+    line = next(x for x in d["figure"]["data"] if x.get("name") == "Supertrend")
+    assert len([y for y in line["y"] if y is not None]) > 200
+
+
+def test_figure_says_why_strategy_line_missing(api, monkeypatch):
+    """Çizgi çizilemiyorsa sebebi yazılır, sessizce boş bırakılmaz."""
+    monkeypatch.setattr(api, "candles", lambda q: {"candles": _candles(40), "source": "test"})
+    d = get(api, "/api/trades/figure", trade_id="P-0", interval="1h")
+    assert "15m" in (d["strategy_layer"]["note"] or "")            # grafik aralığı stratejinin dilimi değil
+    assert any("15m" in str(a.get("text", "")) for a in d["figure"]["layout"].get("annotations", []))

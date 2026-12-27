@@ -14,6 +14,7 @@ from typing import Any
 UP, DOWN = "#39dc97", "#ff6f6f"
 INK, MUT, LINE = "#e7ecf3", "#8b96a8", "#262f4d"
 STOP_C, TRAIL_C, TARGET_C, ENTRY_C = "#ff6f6f", "#f5b544", "#39dc97", "#6f9bff"
+STRAT_C = ("#c08cff", "#5bc8ff", "#ffa6d2", "#9ad36b")       # strateji çizgileri (fiyattan ayrışsın)
 TR = {"INITIAL_STOP": "ilk stop", "TRAILING_STOP": "takip stopu", "TARGET": "hedef",
       "MANUAL_CLOSE": "elle kapatma", "PROTECTION_FAILED": "koruma kurulamadı", "REVERSE": "ters sinyal",
       "STRATEGY_EXIT": "strateji çıkışı"}
@@ -56,8 +57,29 @@ def _stop_steps(initial: float | None, stops: list[dict], t0: int, t1: int) -> t
     return xs, ys, tx
 
 
+def _strategy_traces(overlay: dict | None) -> list[dict]:
+    """Stratejinin kendi çizgisi ve ürettiği AL/SAT sinyalleri (nmemobot.api.overlay çıktısı)."""
+    if not overlay:
+        return []
+    out: list[dict] = []
+    for i, ln in enumerate(overlay.get("lines") or []):
+        out.append({"type": "scatter", "mode": "lines", "name": ln["label"], "x": ln["x"], "y": ln["y"],
+                    "line": {"color": STRAT_C[i % len(STRAT_C)], "width": 1.5}, "connectgaps": False,
+                    "hovertemplate": ln["label"] + " %{y}<extra></extra>", "xaxis": "x", "yaxis": "y"})
+    sig = overlay.get("signals") or []
+    for side, sym, col, nm in (("LONG", "triangle-up", UP, "strateji AL"), ("SHORT", "triangle-down", DOWN, "strateji SAT")):
+        pts = [s for s in sig if s.get("side") == side]
+        if not pts:
+            continue
+        out.append({"type": "scatter", "mode": "markers", "name": nm, "x": [s["ms"] for s in pts],
+                    "y": [s["price"] for s in pts],
+                    "marker": {"symbol": sym + "-open", "size": 9, "color": col, "line": {"width": 1.6}},
+                    "hovertemplate": nm + " %{y}<extra></extra>", "xaxis": "x", "yaxis": "y"})
+    return out
+
+
 def trade_figure(trade: dict, candles: list[dict], stops: list[dict] | None = None,
-                 note: str | None = None) -> dict[str, Any]:
+                 note: str | None = None, overlay: dict | None = None) -> dict[str, Any]:
     """Bir işlemin (açık ya da kapalı) mum grafiği + strateji katmanları."""
     stops = stops or []
     sym = trade.get("symbol") or ""
@@ -79,6 +101,7 @@ def trade_figure(trade: dict, candles: list[dict], stops: list[dict] | None = No
                  "marker": {"color": [UP if c["c"] >= c["o"] else DOWN for c in candles], "opacity": 0.35},
                  "xaxis": "x", "yaxis": "y2", "showlegend": False, "hoverinfo": "skip"})
 
+    data += _strategy_traces(overlay)              # strateji çizgisi mumların üstünde, seviyelerin altında
     xs, ys, tx = _stop_steps(trade.get("stop"), stops, entry_ms or t0, exit_ms or t1)
     if xs:
         data.append({"type": "scatter", "mode": "lines", "name": "stop", "x": xs, "y": ys, "text": tx,
@@ -104,7 +127,14 @@ def trade_figure(trade: dict, candles: list[dict], stops: list[dict] | None = No
                      "textfont": {"color": INK, "size": 10},
                      "marker": {"symbol": "x", "size": 11, "color": INK, "line": {"color": "#0a0d12", "width": 1}},
                      "hovertemplate": why + " %{y}<extra></extra>", "xaxis": "x", "yaxis": "y"})
-    return {"data": data, "layout": _layout(sym, trade, note, has_volume=True, window=(entry_ms, exit_ms or t1))}
+    lay = _layout(sym, trade, note, has_volume=True, window=(entry_ms, exit_ms or t1))
+    sn = (overlay or {}).get("note")
+    if sn:
+        lay.setdefault("annotations", []).append(
+            {"text": sn, "xref": "paper", "yref": "paper", "x": 1, "y": -0.13, "xanchor": "right",
+             "showarrow": False, "font": {"color": MUT, "size": 10}})
+        lay["margin"]["b"] = 46
+    return {"data": data, "layout": lay}
 
 
 def _layout(sym: str, trade: dict, note: str | None, has_volume: bool,

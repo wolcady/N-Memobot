@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from nmemobot.api.figures import trade_figure
+from nmemobot.api.overlay import strategy_overlay
 
 ENV = "BINANCE_DEMO"
 STALE_STATUS_S = 60          # durum dosyası bundan eskiyse bot çalışmıyor sayılır (UNKNOWN; eski değer gösterilmez)
@@ -353,16 +354,27 @@ class Api:
                  "entry_qty": p.get("qty")}
         a = t.get("entry_ms") or (now_ms() - 86_400_000)
         b = t.get("exit_ms") or now_ms()
-        pad = 30 * self.IV_MS[iv]
+        pad = 80 * self.IV_MS[iv]                 # strateji çizgisinin ısınması için giriş öncesi mumlar
         cd = self.candles({"symbol": t["symbol"], "interval": iv, "from_ms": a - pad, "to_ms": b + pad})
         stops = self.stop_history(t["symbol"], a, b)
         cur = t.get("stop")                       # çizgi ilk stoptan başlar, güncel stopta biter
         last = stops[-1]["price"] if stops else t.get("initial_stop")
         if cur is not None and last is not None and abs(cur - last) > 1e-12:
             stops.append({"ms": b, "price": cur, "src": "güncel stop"})
+        ov = self.strategy_layer(t.get("strategy_id"), t["symbol"], cd.get("candles") or [], iv)
         fig = trade_figure(dict(t, stop=t.get("initial_stop") if t.get("initial_stop") is not None else cur),
-                           cd.get("candles") or [], stops, note=cd.get("error"))
-        return {"available": True, "trade": t, "interval": iv, "source": cd.get("source"), "figure": fig}
+                           cd.get("candles") or [], stops, note=cd.get("error"), overlay=ov)
+        return {"available": True, "trade": t, "interval": iv, "source": cd.get("source"), "figure": fig,
+                "strategy_layer": {"lines": [ln["label"] for ln in ov.get("lines") or []],
+                                   "signals": len(ov.get("signals") or []), "note": ov.get("note"),
+                                   "timeframe": ov.get("timeframe"), "params": ov.get("params")}}
+
+    def strategy_layer(self, sid, symbol, candles, iv) -> dict:
+        """Stratejinin kendi çizgisi: ayarlardaki zaman dilimi ve parametrelerle, kendi kodu koşturularak."""
+        if not sid or not candles:
+            return {"lines": [], "signals": [], "note": None}
+        cfg = (self._sset()[0].get("strategies") or {}).get(sid) or {}   # canlıdaki ayar: zaman dilimi + parametreler
+        return strategy_overlay(sid, symbol, cfg.get("timeframe", "15m"), cfg.get("params") or {}, candles, iv)
 
     def candles(self, q):
         sym = (q.get("symbol") or "").upper()
