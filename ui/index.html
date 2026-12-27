@@ -2256,7 +2256,7 @@ async function renderDayChartsReal(dayList){
   const myDate=CUR_DATE, mySym=DAY_SYM;
   for(const t of trs){                                  // sırayla: borsa mum ucunu aynı anda yormayalım
     if(myDate!==CUR_DATE || mySym!==DAY_SYM) return;
-    await nmFigure('dch-'+t.trade_id, t.trade_id, {interval:(window.NM_IV||'15m'), height:380});
+    await nmFigure('dch-'+t.trade_id, t.trade_id, {interval:(window.NM_IV||'auto'), height:380});
   }
 }
 function selectDaySymReal(sym){
@@ -2532,7 +2532,7 @@ async function renderTradeModalReal(){
   tmTab('ov');
   applyMode();
   const myId=REAL_TRADE_ID;
-  const iv=window.NM_IV||'15m';
+  const iv=window.NM_IV||'auto';
   const [, , decisionD]=await Promise.all([
     nmFigure('tmPreviewChart', raw.trade_id, {interval:iv, mini:true}).then(d=>{nmStratLayerText(d); return d;}),
     nmFigure('tmFullChart', raw.trade_id, {interval:iv, height:520}),
@@ -7114,10 +7114,12 @@ async function nmFigure(elId, tradeId, opt){
   if(typeof Plotly==='undefined'){ el.innerHTML='<div class="empty" style="padding:14px 0">Grafik kütüphanesi yüklenemedi (vendor/plotly.min.js)</div>'; return null; }
   const fresh=!el.dataset.nmPlot;
   if(fresh && !opt.quiet) el.innerHTML='<div class="mut" style="padding:14px 0;font-size:12px">Grafik yükleniyor…</div>';
-  const d=await fetchJSON('/api/trades/figure?trade_id='+encodeURIComponent(tradeId)+'&interval='+encodeURIComponent(opt.interval||'15m'));
+  const d=await fetchJSON('/api/trades/figure?trade_id='+encodeURIComponent(tradeId)+'&interval='+encodeURIComponent(opt.interval||'auto'));
   if(!d||!d.figure){ el.dataset.nmPlot=''; el.innerHTML='<div class="empty" style="padding:14px 0">Grafik verisine ulaşılamadı (/api/trades/figure)</div>'; return null; }
   if(fresh) el.innerHTML='';
   el.dataset.nmPlot=String(tradeId);
+  const note=document.getElementById('nmIvNote');          // "oto" seçiliyken hangi dilime düştüğünü yaz
+  if(note) note.textContent=(window.NM_IV||'auto')==='auto'&&d.interval?'oto → '+d.interval+(d.trade&&d.trade.strategy_id?' ('+d.trade.strategy_id+')':''):'';
   Plotly.react(el, d.figure.data, nmThemeLayout(d.figure.layout, opt.height||(opt.mini?240:460)), NM_PLOT_CFG);
   return d;
 }
@@ -7207,7 +7209,7 @@ async function renderPositionModal(quiet){
   document.getElementById('tmNt').innerHTML='<div class="panel" style="padding:14px"><h3>Karar Kaydı</h3><p class="mut" style="font-size:13px">Karar kaydı yalnız kapanan işlemler için derleniyor; bu pozisyon açık.</p></div>';
   if(!quiet) tmTab('ov');
   applyMode();
-  const iv=window.NM_IV||'15m';
+  const iv=window.NM_IV||'auto';
   nmFigure('tmPreviewChart', p.trade_id, {interval:iv, mini:true, quiet:quiet}).then(d=>nmStratLayerText(d));
   nmFigure('tmFullChart', p.trade_id, {interval:iv, height:520, quiet:quiet});
 }
@@ -7227,10 +7229,13 @@ function nmStratLayerText(d){
     (L.note? (head?' · ':'')+L.note : '');
 }
 function nmIvBar(){
-  const cur=window.NM_IV||'15m';
+  /* Varsayılan "oto": grafiğin mum aralığı stratejinin kendi zaman dilimi olur (4 saatlik strateji 15d grafikte
+     ısınamıyordu — EMA200 için 200 bar gerekiyor, 15d pencerede 5 bar düşüyordu). Elle seçim her zaman üstün. */
+  const cur=window.NM_IV||'auto';
   return '<div class="chd" style="margin-bottom:8px"><span class="mut" style="font-size:11.5px">mum aralığı</span><div class="chtools">'+
-    [['5m','5d'],['15m','15d'],['1h','1s'],['4h','4s']].map(([v,l])=>
-      '<button class="'+(v===cur?'on':'')+'" onclick="nmSetIv(\''+v+'\')">'+l+'</button>').join('')+'</div></div>';
+    [['auto','oto'],['5m','5d'],['15m','15d'],['1h','1s'],['4h','4s']].map(([v,l])=>
+      '<button class="'+(v===cur?'on':'')+'" onclick="nmSetIv(\''+v+'\')" title="'+(v==='auto'?'stratejinin kendi zaman dilimi':l)+'">'+l+'</button>').join('')+
+    '</div><span class="mut" id="nmIvNote" style="font-size:11px"></span></div>';
 }
 function nmSetIv(iv){
   window.NM_IV=iv;

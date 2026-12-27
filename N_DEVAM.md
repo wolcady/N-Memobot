@@ -34,7 +34,8 @@ Bu dosya **yalnız bugünkü durumu** tutar. Kalıcı bilgi başka yerdedir:
 - **22:00 (27.12)**: `duzen` → `main` (ui-plotly içeriğiyle birlikte), ardından N1 raporu (26.12 21:47Z'den beri),
   katalog → backtest/VAL, haber kaynaklarının açılması, S17/S19 dahil stratejilerin açılması,
   genişletilmiş risk anahtarlarının arayüze eklenmesi (ölçüm gölgede; karara etkisini kullanıcı açar).
-- RISK-005 Fractional Kelly: denetimde bulunan tek bağımsız açık iş.
+- ~~RISK-005 Fractional Kelly~~ → 28.12 gölgede karşılandı (Kelly + risk bütçesi red özeti, UI'da).
+- Genişletilmiş risk anahtarlarının arayüze eklenmesi (ölçüm gölgede çalışıyor, anahtarlar eksik).
 - Master plan PDF'inin register'lardan yeniden üretimi (v3.0 üreticisi kayboldu; `docs/plan/README.md`).
 - Uzun pencereli yapısal stratejilerde (S14/S15/S21, 4 saatlik) grafik aralığı varsayılanı gözden geçirilecek.
 

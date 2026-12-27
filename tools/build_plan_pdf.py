@@ -95,19 +95,20 @@ def footer(c, doc):
 # ============================================================================== içerik
 def cover():
     s = [Spacer(1, 52 * mm), P("N-Memobot", "title"), Spacer(1, 4 * mm),
-         P("Ana Plan v2.0", "subtitle"),
+         P("Ana Plan v3.0", "subtitle"),
          P("MQTP-2026 (MemoBot Quant Transformation Master Plan) — NautilusTrader üzerinde tam karşılığı", "subtitle"),
          Spacer(1, 14 * mm)]
-    meta = [["Sürüm", "2.0 (kullanıcı onayı bekliyor) — v1.0'ın yerini alır"],
-            ["Tarih", "25.12.2026"],
+    meta = [["Sürüm", "3.0 — v2.0'ın yerini alır; farkı: N-Memobot'un kendi 92 görevi de tek tek listelenir (Ek C)"],
+            ["Tarih", "28.12.2026"],
             ["Kapsam", "Temel bot (N0–N9), MQTP quant fazları (RES…LIVE, 17 faz, 107 görev), canlıya hazırlık, "
                        "UI-V2 bağlama, GitHub dosya düzeni (son faz)"],
             ["Kaynaklar", "MQTP_MASTER_PLAN.md, MQTP_TASK_REGISTER.json (119 görev), MQTP_EXPERIMENT_REGISTER.json "
                           "(94 deney), MQTP_REPO_REGISTER.json (53 repo), MQTP_STRATEGY_INVENTORY, MQTP_MODEL_INVENTORY, "
                           "MQTP_SYSTEM_MAP, MQTP_DONANIM.md, MQTP_DEVAM.md, CLAUDE_NOTLAR.md (wolcady/Memobot mqtp @ 4513deb), "
-                          "UIV2_PLAN.md (ui-v2 @ fde4a57), N-Memobot_Plan v1.0, N0/N1 gerçek ölçümleri"],
+                          "UIV2_PLAN.md (ui-v2 @ fde4a57), N-Memobot_Plan v1.0, N0/N1 gerçek ölçümleri, "
+                          "registers/N_TASK_REGISTER.json (92 N görevi, Ek C)"],
             ["Motor", "nautilus_trader 1.231.0 (sürüm sabit; yükseltme ayrı görev + tam test + 24 saat kabul)"],
-            ["Repo", "github.com/wolcady/N-Memobot (public) · bu belge: docs/plan/N-Memobot_Ana_Plan_v2.0.pdf"]]
+            ["Repo", "github.com/wolcady/N-Memobot (public) · bu belge: docs/plan/N-Memobot_Ana_Plan_v3.0.pdf"]]
     s.append(T(meta, [0.18, 0.82], head=False))
     s += [Spacer(1, 10 * mm),
           BOX("<b>Bu plan neden var:</b> v1.0, MQTP'yi Nautilus'a göre kısaltılmış biçimde taşıdı. Kullanıcı 25.12.2026'da "
@@ -137,7 +138,8 @@ def toc():
             ["15", "Son faz N9: GitHub dosya düzeni"],
             ["16", "Kilometre taşları, süre tahmini, riskler, açık kararlar"],
             ["Ek A", "MQTP görev eşleme tablosu (119 görevin tamamı)"],
-            ["Ek B", "Deney kaydı (94 deney) — faz eşlemesi"]]
+            ["Ek B", "Deney kaydı (94 deney) — faz eşlemesi"],
+            ["Ek C", "N-Memobot görev kaydı (92 görev) — faz faz, durum ve türüyle"]]
     return [PageBreak(), P("İçindekiler", "h1"), T(rows, [0.12, 0.88])]
 
 
@@ -847,11 +849,38 @@ def appendix_b(exps):
     return s
 
 
+PHASE_TITLE = {"N0": "Kurulum ve kayıt", "N1": "Veri yolu", "N2": "Emir ve defter", "N3": "Risk",
+               "N4": "Stratejiler", "N5": "Backtest", "N6": "Arayüz ve grafikler", "N7": "Rapor ve bildirim",
+               "N8": "Dayanıklılık", "N9": "Dosya düzeni ve bakım", "NEWS": "Haber kapısı", "RISK": "Risk quant fazı"}
+
+
+def appendix_c(phases: dict):
+    """v3.0: N-Memobot'un kendi 92 görevi tek tek (N_TASK_REGISTER.json 'phases').  Kaynak tek: register."""
+    n = sum(len(v) for v in phases.values())
+    s = H1(f"Ek C — N-Memobot görev kaydı ({n} görev)")
+    s += [P("Botun kendi görevleri, fazlarına göre. Durum ve sonuç sütunları <font name='DVM'>registers/N_TASK_REGISTER.json</font> "
+            "'phases' alanından olduğu gibi gelir; bu belge ikinci bir görev listesi tutmaz. 'Tür': YENİ = sıfırdan yazıldı, "
+            "HAZIR = Nautilus'un yaptığı iş, TAŞI = eski bottan taşındı.", "small")]
+    for code in list(PHASE_TITLE) + [k for k in phases if k not in PHASE_TITLE]:
+        rows_src = phases.get(code) or []
+        if not rows_src:
+            continue
+        rows = [["Görev", "İş", "Tür", "Durum"]]
+        for t in rows_src:
+            rows.append([t.get("id", "—"), t.get("task", "—"), (t.get("kind") or "—")[:12],
+                         (t.get("status") or "—")[:42]])
+        block = [P(f"{code} — {PHASE_TITLE.get(code, code)} ({len(rows_src)} görev)", "h2"),
+                 T(rows, [0.1, 0.56, 0.1, 0.24])]
+        s += [KeepTogether(block[:2])] if len(rows_src) <= 6 else block
+    return s
+
+
 def build(out: Path, reg_dir: Path):
     # N9: görev listesi docs/ref/, depo ve deney kayıtları registers/ (yeniden adlandırıldı)
     tasks = json.loads((ROOT / "docs" / "ref" / "mqtp_tasks_4513deb.json").read_text(encoding="utf-8"))["tasks"]
     repos = json.loads((reg_dir / "N_REPO_REGISTER.json").read_text(encoding="utf-8"))["repos"]
     exps = json.loads((reg_dir / "N_EXPERIMENT_REGISTER.json").read_text(encoding="utf-8"))["experiments"]
+    phases = json.loads((reg_dir / "N_TASK_REGISTER.json").read_text(encoding="utf-8")).get("phases") or {}
     by_phase, ex_phase = {}, {}
     for t in tasks:
         by_phase.setdefault(t["phase"], []).append(t)
@@ -859,9 +888,10 @@ def build(out: Path, reg_dir: Path):
         ex_phase.setdefault(e["phase"], []).append(e)
     story = cover() + toc() + s1() + s2() + s3() + s4() + s5() + s6(repos) + s7() + s7b() + s8() + s9() + s10() + s11() + s12()
     story += s13(by_phase, ex_phase) + s14(by_phase) + s15() + s16() + appendix_a(tasks) + appendix_b(exps)
+    story += appendix_c(phases)
     out.parent.mkdir(parents=True, exist_ok=True)
     doc = SimpleDocTemplate(str(out), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm,
-                            bottomMargin=18 * mm, title="N-Memobot Ana Plan v2.0", author="wolcady + Claude",
+                            bottomMargin=18 * mm, title="N-Memobot Ana Plan v3.0", author="wolcady + Claude",
                             subject="MQTP-2026'nın NautilusTrader üzerinde tam karşılığı")
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return out
@@ -869,7 +899,7 @@ def build(out: Path, reg_dir: Path):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(ROOT / "docs" / "plan" / "N-Memobot_Ana_Plan_v2.0.pdf"))
+    ap.add_argument("--out", default=str(ROOT / "docs" / "plan" / "N-Memobot_Ana_Plan_v3.0.pdf"))
     ap.add_argument("--registers", default=str(ROOT / "registers"), help="N_REPO_REGISTER / N_EXPERIMENT_REGISTER klasörü")
     a = ap.parse_args()
     print(build(Path(a.out), Path(a.registers)))

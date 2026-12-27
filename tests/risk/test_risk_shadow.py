@@ -166,3 +166,43 @@ def test_api_shadow_user_toggle(tmp_path):
     assert code == 200 and "run" in r                                 # sonuç ya ölçüm ya da nedenli hata (uydurma yok)
     code, v = api.handle("GET", "/api/risk/shadow", {}, None, True, False)
     assert v["settings"]["enabled"] is True and v["history"][-1]["by"] == "KULLANICI:ui"
+
+
+def test_kelly_shadow_from_r_multiples():
+    """RISK-005: Kelly kapanmış işlemlerin R katsayısından hesaplanır; planlanan riski olmayan işlem atlanır."""
+    from nmemobot.risk import shadow as S
+    tr = [{"realized_usdt": 2.0, "risk_usdt": 1.0} for _ in range(40)]          # 40 kazanç, R=+2
+    tr += [{"realized_usdt": -1.0, "risk_usdt": 1.0} for _ in range(40)]        # 40 kayıp, R=-1
+    tr += [{"realized_usdt": 5.0, "risk_usdt": None}]                          # planlanan risk yok -> atlanır
+    k = S.kelly(tr, risk_pct=0.25)
+    assert k["status"] == "OK" and k["n"] == 80 and k["r_data"]["skipped"] == 1
+    assert k["win_rate"] == 0.5 and k["avg_win_r"] == 2.0 and k["avg_loss_r"] == -1.0
+    assert k["full_pct"] == 25.0 and k["quarter_pct"] == 6.25                  # p/L - q/W = 0,5 - 0,25
+    assert k["lower_bound_pct"] > 0 and k["boot"]["lo_pct"] < k["boot"]["hi_pct"]
+    assert k["vs_setting"]["where"].startswith("çeyrek Kelly'nin altında")
+
+    az = S.kelly([{"realized_usdt": 1.0, "risk_usdt": 1.0}] * 10, 0.25)         # örneklem yetersiz
+    assert az["status"] == "UNRATED" and "< 30" in az["why"]
+    yok = S.kelly([], None)
+    assert yok["status"] == "UNRATED" and yok["vs_setting"]["status"] == "UNRATED"
+
+
+def test_budget_counts_real_rejections_only():
+    """RISK-005: risk bütçesi özeti risk motorunun KENDİ red gerekçelerini sayar, yeni kural kurmaz."""
+    from nmemobot.risk import shadow as S
+    dec = ([{"decision": "APPROVED"}] * 6 + [{"decision": "REJECT", "reasons": ["MIN_QTY"]}] * 3
+           + [{"decision": "HALT_NEW_ENTRIES", "reasons": ["DRAWDOWN_LOCK", "TOTAL_RISK_CAP"]}])
+    b = S.budget(dec, 7)
+    assert b["decisions"] == 10 and b["approved"] == 6 and b["approved_pct"] == 60.0
+    assert b["reasons"]["MIN_QTY"]["count"] == 3 and b["reasons"]["MIN_QTY"]["pct"] == 30.0
+    assert b["reasons"]["MIN_QTY"]["label"] == "asgari miktarın altında kaldı"
+    assert set(b["reasons"]) == {"MIN_QTY", "DRAWDOWN_LOCK", "TOTAL_RISK_CAP"}
+    assert S.budget([], 7)["status"] == "UNRATED"
+
+
+def test_shadow_sections_do_not_touch_decision_path():
+    """Gölge çıktısı karar yolundan okunmaz: risk motorunda ve emir kapısında shadow importu yok."""
+    from pathlib import Path
+    for f in ("nmemobot/risk/engine.py", "nmemobot/execution/core.py", "nmemobot/risk/policy_ext.py"):
+        src = Path(f).read_text(encoding="utf-8")
+        assert "risk.shadow" not in src and "import shadow" not in src, f

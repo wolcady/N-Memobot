@@ -41,3 +41,36 @@ def test_no_candles_gives_empty_figure_with_note():
 def test_short_markers_point_down():
     fig = trade_figure(dict(T, direction="SHORT"), C)
     assert _trace(fig, "giriş")["marker"]["symbol"] == "triangle-down"
+
+
+def test_figure_interval_auto_follows_strategy_timeframe(monkeypatch):
+    """4 saatlik strateji 15d grafikte ısınamıyordu: interval=auto stratejinin kendi dilimini seçer (28.12)."""
+    from nmemobot.api import api as A
+    seen = {}
+
+    class FakeApi(A.Api):
+        def __init__(self):
+            pass
+        def closed_trades(self):
+            return [{"trade_id": "T1", "symbol": "BTCUSDT", "strategy_id": "S21_X", "direction": "LONG",
+                     "entry_ms": 1_700_000_000_000, "exit_ms": 1_700_050_000_000, "entry_price": 100.0,
+                     "exit_price": 101.0, "stop": 99.0, "target": None, "exit_reason": "TP",
+                     "realized_usdt": 1.0, "risk_usdt": 1.0, "entry_qty": 1.0}]
+        def candles(self, q):
+            seen["interval"] = q["interval"]
+            seen["span_ms"] = q["to_ms"] - q["from_ms"]
+            return {"source": "test", "candles": [{"t": 1_700_000_000_000 + i * 14_400_000, "o": 100, "h": 101,
+                                                   "l": 99, "c": 100.5, "v": 1.0} for i in range(30)]}
+        def stop_history(self, *a):
+            return []
+        def strategy_layer(self, *a, **k):
+            return {"status": "UNRATED", "why": "test"}
+
+    monkeypatch.setattr("nmemobot.api.overlay.default_tf", lambda sid: "4h" if sid.startswith("S21") else "15m")
+    out = FakeApi().figure({"trade_id": "T1"})                       # interval verilmedi -> auto
+    assert seen["interval"] == "4h" and out["interval"] == "4h"
+    assert seen["span_ms"] > 80 * 14_400_000                         # ısınma 4 saatlik barlarla ölçülüyor
+
+    seen.clear()
+    out = FakeApi().figure({"trade_id": "T1", "interval": "15m"})     # elle seçim üstün
+    assert seen["interval"] == "15m" and out["interval"] == "15m"

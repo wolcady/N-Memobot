@@ -229,8 +229,8 @@
    "code": "RISK-E07",
    "phase": "RISK",
    "method": "Fractional Kelly",
-   "status": "Planlandı",
-   "result": null
+   "status": "Gölgede ölçülüyor",
+   "result": "28.12.2026: risk/sizing.py kelly_fraction (iki sonuçlu f* = p/L - q/W + sürekli mü/sigma², iid yeniden örneklemeyle %5-95 aralığı ve muhafazakâr alt sınır); girdi = kapanmış işlemlerin R katsayısı (net / ayrılan risk), planlanan riski olmayan işlem atlanır. Gölge çıktısında kelly + vs_setting; karar yolu okumaz. Ekonomik doğrulama: NOT_EVALUATED."
   },
   {
    "code": "RISK-E08",

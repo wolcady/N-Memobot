@@ -354,8 +354,8 @@ class Api:
     def figure(self, q):
         """Bir işlemin Plotly figürü: mumlar + giriş/çıkış/stop/takip/hedef katmanları (N6: grafikler)."""
         tid = str(q.get("trade_id") or "")
-        iv = q.get("interval") or "15m"
-        if iv not in self.IV_MS:
+        iv = q.get("interval") or "auto"
+        if iv != "auto" and iv not in self.IV_MS:
             raise ApiError(400, "aralık geçersiz")
         t = next((x for x in self.closed_trades() if x["trade_id"] == tid), None)
         if t is None:
@@ -369,6 +369,11 @@ class Api:
                  "unrealized_usdt": p.get("unrealized_usdt"), "protected": p.get("protected"),
                  "initial_stop": p.get("initial_stop"), "planned_risk_usdt": p.get("planned_risk_usdt"),
                  "entry_qty": p.get("qty")}
+        if iv == "auto":                          # 4 saatlik strateji 15m grafikte ısınamıyordu: kendi dilimini kullan
+            from nmemobot.api.overlay import default_tf
+            iv = default_tf(t.get("strategy_id") or "") or "15m"
+            if iv not in self.IV_MS:
+                iv = "15m"
         a = t.get("entry_ms") or (now_ms() - 86_400_000)
         b = t.get("exit_ms") or now_ms()
         pad = 80 * self.IV_MS[iv]                 # strateji çizgisinin ısınması için giriş öncesi mumlar

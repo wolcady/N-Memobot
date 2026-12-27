@@ -1,5 +1,6 @@
 """RISK gölge ölçümleri — RISK-001 kovaryans (klasik / EWMA / Ledoit-Wolf), RISK-004 Monte Carlo + block bootstrap
-sermaye riski, RISK-006 BTC/ETH/piyasa endeksi betası, funding, tasfiye mesafesi, stres.
+sermaye riski, RISK-005 Fractional Kelly + risk bütçesi red özeti, RISK-006 BTC/ETH/piyasa endeksi betası, funding,
+tasfiye mesafesi, stres.
 Piyasa endeksi: taranan evrenin (ilk 100) eşit ağırlıklı 15m log getiri ortalaması; eksik üyeli çubuk endekse girmez.
 
 KARAR YOLU OKUMAZ: emir, risk motoru ve genişletilmiş politika bu çıktıyı kullanmaz (ikinci risk motoru değil).
@@ -21,6 +22,7 @@ import numpy as np
 
 from nmemobot.research.statlib import core as C
 from nmemobot.research.statlib import core2 as C2
+from nmemobot.risk import sizing as SZ
 
 BAR_MS = 900_000
 BARS_DAY = 96
@@ -36,6 +38,7 @@ FACTOR_SHOCKS = {"BTCUSDT": BTC_SHOCKS, "ETHUSDT": (-0.20, -0.10, 0.10), "INDEX"
 FACTOR_LABEL = {"BTCUSDT": "BTC", "ETHUSDT": "ETH", "INDEX": "Endeks"}
 INDEX_MIN_SHARE = 0.8         # bir 15m çubuğu endekse girer: üyelerin >= %80'inin ardışık getirisi varsa (yoksa çubuk düşer)
 INDEX_MIN_MEMBERS = 20
+REJ_WINDOW_DAYS = 7           # RISK-005 red gerekçesi penceresi
 UNIFORM_ADVERSE = 0.10        # korelasyon 1 varsayımı: her pozisyon aleyhine %10
 SEED = 11
 
@@ -188,6 +191,44 @@ def capital_risk(pnls: list[float], equity: float) -> dict:
     return out
 
 
+def kelly(trades: list[dict], risk_pct: float | None) -> dict:
+    """RISK-005: kapanmış işlemlerin R katsayılarından Fractional Kelly + kayıtlı risk yüzdesiyle karşılaştırma.
+    Hesap risk/sizing.py'dedir (tek boyutlandırma aritmetiği; burada ikinci hesap kurulmaz)."""
+    rs, info = SZ.r_multiples(trades or [])
+    out = SZ.kelly_fraction(rs)
+    out["r_data"] = info
+    out["vs_setting"] = SZ.kelly_vs_setting(out, risk_pct)
+    return out
+
+
+REJ_LABEL = {"MIN_QTY": "asgari miktarın altında kaldı", "MIN_NOTIONAL": "asgari tutarın altında kaldı",
+             "TOTAL_RISK_CAP": "toplam ayrılmış risk tavanı", "MAX_POSITIONS": "pozisyon sayısı tavanı",
+             "SYMBOL_OPEN": "o sembolde pozisyon açık", "DRAWDOWN_LOCK": "düşüş kilidi",
+             "DAILY_LOSS_LIMIT": "günlük zarar limiti", "LIQ_BUFFER_UNKNOWN": "tasfiye tamponu bilinmiyor",
+             "ACCOUNT_STATE_UNKNOWN": "hesap durumu bilinmiyor", "STOP_INVALID": "stop geçersiz"}
+
+
+def budget(decisions: list[dict], window_days: int) -> dict:
+    """RISK-005: risk bütçesinin ve toplam limitlerin pratikte neyi engellediği — risk motorunun KENDİ red
+    gerekçelerinin dağılımı (yeni kural kurmaz, yalnız sayar).  Denetimdeki '186 asgari miktar altı red'in karşılığı."""
+    if not decisions:
+        return {"status": "UNRATED", "why": "pencerede risk kararı yok", "window_days": window_days}
+    rej: dict[str, int] = {}
+    approved = 0
+    for d in decisions:
+        if d.get("decision") in ("APPROVED", "APPROVED_REDUCED"):
+            approved += 1
+            continue
+        for c in d.get("reasons") or []:
+            rej[c] = rej.get(c, 0) + 1
+    n = len(decisions)
+    top = sorted(rej.items(), key=lambda kv: -kv[1])
+    return {"status": "OK", "window_days": window_days, "decisions": n, "approved": approved,
+            "rejected": n - approved, "approved_pct": round(approved / n * 100, 2),
+            "reasons": {k: {"count": v, "pct": round(v / n * 100, 2), "label": REJ_LABEL.get(k, k)} for k, v in top},
+            "note": "risk motorunun kendi kayıtları; bütçe ya da limit değişikliği yalnız kullanıcı kararıyla olur"}
+
+
 def betas(R: np.ndarray, syms: list[str], w: np.ndarray, equity: float,
           factors=("BTCUSDT", "ETHUSDT", "INDEX")) -> dict:
     """RISK-006: her sembolün BTC, ETH ve piyasa endeksine OLS betası (SM17) + beta ağırlıklı portföy maruziyeti."""
@@ -286,13 +327,17 @@ def liquidation(positions: list[dict], last_px: dict[str, float]) -> dict:
 
 
 def compute(positions: list[dict], closes: dict[str, list[tuple[int, float]]], equity: float | None,
-            trade_pnls: list[float], fund: dict[str, list[dict]], universe: dict[str, list] | None = None) -> dict:
+            trade_pnls: list[float], fund: dict[str, list[dict]], universe: dict[str, list] | None = None,
+            trades: list[dict] | None = None, risk_pct: float | None = None,
+            decisions: list[dict] | None = None, window_days: int = 7) -> dict:
     """positions: [{"symbol", "side": ±1, "notional", "liq_px"?, "stop"?}].  universe: evren üyelerinin 15m kapanışları
     (piyasa endeksi için; yoksa endeks UNRATED)."""
     out = {"positions": [{k: p.get(k) for k in ("symbol", "side", "notional")} for p in positions]}
     if not equity or equity <= 0:
         return {**out, "status": "UNRATED", "why": "özsermaye bilinmiyor"}
     out["capital"] = capital_risk(trade_pnls, equity)
+    out["kelly"] = kelly(trades or [], risk_pct)                      # RISK-005
+    out["budget"] = budget(decisions or [], window_days)              # RISK-005
     syms = sorted({p["symbol"] for p in positions} | {"BTCUSDT", "ETHUSDT"})
     have = [s for s in syms if len(closes.get(s) or []) > MIN_BARS]
     missing = [s for s in syms if s not in have]
@@ -403,10 +448,11 @@ class RiskShadow:
                 for p in ex.get("positions") or [] if p.get("qty") and p.get("avg_px")]
         syms = sorted({p["symbol"] for p in poss} | {"BTCUSDT", "ETHUSDT"})
         closes = {s: self._closes(s, t) for s in syms}
-        pnls = [x["realized_usdt"] for x in sorted(self.api.closed_trades(), key=lambda x: x.get("exit_ms") or 0)
-                if x.get("realized_usdt") is not None][-500:]
+        tr = sorted(self.api.closed_trades(), key=lambda x: x.get("exit_ms") or 0)[-500:]
+        pnls = [x["realized_usdt"] for x in tr if x.get("realized_usdt") is not None]
         res = compute(poss, closes, ex.get("equity"), pnls, {p["symbol"]: self._funding(p["symbol"]) for p in poss},
-                      universe=self._universe(t))
+                      universe=self._universe(t), trades=tr, risk_pct=self._risk_pct(),
+                      decisions=self._decisions(t, REJ_WINDOW_DAYS), window_days=REJ_WINDOW_DAYS)
         doc = {"at_ms": t, "bar_close_ms": (t // BAR_MS) * BAR_MS, "equity": ex.get("equity"), **res,
                "note": "GÖLGE: karar yolu (emir, risk motoru, politika) bu çıktıyı okumaz"}
         self.out.mkdir(parents=True, exist_ok=True)
@@ -417,6 +463,33 @@ class RiskShadow:
             fh.write(json.dumps(doc, ensure_ascii=False, default=float) + "\n")
         self.last_bar, self.last_error = doc["bar_close_ms"], None
         return {"ran": True, "at_ms": t}
+
+    def _risk_pct(self) -> float | None:
+        """Kullanıcının KAYITLI işlem başı risk yüzdesi (yalnız okunur; gölge hiçbir limiti değiştirmez)."""
+        try:
+            from nmemobot.risk.limits import effective
+            lim, _ = effective(self.d / "settings" / "risk_limits.json")
+            return float(lim["risk_per_trade_pct"])
+        except Exception:                                    # bozuk/eksik limit dosyası gölgeyi durdurmaz
+            return None
+
+    def _decisions(self, t: int, days: int) -> list[dict]:
+        """Risk motorunun son `days` gündeki kendi kararları (defterden; yeniden hesaplanmaz)."""
+        t0 = t - days * 86_400_000
+        out = []
+        rd = getattr(self.api, "ledger", None)
+        if not callable(rd):                                 # defter okunamıyorsa bölüm UNRATED olur, gölge durmaz
+            return out
+        for r in rd():
+            if r.get("t") != "risk_decision":
+                continue
+            ms = r.get("at_ms")
+            if ms is None:
+                from nmemobot.api.api import iso_ms
+                ms = iso_ms(r.get("at"))
+            if ms is None or ms >= t0:
+                out.append(r)
+        return out
 
     def due(self) -> bool:
         t = self.clock()

@@ -35,6 +35,13 @@
    "gerekce": "Kilit canlıda yalnız elle açılır; backtest'te açacak kimse yok, bu yüzden 87 günlük pilot koşunun 38 günü ölçülmüştü (8 Kasım'da kilit, sonrasında tek yeni giriş yok).",
    "kapsam": "yalnız nmemobot/research/backtest.py; canlı yol ve risk limitleri değişmedi",
    "kaynak": "kullanıcı kararı (seçenek: 'Kilit backtest'te hiç uygulanmasın')"
+  },
+  "RISK_005_KELLY": {
+   "tarih": "2026-12-28",
+   "karar": "RISK-005 gölgede karşılandı: Fractional Kelly (R katsayısından) + risk bütçesi red özeti.",
+   "kapsam": "risk/sizing.py (kelly_fraction, r_multiples, kelly_vs_setting), risk/shadow.py (kelly, budget bölümleri), UI Risk › Risk gölge ölçümleri. Karar yolu okumaz; risk yüzdesini yalnız kullanıcı arayüzden değiştirir.",
+   "dogrulama": "p=0,6 W=L=1 -> %20 ve p=0,5 W=2 L=1 -> %25 (klasik Kelly sonuçları); sürekli yaklaşım mü/sigma² ile çapraz kontrol",
+   "acik": "RISK-E07 deney kaydı: ekonomik doğrulama NOT_EVALUATED (backtest/VAL sonrası)"
   }
  },
  "phases": {
@@ -764,6 +771,13 @@
     "branch": "n7-kesinti-risk",
     "tests": "tests/test_risk_shadow.py",
     "note": "risk/shadow.py (statlib SM14-17/SM25 kullanılır, ikinci motor yok); varsayılan KAPALI (settings/risk_shadow.json, yalnız kullanıcı UI); açıkken UI süreci her 15m kapanışında data/risk/shadow_*; karar yolu OKUMAZ; eksik veri UNRATED; UI Risk › Risk gölge ölçümleri; funding aralığı kayıtlardan; tasfiye fiyatı execution.json liq_px (Risk formülü, gerçek kademe; yoksa None); stres BTC ±%5/10/20 beta yayılımı + korelasyon-1 %10; 26.12 kullanıcı isteği: evren (ilk 100) eşit ağırlıklı 15m piyasa endeksi (üyelerin <%80'i olan çubuk atlanır, artımlı mum çekimi) + endeks betası; stres BTC/ETH/endeks şokları"
+   },
+   {
+    "id": "RISK-005",
+    "task": "Fractional Kelly, risk bütçesi ve toplam pozisyon limitleri",
+    "kind": "YENİ",
+    "status": "YAZILDI (test, gölge)",
+    "result": "risk/sizing.py: r_multiples (R = net ÷ ayrılan risk; planlanan riski olmayan işlem atlanır), kelly_fraction (iki sonuçlu f* = p/L − q/W + sürekli mü/sigma², iid yeniden örneklemeyle %5–95 aralığı ve muhafazakâr alt sınır), kelly_vs_setting. risk/shadow.py: kelly + budget (risk motorunun kendi red gerekçelerinin dağılımı — denetimdeki 186 'asgari miktar altı' reddinin karşılığı). UI: Risk › Risk gölge ölçümleri. Karar yolu okumaz; risk yüzdesini yalnız kullanıcı arayüzden değiştirir. Doğrulama: p=0,6 & W=L=1 → %20, p=0,5 & W=2 L=1 → %25."
    }
   ]
  },
