@@ -73,3 +73,22 @@ def test_coverage_marks_half_catalog_as_insufficient():
     assert yarim["coverage_pct"] < MIN_COVERAGE_PCT and "yeniden koşulmalı" in yarim["note"]
     assert yarim["symbols_requested"] == 87 and yarim["symbols_used"] == 23
     assert coverage([], {})["coverage_pct"] == 0.0            # sembol yoksa sıfır, bölme hatası yok
+
+
+def test_strategy_gates_use_single_maturity_source(tmp_path):
+    """Her strateji §9.3 olgunluk kapılarından geçer (ikinci kapı seti yok); eksik ölçüt UNRATED kalır."""
+    from nmemobot.research.backtest import gate_rows
+    (tmp_path / "settings").mkdir()
+    (tmp_path / "settings" / "risk_limits.json").write_text(
+        json.dumps({"drawdown_lock_pct": 10, "daily_loss_limit_pct": 3}), encoding="utf-8")
+    by = {"S20": {"trades": 118, "profit_factor": 0.70},      # örneklem var, maliyetli PF düşük
+          "S01": {"trades": 140, "profit_factor": 1.43},      # ikisi de iyi; DSR/PBO yok -> UNRATED
+          "S09": {"trades": 3, "profit_factor": None}}        # örneklem yok
+    out = gate_rows(by, days=87, mdd=5.72, work=tmp_path, funding_included=True)
+    assert out["S20"]["maturity"]["rows"]["cost_pf"] == "FAILED" and out["S20"]["maturity"]["status"] == "FAILED"
+    assert out["S01"]["maturity"]["rows"]["cost_pf"] == "PASSED"
+    assert out["S01"]["maturity"]["status"] == "UNRATED"      # DSR/PBO ölçülmeden geçti denmez
+    assert out["S09"]["maturity"]["rows"]["sample"] == "FAILED"
+    for b in out.values():
+        assert b["maturity"]["rows"]["dsr"] == "UNRATED" and b["maturity"]["rows"]["pbo"] == "UNRATED"
+        assert "tam OOS sayılmaz" in b["maturity"]["note"]

@@ -247,6 +247,26 @@ def coverage(used, skipped) -> dict:
                                      f"yeniden koşulmalı")}
 
 
+def gate_rows(by: dict, days: int, mdd: float, work: Path, funding_included: bool) -> dict:
+    """Her stratejiye §9.3 olgunluk kapılarını uygula (optimize/gates.maturity; ikinci kapı seti yazılmaz).
+
+    DSR/PBO yalnız optimizasyon koşusundan gelir; burada UNRATED kalır — eksik veri 'geçti' sayılmaz.
+    Bu pencere optimizasyonla seçilmedi ama parametreler eski bottan geldiği için tam OOS sayılmaz; not düşülür.
+    """
+    from nmemobot.research.optimize.gates import maturity
+    try:
+        lim = json.loads((work / "settings" / "risk_limits.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        lim = {}
+    for sid, b in by.items():
+        m = maturity({"trades": b["trades"], "days": days, "profit_factor_cost": b["profit_factor"],
+                      "funding_included": funding_included, "max_drawdown_pct": mdd,
+                      "worst_day_loss_pct": None}, dsr=None, pbo=None, limits=lim)
+        b["maturity"] = {"status": m.get("status"), "rows": {r["name"]: r["status"] for r in m.get("checks") or []},
+                         "note": "parametreler eski bottan geldi: tam OOS sayılmaz; DSR/PBO optimizasyon koşusunda ölçülür"}
+    return by
+
+
 def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
     ledger = [json.loads(x) for f in sorted((work / "ledger").glob("*.jsonl")) for x in f.read_text(encoding="utf-8").splitlines()]
     closed = [r for r in ledger if r["t"] == "position_closed"]
@@ -270,6 +290,7 @@ def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
         eq += float(r.get("net") or 0)
         peak = max(peak, eq)
         mdd = max(mdd, (peak - eq) / peak * 100 if peak else 0)
+    days = max(1, (datetime.fromisoformat(spec.end) - datetime.fromisoformat(spec.start)).days)   # kapı örneklemi
     rej = {}
     for r in ledger:
         if r["t"] == "risk_decision" and r["decision"] not in ("APPROVE", "APPROVE_REDUCED"):
@@ -280,7 +301,7 @@ def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
     end_bal = float(acct.balance_total(USDT).as_decimal()) if acct else None
     return {"spec": {k: v for k, v in spec.__dict__.items() if k != "exchange_info"}, "strategies": sids,
             "symbols_used": used, "symbols_skipped": skipped, "coverage": coverage(used, skipped),
-            "trades": len(closed), "by_strategy": by,
+            "trades": len(closed), "by_strategy": gate_rows(by, days, mdd, work, bool(spec.funding)),
             "net_usdt": round(sum(float(r.get("net") or 0) for r in closed), 4), "end_balance_usdt": end_bal,
             "max_drawdown_pct_closed": round(mdd, 4), "risk_rejections": rej,
             "note": "Sonuçlar geçmiş veriyle simülasyondur; gelecekteki kârın göstergesi değildir. Kayma 1 tick varsayım, "

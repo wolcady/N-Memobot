@@ -543,7 +543,14 @@ def cmd_backtest(args) -> int:
           f"bitiş bakiyesi {rep['end_balance_usdt']}, en büyük düşüş %{rep['max_drawdown_pct_closed']}"
           + (f"  ·  VERİ KAPSAMI %{cov.get('coverage_pct')}" if cov else ""))
     for sid, b in sorted(rep["by_strategy"].items()):
-        print(f"  {sid:32s} işlem {b['trades']:4d}  kazanma {b['win_rate']}  PF {b['profit_factor']}  net {b['net']}")
+        m = b.get("maturity") or {}
+        kalan = [k for k, v in (m.get("rows") or {}).items() if v == "FAILED"]
+        kapi = f"  [{m.get('status')}{(': ' + ', '.join(kalan)) if kalan else ''}]" if m else ""
+        print(f"  {sid:32s} işlem {b['trades']:4d}  kazanma {b['win_rate']}  PF {b['profit_factor']}  "
+              f"net {b['net']}{kapi}")
+    if rep["by_strategy"]:
+        print("  kapılar §9.3: AUTO_PASSED bile canlıya geçiş değildir (Demo tutarlılığı + yazılı onay); "
+              "DSR/PBO yalnız optimizasyon koşusunda ölçülür")
     if rep["symbols_skipped"]:
         print(f"  atlanan semboller: {rep['symbols_skipped']}")
     rated = {k: v for k, v in (rep.get("scores") or {}).items() if v["status"] == "RATED"}
