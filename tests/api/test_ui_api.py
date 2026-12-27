@@ -236,3 +236,42 @@ def test_risk_policy_get_save_user_only(api, tmp_path):
     assert code == 400                                                # aralık dışı
     code, v = api.handle("GET", "/api/risk/policy", {}, None, True, False)
     assert v["version"] == 2 and v["history"][-1]["by"] == "KULLANICI:ui"
+
+
+def _candles(n=40, t0=None, step=900_000, px=50000.0):
+    import time
+    t0 = t0 if t0 is not None else int(time.time() * 1000) - n * step
+    return [{"t": t0 + i * step, "o": px + i, "h": px + i + 20, "l": px + i - 20, "c": px + i + 5, "v": 100 + i}
+            for i in range(n)]
+
+
+def test_figure_endpoint_closed_open_and_unknown(api, tmp_path, monkeypatch):
+    """N6: grafik figürü sunucuda kurulur; açık pozisyon da açılabilir, bilinmeyen işlem 404."""
+    monkeypatch.setattr(api, "candles", lambda q: {"candles": _candles(), "source": "test"})
+    d = get(api, "/api/trades/figure", trade_id="P-0")
+    names = {t.get("name") for t in d["figure"]["data"]}
+    assert d["trade"]["status"] == "CLOSED" and {"giriş", "çıkış", "stop", "hacim"} <= names
+    o = get(api, "/api/trades/figure", trade_id="BTCUSDT-PERP.BINANCE-EXEC-1")
+    assert o["trade"]["status"] == "OPEN" and o["trade"]["strategy_id"] == "S20_SUPERTREND"
+    onames = {t.get("name") for t in o["figure"]["data"]}
+    assert "giriş" in onames and "çıkış" not in onames      # açık pozisyonun çıkışı yok
+    code, _ = api.handle("GET", "/api/trades/figure", {"trade_id": "yok-boyle-bir-sey"}, None, True, False)
+    assert code == 404
+    code, _ = api.handle("GET", "/api/trades/figure", {"trade_id": "P-0", "interval": "3m"}, None, True, False)
+    assert code == 400
+
+
+def test_figure_uses_trailing_stop_steps_from_ledger(api, tmp_path, monkeypatch):
+    """Takip stopu taşımaları işlem defterinden okunur ve grafikte basamak olarak çizilir."""
+    import glob
+    import json as _j
+    f = glob.glob(str(tmp_path / "ledger" / "trades_*.jsonl"))[0]
+    t = next(x for x in api.closed_trades() if x["trade_id"] == "P-0")
+    with open(f, "a", encoding="utf-8") as fh:
+        for ms, px in ((t["entry_ms"] + 600_000, 49100.0), (t["entry_ms"] + 1_200_000, 49250.0)):
+            fh.write(_j.dumps({"t": "stop_update", "s": "BTCUSDT", "at_ms": ms, "old": "48510", "new": str(px),
+                               "src": "TAKIP:ATR"}) + "\n")
+    monkeypatch.setattr(api, "candles", lambda q: {"candles": _candles(), "source": "test"})
+    st = next(x for x in get(api, "/api/trades/figure", trade_id="P-0")["figure"]["data"] if x.get("name") == "stop")
+    assert 49250.0 in st["y"] and "TAKIP:ATR" in st["text"]
+    assert st["y"][0] == pytest.approx(48510.0)             # ilk stop önce

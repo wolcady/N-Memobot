@@ -169,3 +169,45 @@ def test_kill_switch_and_close_from_phone_width(env):
     pg.wait_for_timeout(800)
     assert not (d / "control" / "kill.flag").exists()
     pg.close()
+
+
+def test_open_position_opens_detail_with_plotly_chart(env):
+    """UI-20: ana sayfada açık pozisyon satırı tıklanabilir, detay açılır ve grafik Plotly ile çizilir."""
+    url, browser, d = env
+    page = browser.new_page(viewport={"width": 1360, "height": 900})
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(900)
+    assert page.evaluate("typeof Plotly") == "object", "plotly.js yerelden yüklenmedi"
+    row = page.locator("#openBox .oprow").first
+    assert row.count() == 1 and "clk" in (row.get_attribute("class") or "")
+    row.click()
+    page.wait_for_selector("#modal-trade.show", timeout=5000)
+    assert "BTCUSDT" in page.inner_text("#tmSym")
+    assert "AÇIK" in page.inner_text("#tmOv")                       # kapalı işlem modalı değil
+    txt = page.inner_text("#tmOv")                                  # etiketler CSS ile büyük harfe çevriliyor
+    for lbl in ("İLK STOP", "GÜNCEL STOP", "KORUMA", "PLANLANAN R:R"):
+        assert lbl in txt, lbl
+    page.wait_for_selector("#tmPreviewChart.js-plotly-plot", timeout=8000)
+    page.evaluate("tmTab('ch')")
+    page.wait_for_selector("#tmFullChart.js-plotly-plot", timeout=8000)
+    assert not errs, errs[:3]
+    page.close()
+
+
+def test_screens_refresh_themselves(env):
+    """UI-21: ekranlar kendi kendini güncelliyor — elle yenileme gerekmiyor."""
+    url, browser, d = env
+    page = browser.new_page(viewport={"width": 1360, "height": 900})
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(600)
+    assert page.evaluate("typeof nmLiveTick") == "function"
+    before = page.evaluate("JSON.stringify(NM_LIVE.last)")
+    page.evaluate("NM_LIVE.last={}; nmLiveTick()")                   # döngünün bir turu
+    page.wait_for_timeout(1500)
+    after = page.evaluate("NM_LIVE.last.pano || 0")
+    assert after > 0 and before is not None
+    assert page.locator("#openBox .oprow").count() == 1              # yeniden çizim veriyi korudu
+    page.close()

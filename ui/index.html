@@ -1426,7 +1426,7 @@ body.cs-line .lyr-closeline{display:block}
           <div class="mut" style="font-size:12px" id="tmMeta"></div>
         </div>
         <div style="display:flex;align-items:center;gap:10px">
-          <div class="tm-nav"><button onclick="pageTrade(-1)">‹</button><span id="tmPage"></span><button onclick="pageTrade(1)">›</button></div>
+          <div class="tm-nav"><button onclick="nmPageTrade(-1)">‹</button><span id="tmPage"></span><button onclick="nmPageTrade(1)">›</button></div>
           <button class="modal-x" onclick="closeModal('trade')">✕</button>
         </div>
       </div>
@@ -1473,6 +1473,7 @@ body.cs-line .lyr-closeline{display:block}
   </div>
 </div>
 
+<script src="vendor/plotly.min.js"></script>
 <script>
 const TRADES=[{"id":"t01","date":"2026-12-01","tin":"17:06","tout":"18:47","sym":"BTCUSDT","side":"Short","stratCode":"S01","stratName":"AlphaTrend","stratVer":"v1.4","entry":92425.23,"exit":92957.6,"stop":93534.33,"target":89652.47,"qty":0.002164,"lev":3,"r":-0.48,"usd":-48.0,"fee":0.16,"balance":9952.0,"result":"LOSS"},{"id":"t02","date":"2026-12-01","tin":"13:04","tout":"14:13","sym":"ETHUSDT","side":"Long","stratCode":"S02","stratName":"EMA9/21 + ADX","stratVer":"v2.1","entry":3413.05,"exit":3465.47,"stop":3372.09,"target":3515.44,"qty":0.058599,"lev":3,"r":1.28,"usd":128.0,"fee":0.16,"balance":10080.0,"result":"WIN"},{"id":"t03","date":"2026-12-03","tin":"03:14","tout":"06:03","sym":"SOLUSDT","side":"Long","stratCode":"S04","stratName":"EMA50/200 + TD Setup 9","stratVer":"v1.0","entry":214.12,"exit":217.64,"stop":211.55,"target":220.54,"qty":0.934056,"lev":3,"r":1.37,"usd":137.0,"fee":0.16,"balance":10217.0,"result":"WIN"},{"id":"t04","date":"2026-12-03","tin":"07:02","tout":"09:32","sym":"BNBUSDT","side":"Long","stratCode":"S17","stratName":"Cointegration Pairs","stratVer":"v1.2","entry":661.62,"exit":676.31,"stop":653.68,"target":681.47,"qty":0.302288,"lev":3,"r":1.85,"usd":185.0,"fee":0.16,"balance":10402.0,"result":"WIN"},{"id":"t05","date":"2026-12-03","tin":"18:19","tout":"20:50","sym":"BTCUSDT","side":"Long","stratCode":"S19","stratName":"Cross-Sectional Momentum","stratVer":"v1.1","entry":95231.91,"exit":95791.87,"stop":94089.13,"target":98088.87,"qty":0.0021,"lev":3,"r":0.49,"usd":49.0,"fee":0.16,"balance":10451.0,"result":"WIN"},{"id":"t06","date":"2026-12-04","tin":"11:06","tout":"13:34","sym":"ETHUSDT","side":"Long","stratCode":"S20","stratName":"Supertrend","stratVer":"v1.0","entry":3529.17,"exit":3494.44,"stop":3486.82,"target":3635.05,"qty":0.056671,"lev":3,"r":-0.82,"usd":-82.0,"fee":0.16,"balance":10369.0,"result":"LOSS"},{"id":"t07","date":"2026-12-08","tin":"21:34","tout":"23:31","sym":"SOLUSDT","side":"Long","stratCode":"S01","stratName":"AlphaTrend","stratVer":"v1.4","entry":206.3,"exit":210.16,"stop":203.82,"target":212.49,"qty":0.969462,"lev":3,"r":1.56,"usd":156.0,"fee":0.16,"balance":10525.0,"result":"WIN"},{"id":"t08","date":"2026-12-08","tin":"09:15","tout":"10:09","sym":"BNBUSDT","side":"Short","stratCode":"S02","stratName":"EMA9/21 + ADX","stratVer":"v2.1","entry":678.09,"exit":668.9,"stop":686.23,"target":657.75,"qty":0.294946,"lev":3,"r":1.13,"usd":113.0,"fee":0.16,"balance":10638.0,"result":"WIN"},{"id":"t09","date":"2026-12-09","tin":"10:46","tout":"12:48","sym":"BTCUSDT","side":"Long","stratCode":"S04","stratName":"EMA50/200 + TD Setup 9","stratVer":"v1.0","entry":95143.62,"exit":94207.41,"stop":94001.9,"target":97997.93,"qty":0.002102,"lev":3,"r":-0.82,"usd":-82.0,"fee":0.16,"balance":10556.0,"result":"LOSS"},{"id":"t10","date":"2026-12-09","tin":"13:10","tout":"14:45","sym":"ETHUSDT","side":"Short","stratCode":"S17","stratName":"Cointegration Pairs","stratVer":"v1.2","entry":3419.79,"exit":3335.25,"stop":3460.83,"target":3317.2,"qty":0.058483,"lev":3,"r":2.06,"usd":206.0,"fee":0.16,"balance":10762.0,"result":"WIN"},{"id":"t11","date":"2026-12-09","tin":"02:48","tout":"05:18","sym":"SOLUSDT","side":"Long","stratCode":"S19","stratName":"Cross-Sectional Momentum","stratVer":"v1.1","entry":215.82,"exit":218.59,"stop":213.23,"target":222.29,"qty":0.926698,"lev":3,"r":1.07,"usd":107.0,"fee":0.16,"balance":10869.0,"result":"WIN"},{"id":"t12","date":"2026-12-11","tin":"18:51","tout":"20:55","sym":"BNBUSDT","side":"Short","stratCode":"S20","stratName":"Supertrend","stratVer":"v1.0","entry":683.85,"exit":678.6,"stop":692.06,"target":663.33,"qty":0.292462,"lev":3,"r":0.64,"usd":64.0,"fee":0.16,"balance":10933.0,"result":"WIN"},{"id":"t13","date":"2026-12-15","tin":"22:42","tout":"23:06","sym":"BTCUSDT","side":"Long","stratCode":"S01","stratName":"AlphaTrend","stratVer":"v1.4","entry":93688.65,"exit":94082.14,"stop":92564.39,"target":96499.31,"qty":0.002135,"lev":3,"r":0.35,"usd":35.0,"fee":0.16,"balance":10968.0,"result":"WIN"},{"id":"t14","date":"2026-12-15","tin":"21:52","tout":"23:54","sym":"ETHUSDT","side":"Long","stratCode":"S02","stratName":"EMA9/21 + ADX","stratVer":"v2.1","entry":3530.9,"exit":3638.95,"stop":3488.53,"target":3636.83,"qty":0.056643,"lev":3,"r":2.55,"usd":255.0,"fee":0.16,"balance":11223.0,"result":"WIN"},{"id":"t15","date":"2026-12-16","tin":"00:29","tout":"02:07","sym":"SOLUSDT","side":"Short","stratCode":"S04","stratName":"EMA50/200 + TD Setup 9","stratVer":"v1.0","entry":212.13,"exit":206.22,"stop":214.68,"target":205.77,"qty":0.942818,"lev":3,"r":2.32,"usd":232.0,"fee":0.16,"balance":11455.0,"result":"WIN"},{"id":"t16","date":"2026-12-16","tin":"09:08","tout":"10:19","sym":"BNBUSDT","side":"Long","stratCode":"S17","stratName":"Cointegration Pairs","stratVer":"v1.2","entry":662.01,"exit":674.64,"stop":654.07,"target":681.87,"qty":0.30211,"lev":3,"r":1.59,"usd":159.0,"fee":0.16,"balance":11614.0,"result":"WIN"},{"id":"t17","date":"2026-12-18","tin":"05:28","tout":"07:18","sym":"BTCUSDT","side":"Short","stratCode":"S19","stratName":"Cross-Sectional Momentum","stratVer":"v1.1","entry":94980.09,"exit":93828.93,"stop":96119.85,"target":92130.69,"qty":0.002106,"lev":3,"r":1.01,"usd":101.0,"fee":0.16,"balance":11715.0,"result":"WIN"},{"id":"t18","date":"2026-12-19","tin":"08:45","tout":"10:39","sym":"ETHUSDT","side":"Short","stratCode":"S20","stratName":"Supertrend","stratVer":"v1.0","entry":3576.44,"exit":3600.04,"stop":3619.36,"target":3469.15,"qty":0.055922,"lev":3,"r":-0.55,"usd":-55.0,"fee":0.16,"balance":11660.0,"result":"LOSS"},{"id":"t19","date":"2026-12-20","tin":"04:05","tout":"04:58","sym":"SOLUSDT","side":"Short","stratCode":"S01","stratName":"AlphaTrend","stratVer":"v1.4","entry":215.77,"exit":209.71,"stop":218.36,"target":209.3,"qty":0.926913,"lev":3,"r":2.34,"usd":234.0,"fee":0.16,"balance":11894.0,"result":"WIN"},{"id":"t20","date":"2026-12-22","tin":"18:11","tout":"19:26","sym":"BNBUSDT","side":"Long","stratCode":"S02","stratName":"EMA9/21 + ADX","stratVer":"v2.1","entry":660.09,"exit":662.55,"stop":652.17,"target":679.89,"qty":0.302989,"lev":3,"r":0.31,"usd":31.0,"fee":0.16,"balance":11925.0,"result":"WIN"}]
 ;
@@ -1680,7 +1681,7 @@ function renderPanoReal(){
   document.getElementById('openCount').textContent=openList.length;
   document.getElementById('openBox').outerHTML = openList.length
     ? '<div id="openBox">'+openList.map(p=>
-        '<div class="oprow"><div><span class="opside '+(p.direction==='LONG'?'long':'short')+'">'+(p.direction==='LONG'?'LONG':'SHORT')+'</span>'+p.symbol+'</div>'+
+        '<div class="oprow clk" onclick="openPositionReal(\''+p.trade_id+'\')" title="detayı aç"><div><span class="opside '+(p.direction==='LONG'?'long':'short')+'">'+(p.direction==='LONG'?'LONG':'SHORT')+'</span>'+p.symbol+'</div>'+
         '<div class="mut" style="font-size:12px">giriş '+(p.entry_price!=null?p.entry_price:'—')+'</div>'+
         '<div class="num '+((p.unrealized_usdt||0)>=0?'good':'bad')+'">'+(p.unrealized_usdt!=null?fmtUsd(p.unrealized_usdt):'—')+'</div></div>').join('')+'</div>'
     : '<div class="empty" id="openBox">'+(R.risk?'Şu an açık pozisyon yok':'Veri yok — /api/trades\'e ulaşılamadı')+'</div>';
@@ -2252,15 +2253,10 @@ async function renderDayChartsReal(dayList){
   ).join('');
   applyMode();
   const myDate=CUR_DATE, mySym=DAY_SYM;
-  await Promise.all(trs.map(async t=>{
-    const cndl=await fetchJSON('/api/trades/candles?symbol='+encodeURIComponent(t.symbol)+'&interval=15m&from_ms='+((t.entry_ms||0)-3600000*6)+'&to_ms='+((t.exit_ms||t.entry_ms||0)+3600000*6));
+  for(const t of trs){                                  // sırayla: borsa mum ucunu aynı anda yormayalım
     if(myDate!==CUR_DATE || mySym!==DAY_SYM) return;
-    const el=document.getElementById('dch-'+t.trade_id); if(!el) return;
-    const c=cndl&&cndl.candles;
-    el.innerHTML = c&&c.length
-      ? renderChartSVG({entry_ms:t.entry_ms,exit_ms:t.exit_ms,entry:t.entry_price,exit:t.exit_price,stop:t.stop,target:t.target,side:t.direction==='LONG'?'Long':'Short'}, false, c)
-      : '<div class="empty" style="padding:14px 0">Mum verisi yok'+(cndl&&cndl.error?' — '+cndl.error:'')+'</div>';
-  }));
+    await nmFigure('dch-'+t.trade_id, t.trade_id, {interval:(window.NM_IV||'15m'), height:380});
+  }
 }
 function selectDaySymReal(sym){
   DAY_SYM=sym;
@@ -2293,15 +2289,24 @@ function botNote(t){
 /* ---- işlem detay modalı ---- */
 const SORTED_TRADES=[...TRADES].sort((a,b)=>(a.date+a.tin).localeCompare(b.date+b.tin));
 function openTrade(id){
+  NM_TRADE_MODE='DEMO';
   TRADE_IDX=SORTED_TRADES.findIndex(t=>t.id===id);
   renderTradeModal(); openModal('trade');
 }
 function pageTrade(d){TRADE_IDX=(TRADE_IDX+d+SORTED_TRADES.length)%SORTED_TRADES.length; renderTradeModal();}
+function nmPageTrade(d){                                 // ‹ › düğmeleri: hangi modaldaysak onu gezer
+  if(NM_TRADE_MODE==='OPEN') return pagePositionReal(d);
+  if(NM_TRADE_MODE==='CLOSED') return pageTradeReal(d);
+  return pageTrade(d);
+}
 function tmTab(which){
   document.querySelectorAll('.tm-tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===which));
   document.getElementById('tmOv').style.display = which==='ov'?'block':'none';
   document.getElementById('tmCh').style.display = which==='ch'?'block':'none';
   document.getElementById('tmNt').style.display = which==='nt'?'block':'none';
+  if(typeof Plotly!=='undefined') document.querySelectorAll('#modal-trade [data-nm-plot]').forEach(el=>{
+    if(el.dataset.nmPlot && el.offsetParent!==null) Plotly.Plots.resize(el);   // gizliyken 0 genişlik kalmasın
+  });
 }
 function renderTradeModal(){
   const t=SORTED_TRADES[TRADE_IDX];
@@ -2460,7 +2465,9 @@ function renderJournalReal(){
 
 /* ---- gerçek işlem detay modalı ---- */
 let REAL_TRADE_ID=null;
-function openTradeReal(id){ REAL_TRADE_ID=id; renderTradeModalReal(); openModal('trade'); }
+function openTradeReal(id){ REAL_TRADE_ID=id; NM_TRADE_MODE='CLOSED';
+  ['tmPreviewChart','tmFullChart'].forEach(k=>{const e=document.getElementById(k); if(e) e.dataset.nmPlot='';});
+  renderTradeModalReal(); openModal('trade'); }
 function pageTradeReal(d){
   const sorted=[...(JOURNAL_REAL_RAW||[])].sort((a,b)=>(a.entry_ms||0)-(b.entry_ms||0));
   let i=sorted.findIndex(t=>t.trade_id===REAL_TRADE_ID); if(i<0) return;
@@ -2516,25 +2523,19 @@ async function renderTradeModalReal(){
       '<div class="foot-note">Bu kayıt bot tarafından otomatik oluşturuldu; elle düzenlenemez veya silinemez.</div>'+
     '</div></div>';
   document.getElementById('tmOv').innerHTML=ov;
-  document.getElementById('tmCh').innerHTML='<div class="chd" style="margin-bottom:8px"><b>'+raw.symbol+' · tam grafik</b><div class="chtools"><button onclick="openModal(\'chset\')">⚙</button></div></div><div id="tmFullChart">Yükleniyor…</div>';
+  document.getElementById('tmCh').innerHTML=nmIvBar()+'<div id="tmFullChart">Yükleniyor…</div>';
   document.getElementById('tmNt').innerHTML='<div class="panel" style="padding:14px"><h3>Karar Kaydı</h3><p class="mut" style="font-size:13px">Yükleniyor…</p></div>'+
     '<div class="panel" style="padding:14px;margin-top:12px"><h3>Kullanıcı Notu</h3><p class="mut" style="font-size:13px">Bu işlem için henüz kullanıcı notu eklenmedi.</p><button class="btn ghost" disabled>Not ekle</button><p class="mut" style="font-size:11.5px;margin-top:8px">Not alma API\'si bugün yok — eklenecekse ayrı bir karar olarak sorulmalı.</p></div>';
   tmTab('ov');
   applyMode();
   const myId=REAL_TRADE_ID;
-  const [candlesD, decisionD]=await Promise.all([
-    fetchJSON('/api/trades/candles?symbol='+encodeURIComponent(raw.symbol)+'&interval=15m&from_ms='+((raw.entry_ms||0)-3600000*6)+'&to_ms='+((raw.exit_ms||raw.entry_ms||0)+3600000*6)),
+  const iv=window.NM_IV||'15m';
+  const [, , decisionD]=await Promise.all([
+    nmFigure('tmPreviewChart', raw.trade_id, {interval:iv, mini:true}),
+    nmFigure('tmFullChart', raw.trade_id, {interval:iv, height:520}),
     fetchJSON('/api/trades/decision?trade_id='+encodeURIComponent(raw.trade_id))
   ]);
   if(myId!==REAL_TRADE_ID) return;              // kullanıcı bu sırada başka işleme geçti
-  const cndl = candlesD && candlesD.candles;
-  const chartHtml = cndl && cndl.length
-    ? renderChartSVG({entry_ms:raw.entry_ms,exit_ms:raw.exit_ms,entry:raw.entry_price,exit:raw.exit_price,stop:raw.stop,target:raw.target,side:side}, true, cndl)
-    : '<div class="empty" style="padding:14px 0">Mum verisi yok'+(candlesD&&candlesD.error?' — '+candlesD.error:'')+'</div>';
-  document.getElementById('tmPreviewChart').innerHTML=chartHtml;
-  document.getElementById('tmFullChart').innerHTML = cndl && cndl.length
-    ? renderChartSVG({entry_ms:raw.entry_ms,exit_ms:raw.exit_ms,entry:raw.entry_price,exit:raw.exit_price,stop:raw.stop,target:raw.target,side:side}, false, cndl)
-    : '<div class="empty" style="padding:14px 0">Mum verisi yok'+(candlesD&&candlesD.error?' — '+candlesD.error:'')+'</div>';
   let noteHtml;
   if(decisionD && decisionD.available){
     noteHtml='<p style="font-size:13px;line-height:1.6;margin:0">'+decisionD.summary+'</p>'+
@@ -7079,6 +7080,186 @@ function renderTakvim(){
   if(!CAL_REAL_LOADED){CAL_REAL_LOADED=true; loadCalendarReal();}
   else renderCalendarReal();
 }
+
+/* ==================== PLOTLY GRAFİKLERİ + CANLI EKRAN (N6 · UI-10) ====================
+   Grafik figürü sunucuda kurulur (/api/trades/figure): mumlar, giriş, çıkış, ilk stop,
+   takip stopu basamakları, hedef, pozisyon penceresi.  Burada yalnız çizilir ve tema
+   renkleri sayfanın CSS değişkenlerinden alınır (palet değişince grafik de değişir).
+   Veri yoksa boş kutu yazar; hiçbir seviye uydurulmaz. */
+const NM_PLOT_CFG={displayModeBar:false,displaylogo:false,responsive:true,scrollZoom:true,doubleClick:'reset',locale:'tr'};
+if(typeof Plotly!=='undefined' && Plotly.register) Plotly.register({   // eksen tarihleri Türkçe olsun
+  moduleType:'locale', name:'tr', dictionary:{},
+  format:{days:['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'],
+          shortDays:['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'],
+          months:['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'],
+          shortMonths:['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'],
+          date:'%d.%m.%Y'}});
+function nmVar(n,f){ const v=getComputedStyle(document.body).getPropertyValue(n).trim(); return v||f; }
+function nmThemeLayout(lay,h){
+  const ink=nmVar('--ink','#e7ecf3'), mut=nmVar('--mut','#8b96a8'), line=nmVar('--line','#262f4d');
+  const L=JSON.parse(JSON.stringify(lay||{}));
+  L.font=Object.assign({},L.font,{color:ink});
+  if(L.title) L.title.font=Object.assign({},L.title.font,{color:ink});
+  ['xaxis','yaxis','yaxis2'].forEach(k=>{ if(L[k]) L[k]=Object.assign({},L[k],{gridcolor:line,linecolor:line,tickfont:{color:mut,size:11}}); });
+  if(L.annotations) L.annotations=L.annotations.map(a=>Object.assign({},a,{font:Object.assign({},a.font,{color:mut})}));
+  if(h) L.height=h;
+  return L;
+}
+async function nmFigure(elId, tradeId, opt){
+  opt=opt||{};
+  const el=document.getElementById(elId); if(!el||tradeId==null) return null;
+  if(typeof Plotly==='undefined'){ el.innerHTML='<div class="empty" style="padding:14px 0">Grafik kütüphanesi yüklenemedi (vendor/plotly.min.js)</div>'; return null; }
+  const fresh=!el.dataset.nmPlot;
+  if(fresh && !opt.quiet) el.innerHTML='<div class="mut" style="padding:14px 0;font-size:12px">Grafik yükleniyor…</div>';
+  const d=await fetchJSON('/api/trades/figure?trade_id='+encodeURIComponent(tradeId)+'&interval='+encodeURIComponent(opt.interval||'15m'));
+  if(!d||!d.figure){ el.dataset.nmPlot=''; el.innerHTML='<div class="empty" style="padding:14px 0">Grafik verisine ulaşılamadı (/api/trades/figure)</div>'; return null; }
+  if(fresh) el.innerHTML='';
+  el.dataset.nmPlot=String(tradeId);
+  Plotly.react(el, d.figure.data, nmThemeLayout(d.figure.layout, opt.height||(opt.mini?240:460)), NM_PLOT_CFG);
+  return d;
+}
+function nmRepaintPlots(){                       // tema/palet değişince açık grafikleri yeniden boya
+  if(typeof Plotly==='undefined') return;
+  document.querySelectorAll('[data-nm-plot]').forEach(el=>{
+    if(!el.dataset.nmPlot || !el.layout) return;
+    Plotly.relayout(el, {'font.color':nmVar('--ink','#e7ecf3'), 'xaxis.gridcolor':nmVar('--line','#262f4d'),
+      'yaxis.gridcolor':nmVar('--line','#262f4d'), 'xaxis.linecolor':nmVar('--line','#262f4d'),
+      'yaxis.linecolor':nmVar('--line','#262f4d')});
+  });
+}
+
+/* ---- açık pozisyon detayı (ana sayfadaki satıra tıklanınca) ---- */
+let NM_TRADE_MODE='CLOSED', NM_OPEN_ID=null, NM_OPEN_LIST=[];
+function openPositionReal(id){ NM_TRADE_MODE='OPEN'; NM_OPEN_ID=String(id); openModal('trade'); renderPositionModal(); }
+function pagePositionReal(d){
+  if(!NM_OPEN_LIST.length) return;
+  let i=NM_OPEN_LIST.findIndex(p=>String(p.trade_id)===NM_OPEN_ID); if(i<0) i=0;
+  NM_OPEN_ID=String(NM_OPEN_LIST[(i+d+NM_OPEN_LIST.length)%NM_OPEN_LIST.length].trade_id);
+  document.getElementById('tmPreviewChart') && (document.getElementById('tmPreviewChart').dataset.nmPlot='');
+  document.getElementById('tmFullChart') && (document.getElementById('tmFullChart').dataset.nmPlot='');
+  renderPositionModal();
+}
+function nmDur(ms){
+  if(ms==null) return '—';
+  const m=Math.max(0,Math.round((Date.now()-ms)/60000));
+  return m<60? m+' dk' : (Math.floor(m/60)+' sa '+String(m%60).padStart(2,'0')+' dk');
+}
+async function renderPositionModal(quiet){
+  const d=await fetchJSON('/api/trades?mode=BINANCE_DEMO&status=OPEN&page_size=50');
+  if(!d || d.available===false){
+    document.getElementById('tmOv').innerHTML='<div class="empty">Açık pozisyonlara ulaşılamadı'+(d&&d.error?' — '+d.error:'')+'</div>';
+    return;
+  }
+  NM_OPEN_LIST=d.trades||[];
+  const p=NM_OPEN_LIST.find(x=>String(x.trade_id)===NM_OPEN_ID);
+  if(!p){                                        // modal açıkken pozisyon kapanmış olabilir
+    document.getElementById('tmSym').textContent='—';
+    document.getElementById('tmMeta').textContent='bu pozisyon artık açık değil';
+    document.getElementById('tmOv').innerHTML='<div class="empty" style="padding:18px 0">Pozisyon kapandı · kapanan işlem kaydı İşlemler ekranında<br>'+
+      '<button class="btn ghost" style="margin-top:10px" onclick="closeModal(\'trade\');goNav(\'islemler\')">İşlemler ekranını aç</button></div>';
+    return;
+  }
+  const long_=p.direction==='LONG';
+  const en=istDate(p.entry_ms);
+  const iStop=(p.initial_stop!=null?p.initial_stop:p.stop);
+  const moved=(p.stop!=null && iStop!=null && Math.abs(p.stop-iStop)>1e-12);
+  const beyond=(p.stop!=null && p.entry_price!=null) && (long_? p.stop>=p.entry_price : p.stop<=p.entry_price);
+  const rr=(p.stop!=null&&p.target!=null&&p.entry_price!=null)
+    ? (((long_?1:-1)*(p.target-p.entry_price))/(((long_?1:-1)*(p.entry_price-p.stop))||NaN)) : null;
+  document.getElementById('tmSide').textContent=long_?'▲ LONG':'▼ SHORT';
+  document.getElementById('tmSide').className='tm-side '+(long_?'Long':'Short');
+  document.getElementById('tmSym').textContent=p.symbol;
+  document.getElementById('tmMeta').textContent=p.trade_id+' · '+(en.date?en.date.split('-').reverse().join('.')+' '+en.hm+' açıldı':'açılış saati yok')+' · '+nmDur(p.entry_ms)+' açık';
+  const i=NM_OPEN_LIST.findIndex(x=>String(x.trade_id)===NM_OPEN_ID);
+  document.getElementById('tmPage').textContent=(i+1)+' / '+NM_OPEN_LIST.length;
+  const pts=[{l:'HEDEF',p:p.target,c:'var(--good)'},{l:'GİRİŞ',p:p.entry_price,c:'var(--acc)'},{l:'STOP',p:p.stop,c:'var(--bad)'}]
+    .filter(x=>x.p!=null).sort((a,b)=>b.p-a.p);
+  const ppRows=pts.map(x=>'<div class="pp-row"><div class="pp-dot" style="background:'+x.c+'"></div><div>'+x.l+'</div><div class="pp-box num">'+x.p.toLocaleString('tr-TR')+'</div></div>').join('');
+  const u=p.unrealized_usdt;
+  document.getElementById('tmOv').innerHTML=
+    '<div class="tm-grid"><div>'+
+      '<div class="pp"><div class="mut" style="font-size:11px;text-transform:uppercase;margin-bottom:6px">Fiyat Yolu · açık pozisyon</div>'+(ppRows||'<div class="mut" style="font-size:12px">seviye kaydı yok</div>')+'</div>'+
+      '<div class="stat2">'+
+        '<div class="sc"><div class="l">Giriş</div><div class="v num">'+(p.entry_price!=null?p.entry_price.toLocaleString('tr-TR'):'—')+'</div></div>'+
+        '<div class="sc"><div class="l">Miktar</div><div class="v num">'+(p.entry_qty!=null?p.entry_qty:'—')+'</div></div>'+
+        '<div class="sc"><div class="l">İlk Stop</div><div class="v num bad">'+(iStop!=null?iStop.toLocaleString('tr-TR'):'—')+'</div></div>'+
+        '<div class="sc"><div class="l">Güncel Stop'+(moved?' · taşındı':'')+'</div><div class="v num '+(beyond?'good':'bad')+'">'+(p.stop!=null?p.stop.toLocaleString('tr-TR'):'—')+'</div></div>'+
+        '<div class="sc"><div class="l">Hedef</div><div class="v num">'+(p.target!=null?p.target.toLocaleString('tr-TR'):'—')+'</div></div>'+
+        '<div class="sc"><div class="l">Planlanan R:R</div><div class="v num">'+(rr!=null&&isFinite(rr)?rr.toFixed(2):'—')+'</div></div>'+
+        '<div class="sc"><div class="l">Planlanan Risk</div><div class="v num">'+(p.planned_risk_usdt!=null?'$'+Math.abs(p.planned_risk_usdt).toFixed(2):'—')+'</div></div>'+
+        '<div class="sc"><div class="l">Koruma</div><div class="v"><span class="pill '+(p.protected?'ok':'bad')+'">'+(p.protected?'STOP BORSADA':'KORUMASIZ')+'</span></div></div>'+
+      '</div>'+
+      (beyond?'<div class="foot-note" style="color:var(--good)">Stop girişin ötesine taşındı — bu pozisyonda planlanan risk kalmadı.</div>':'')+
+      (p.own===false?'<div class="foot-note">Bu pozisyonu bot açmadı (sahiplenilen pozisyon); karar kaydı bulunmayabilir.</div>':'')+
+    '</div><div>'+
+      '<div class="outcome"><div style="display:flex;justify-content:space-between"><span class="mut" style="font-size:11px;text-transform:uppercase">Anlık Sonuç</span><span class="pill">AÇIK</span></div>'+
+        '<div class="val '+((u||0)>=0?'good':'bad')+'" id="tmLiveU" style="font-size:26px;margin-top:6px">'+(u!=null?fmtUsd(u):'—')+'</div>'+
+        '<div class="mut" style="font-size:11.5px;margin-top:4px">gerçekleşmemiş · borsa anlık işaret fiyatına göre</div></div>'+
+      '<div class="panel" style="padding:12px"><h3>Grafik <a href="#" onclick="event.preventDefault();tmTab(\'ch\')" style="font-size:11.5px;font-weight:600">Tam ekran ›</a></h3><div id="tmPreviewChart">Yükleniyor…</div></div>'+
+      '<div class="panel" style="padding:12px"><h3>Strateji</h3><div style="font-weight:700">'+(p.strategy_id||'—')+'</div>'+
+        '<div class="mut" style="font-size:11.5px;margin-top:4px">pozisyon açık olduğu sürece takip stopu strateji kurallarına göre taşınır</div></div>'+
+    '</div></div>';
+  document.getElementById('tmCh').innerHTML=nmIvBar()+'<div id="tmFullChart">Yükleniyor…</div>';
+  document.getElementById('tmNt').innerHTML='<div class="panel" style="padding:14px"><h3>Karar Kaydı</h3><p class="mut" style="font-size:13px">Karar kaydı yalnız kapanan işlemler için derleniyor; bu pozisyon açık.</p></div>';
+  if(!quiet) tmTab('ov');
+  applyMode();
+  const iv=window.NM_IV||'15m';
+  nmFigure('tmPreviewChart', p.trade_id, {interval:iv, mini:true, quiet:quiet});
+  nmFigure('tmFullChart', p.trade_id, {interval:iv, height:520, quiet:quiet});
+}
+function nmIvBar(){
+  const cur=window.NM_IV||'15m';
+  return '<div class="chd" style="margin-bottom:8px"><span class="mut" style="font-size:11.5px">mum aralığı</span><div class="chtools">'+
+    [['5m','5d'],['15m','15d'],['1h','1s'],['4h','4s']].map(([v,l])=>
+      '<button class="'+(v===cur?'on':'')+'" onclick="nmSetIv(\''+v+'\')">'+l+'</button>').join('')+'</div></div>';
+}
+function nmSetIv(iv){
+  window.NM_IV=iv;
+  const bar=document.querySelector('#tmCh .chtools');
+  if(bar) bar.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.textContent===({'5m':'5d','15m':'15d','1h':'1s','4h':'4s'})[iv]));
+  const id=(NM_TRADE_MODE==='OPEN')?NM_OPEN_ID:REAL_TRADE_ID;
+  nmFigure('tmFullChart', id, {interval:iv, height:520, quiet:true});
+  nmFigure('tmPreviewChart', id, {interval:iv, mini:true, quiet:true});
+}
+
+/* ---- canlı ekran: hiçbir ekranı elle yenilemeye gerek yok ---- */
+const NM_LIVE={every:7000, busy:false, last:{}, min:{pano:7000, islemler:25000, kontrol:10000}};
+function nmActiveGo(){ const a=document.querySelector('#side nav a.on'); return a?a.dataset.go:'pano'; }
+function nmModalOpen(){ return !!document.querySelector('.modal.show, [id^="modal-"].show'); }
+function nmTyping(){
+  const e=document.activeElement;
+  return !!e && (e.tagName==='INPUT'||e.tagName==='TEXTAREA'||e.tagName==='SELECT'||e.isContentEditable);
+}
+async function nmLiveTick(){
+  if(NM_LIVE.busy || document.hidden) return;
+  NM_LIVE.busy=true;
+  try{
+    if(nmModalOpen()){                                  // modal açıkken yalnız modal tazelenir
+      if(NM_TRADE_MODE==='OPEN' && document.getElementById('modal-trade').classList.contains('show')
+         && (Date.now()-(NM_LIVE.last.modal||0))>=7000){
+        NM_LIVE.last.modal=Date.now();
+        await renderPositionModal(true);
+      }
+      return;
+    }
+    if(nmTyping()) return;                              // kullanıcı bir alana yazıyorsa dokunma
+    const go=nmActiveGo(), min=NM_LIVE.min[go];
+    if(!min || (Date.now()-(NM_LIVE.last[go]||0))<min) return;
+    NM_LIVE.last[go]=Date.now();
+    const main=document.getElementById('main');
+    const sc=main?main.scrollTop:0;
+    CLOSED_TRADES_PROMISE=null; RISK_PANEL_PROMISE=null;  // paylaşılan önbellekler tazelensin
+    if(go==='pano') await loadPanoReal();
+    else if(go==='islemler') await loadJournalReal();
+    else if(go==='kontrol') await renderKontrolReal(true);
+    if(main && sc) main.scrollTop=sc;                    // kaydırma yerinde kalsın
+    const st=document.getElementById('nmLiveAt');
+    if(st) st.textContent=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date());
+  }catch(e){ /* ağ hatası: bir sonraki turda yeniden denenir, ekranda eski veri kalır */ }
+  finally{ NM_LIVE.busy=false; }
+}
+setInterval(nmLiveTick, NM_LIVE.every);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ NM_LIVE.last={}; nmLiveTick(); } });
 
 wireJournalFilters();
 renderPano();

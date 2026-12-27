@@ -26,6 +26,8 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+from nmemobot.api.figures import trade_figure
+
 ENV = "BINANCE_DEMO"
 STALE_STATUS_S = 60          # durum dosyası bundan eskiyse bot çalışmıyor sayılır (UNKNOWN; eski değer gösterilmez)
 STALE_EXEC_S = 20            # yürütme görüntüsü 2 sn'de bir yazılır
@@ -266,7 +268,9 @@ class Api:
                    "mode": ENV, "strategy_id": p.get("strategy_id"), "entry_ms": p.get("opened_ms"),
                    "entry_price": p.get("avg_px"), "entry_qty": p.get("qty"), "stop": p.get("stop"),
                    "target": p.get("target"), "unrealized_usdt": p.get("unrealized_usdt"), "realized_usdt": None,
-                   "protected": p.get("protected"), "own": p.get("own")} for p in ex.get("positions") or []]
+                   "protected": p.get("protected"), "own": p.get("own"), "initial_stop": p.get("initial_stop"),
+                   "planned_risk_usdt": p.get("planned_risk_usdt"), "trail": p.get("trail")}
+                  for p in ex.get("positions") or []]
             return {"available": True, "trades": tr, "summary": {"open": len(tr)},
                     "paging": {"page": 1, "pages": 1, "page_size": size, "total": len(tr)}}
         all_ = sorted(self.closed_trades(), key=lambda t: t["exit_ms"] or 0, reverse=True)
@@ -311,6 +315,54 @@ class Api:
             s += f" Risk notları: {', '.join(map(str, rd['reasons']))}."
         s += f" Kapanış: {t.get('exit_reason') or '—'}."
         return {"available": True, "summary": s, "probability": None, "source": "data/ledger (risk_decision)"}
+
+    IV_MS = {"1m": 60_000, "5m": 300_000, "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
+
+    def stop_history(self, symbol: str, a_ms: int, b_ms: int) -> list[dict]:
+        """İşlem penceresindeki stop taşımaları (takip stopu basamakları) — işlem defterinden."""
+        out = []
+        for r in self.ledger():
+            if r.get("t") != "stop_update":
+                continue
+            ms = r.get("at_ms") or iso_ms(r.get("at"))
+            sym = r.get("sym") or str(r.get("s", "")).removesuffix("-PERP")
+            if ms is None or sym != symbol or ms < a_ms - 60_000 or ms > b_ms + 60_000:
+                continue
+            px = _num(r.get("new"))
+            if px is not None:
+                out.append({"ms": ms, "price": px, "src": r.get("src")})
+        return out
+
+    def figure(self, q):
+        """Bir işlemin Plotly figürü: mumlar + giriş/çıkış/stop/takip/hedef katmanları (N6: grafikler)."""
+        tid = str(q.get("trade_id") or "")
+        iv = q.get("interval") or "15m"
+        if iv not in self.IV_MS:
+            raise ApiError(400, "aralık geçersiz")
+        t = next((x for x in self.closed_trades() if x["trade_id"] == tid), None)
+        if t is None:
+            ex, why = self.execution()
+            p = next((x for x in ((ex or {}).get("positions") or []) if str(x.get("position_id")) == tid), None)
+            if p is None:
+                raise ApiError(404, why or "işlem bulunamadı")
+            t = {"symbol": p["symbol"], "direction": p["side"], "status": "OPEN", "strategy_id": p.get("strategy_id"),
+                 "entry_ms": p.get("opened_ms"), "entry_price": p.get("avg_px"), "exit_ms": None, "exit_price": None,
+                 "exit_reason": None, "stop": p.get("stop"), "target": p.get("target"),
+                 "unrealized_usdt": p.get("unrealized_usdt"), "protected": p.get("protected"),
+                 "initial_stop": p.get("initial_stop"), "planned_risk_usdt": p.get("planned_risk_usdt"),
+                 "entry_qty": p.get("qty")}
+        a = t.get("entry_ms") or (now_ms() - 86_400_000)
+        b = t.get("exit_ms") or now_ms()
+        pad = 30 * self.IV_MS[iv]
+        cd = self.candles({"symbol": t["symbol"], "interval": iv, "from_ms": a - pad, "to_ms": b + pad})
+        stops = self.stop_history(t["symbol"], a, b)
+        cur = t.get("stop")                       # çizgi ilk stoptan başlar, güncel stopta biter
+        last = stops[-1]["price"] if stops else t.get("initial_stop")
+        if cur is not None and last is not None and abs(cur - last) > 1e-12:
+            stops.append({"ms": b, "price": cur, "src": "güncel stop"})
+        fig = trade_figure(dict(t, stop=t.get("initial_stop") if t.get("initial_stop") is not None else cur),
+                           cd.get("candles") or [], stops, note=cd.get("error"))
+        return {"available": True, "trade": t, "interval": iv, "source": cd.get("source"), "figure": fig}
 
     def candles(self, q):
         sym = (q.get("symbol") or "").upper()
@@ -1726,7 +1778,7 @@ class Api:
 
 GET_ROUTES = {
     "/api/app": Api.app, "/api/trades": Api.trades, "/api/trades/decision": Api.decision,
-    "/api/trades/candles": Api.candles, "/api/risk/panel": Api.risk_panel, "/api/risk/limits": Api.risk_limits, "/api/risk/policy": Api.risk_policy,
+    "/api/trades/candles": Api.candles, "/api/trades/figure": Api.figure, "/api/risk/panel": Api.risk_panel, "/api/risk/limits": Api.risk_limits, "/api/risk/policy": Api.risk_policy,
     "/api/risk/shadow": Api.risk_shadow,
     "/api/metrics": Api.metrics, "/api/health": Api.health, "/api/data/pipeline": Api.pipeline, "/api/scan": Api.scan,
     "/api/coordinator": Api.coordinator, "/api/logs": Api.logs, "/api/stats/models": Api.stats_models,

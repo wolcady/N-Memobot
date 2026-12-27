@@ -1,7 +1,25 @@
 """Toplu abonelik yaması: sahte istemciyle (ağ yok)."""
 import asyncio
+import threading
 
 from nmemobot.data import ws_batch as W
+
+
+def run(coro):
+    """Eş yordamı kendi iş parçacığında kendi döngüsüyle koştur: aynı süreçte
+    başka bir döngü açıksa (ör. Playwright e2e testleri) asyncio.run patlıyordu."""
+    box = {}
+    def go():
+        try:
+            box["v"] = asyncio.run(coro)
+        except BaseException as e:            # noqa: BLE001 — hatayı ana iş parçacığına taşı
+            box["e"] = e
+    t = threading.Thread(target=go)
+    t.start()
+    t.join()
+    if "e" in box:
+        raise box["e"]
+    return box["v"]
 
 
 class FakeWS:
@@ -53,7 +71,7 @@ async def _run_subscribe(n):
 
 
 def test_batches_and_rate():
-    ws = asyncio.run(_run_subscribe(700))
+    ws = run(_run_subscribe(700))
     subs = [m for m in ws.sent if m[1] == "SUBSCRIBE"]
     total = sum(len(m[2]) for m in subs) + sum(len(c[1]) for c in ws.connected)
     assert total == 700 and len(set(ws._streams)) == 700
@@ -75,7 +93,7 @@ def test_unsubscribe_batched_and_dedupe():
         await asyncio.gather(W._unsubscribe_batched(ws, "b@x"), W._unsubscribe_batched(ws, "c@x"))
         await asyncio.sleep(0.5)
         return ws
-    ws = asyncio.run(go())
+    ws = run(go())
     assert ws._streams == ["a@x"]
     unsub = [m for m in ws.sent if m[1] == "UNSUBSCRIBE"]
     assert len(unsub) == 1 and sorted(unsub[0][2]) == ["b@x", "c@x"]
