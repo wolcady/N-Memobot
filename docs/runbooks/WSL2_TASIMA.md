@@ -67,3 +67,22 @@ install -m 644 tools/wsl/nmemobot-*.service ~/.config/systemd/user/ && systemctl
 systemctl --user start nmemobot-katalog
 journalctl --user -u nmemobot-katalog -f
 ```
+
+## Backtest (katalog hazır olunca)
+
+Backtest **ayar dosyasındaki aktif stratejileri** ölçer (şu an 19 strateji; S17/S19 ayrı servis) ve her
+stratejinin kendi sembollerini kullanır. Ayar dosyalarını değiştirmez; `--puanlari-kaydet` verilmedikçe
+canlı puan defterine de yazmaz.
+
+Önce pilot (süreyi ölçmek için ~3 ay), arka planda ve düşük öncelikli:
+
+```bash
+systemd-run --user --unit=nmemobot-backtest --working-directory=$HOME/n-memobot \
+  --property=Nice=15 --property=IOSchedulingClass=idle \
+  .venv/bin/python -m nmemobot backtest --baslangic 2026-10-01 --bitis 2026-12-27
+journalctl --user -u nmemobot-backtest -f
+```
+
+Sonuç `data/reports/backtest/` altına yazılır ve arayüzün Backtest ekranında görünür. Pilot makulse tam
+aralık (`--baslangic 2024-01-01`) aynı komutla koşturulur. Aynı birim adı yeniden kullanılacaksa önce
+`systemctl --user reset-failed nmemobot-backtest`.
