@@ -37,7 +37,12 @@ DEFAULTS = {"pre_event_wait_min": 15, "press_conference_assumed_min": 45,
             "scheduled_topics": ["fomc_decision", "fomc_press", "cpi", "empsit"], "scheduled_overrides": [],
             "direction_effect_min": 30, "direction_min_wait_min": 5, "direction_confirm_atr": 0.25,
             "direction_allow": ["ETF_EVENT", "REGULATORY_DECISION"], "quote_max_age_ms": 5000, "halt_max_age_h": 24,
-            "halt_accept_secondary_reported": False, "coverage_required": True}
+            "halt_accept_secondary_reported": False, "coverage_required": True,
+            # Kaynak kesildiğinde (kapsam UNAVAILABLE) takvim önbelleğiyle devam (kullanıcı kararı 26.12.2026).
+            # Varsayılan KAPALI: bugünkü davranış (kapsam yoksa yeni giriş bekler) değişmez; kullanıcı açar.
+            # Takvim önbelleği bayatlarsa (son başarılı takvim çekimi calendar_max_age_h'ten eski) yine WAIT.
+            "coverage_calendar_fallback": False, "calendar_max_age_h": 168}
+CALENDAR_KINDS = ("ics", "fomc_html")        # takvim kaynakları (BLS .ics, FOMC takvim sayfası)
 
 
 def iso(ms):
@@ -128,6 +133,18 @@ class NewsPolicy:
     @property
     def use_coverage(self):
         return self.scenario == "EVENT_GATED_V1" and self.p.coverage_required
+
+    @staticmethod
+    def calendar_age_h(cov: dict | None, t: int):
+        """Takvim kaynaklarının son başarılı çekiminden bu yana geçen saat; takvim hiç çekilmediyse None."""
+        from nmemobot.news.sources import BY_ID
+        best = None
+        for sid, x in (cov or {}).items():
+            src = BY_ID.get(sid)
+            ms = x.get("last_success_ms")
+            if src is not None and src.kind in CALENDAR_KINDS and ms:
+                best = ms if best is None else max(best, ms)
+        return None if best is None else (t - best) / 3_600_000
 
     # ---------------------------------------------------------- scheduled windows
     def scheduled(self, news, symbol, t) -> tuple[list, list]:
@@ -356,8 +373,19 @@ class NewsPolicy:
                 else:
                     coverage = {"status": "COMPLETE", "missing": []}
             if coverage["status"] in ("UNAVAILABLE", "UNKNOWN"):
-                cons.append({"kind": "COVERAGE", "mode": "WAIT", "start_ms": None, "end_ms": None,
-                             "reason": "NEWS_COVERAGE_UNAVAILABLE: required news coverage lost; 'no news' is unknown"})
+                age = self.calendar_age_h(cov if news is not None else None, t)
+                fresh = age is not None and age <= self.p.calendar_max_age_h
+                if self.p.coverage_calendar_fallback and fresh:
+                    # kaynak kesildi ama takvim önbelleği taze: bilinen olay pencereleriyle devam (kullanıcı kararı)
+                    coverage = dict(coverage, fallback="CALENDAR", calendar_age_h=round(age, 1))
+                    reasons.append("NEWS_COVERAGE_CALENDAR_FALLBACK")
+                else:
+                    if self.p.coverage_calendar_fallback:        # yedek açık ama takvim de yok/bayat -> dur
+                        coverage = dict(coverage, fallback="CALENDAR_STALE",
+                                        calendar_age_h=None if age is None else round(age, 1))
+                    cons.append({"kind": "COVERAGE", "mode": "WAIT", "start_ms": None, "end_ms": None,
+                                 "reason": "NEWS_COVERAGE_UNAVAILABLE: required news coverage lost; "
+                                           "'no news' is unknown"})
         if symbol not in NK.SYMBOLS:
             # scanned coin: coverage = macro / market-wide sources only (stated, not hidden)
             coverage = dict(coverage, scope="MACRO_AND_MARKET_WIDE_ONLY",

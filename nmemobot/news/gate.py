@@ -55,6 +55,12 @@ def validate(d: dict) -> list[str]:
     for o in (d.get("params") or {}).get("scheduled_overrides") or []:
         if not (isinstance(o, dict) and o.get("topic") and o.get("start_utc") and o.get("source_url")):
             err.append("scheduled_overrides: topic, start_utc ve source_url zorunlu (kaynaksız saat yazılmaz)")
+    pr = d.get("params") or {}
+    if "coverage_calendar_fallback" in pr and not isinstance(pr["coverage_calendar_fallback"], bool):
+        err.append("coverage_calendar_fallback true/false olmalı")
+    age = pr.get("calendar_max_age_h")
+    if age is not None and (isinstance(age, bool) or not isinstance(age, (int, float)) or age <= 0):
+        err.append("calendar_max_age_h pozitif sayı olmalı (saat)")
     return err
 
 

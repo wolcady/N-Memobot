@@ -1,9 +1,9 @@
 {
  "meta": {
-  "generated_utc": "2026-12-26T01:05:09+00:00",
+  "generated_utc": "2026-12-27T20:09:06+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 537
+   "GERÇEK": 539
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -1894,6 +1894,24 @@
    "screen": "haberler",
    "kind": "button",
    "label": "İşlem",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/input/nmNgAge",
+   "screen": "haberler",
+   "kind": "input",
+   "label": "nmNgAge",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"
+  },
+  {
+   "id": "haberler/input/nmNgFb",
+   "screen": "haberler",
+   "kind": "input",
+   "label": "nmNgFb",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/trades (oturum performansı), /api/news/summary (+ Haber Actor olayları), POST /api/news/gate"

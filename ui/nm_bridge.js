@@ -347,6 +347,11 @@ window.renderNews=async function(){
   cal.innerHTML='<h3>Haber Kapısı · EVENT_GATED_V1 <span class="livetag">CANLI</span></h3>'+
     '<p class="mut" style="font-size:12px">'+esc(n.note)+'</p>'+
     '<div class="togglerow"><span>Mod</span><span>'+sel+' <button class="btn" onclick="nmNgSave()">Kaydet</button></span></div>'+
+    '<div class="togglerow"><span>Kaynak kesilirse takvim önbelleğiyle devam</span><span>'+
+      '<label class="mut" style="font-size:12px"><input type="checkbox" id="nmNgFb"'+((n.params||{}).coverage_calendar_fallback?' checked':'')+'> açık</label>'+
+      ' <input id="nmNgAge" value="'+esc(String((n.params||{}).calendar_max_age_h??168))+'" style="width:62px" title="takvim önbelleği en fazla kaç saat eski olabilir">'+
+      ' <span class="mut" style="font-size:11.5px">saat</span> <button class="btn ghost" onclick="nmNgFallback()">Kaydet</button></span></div>'+
+    '<p class="mut" style="font-size:11.5px;margin:2px 0 8px">Kapalıyken: zorunlu kaynak düşerse yeni giriş bekler ("haber yok" bilinmiyor demektir). Açıkken: takvim önbelleği taze olduğu sürece bilinen olay pencereleriyle devam eder; önbellek bayatlarsa yeni giriş yine durur. Stop ve çıkış hiçbir durumda engellenmez.</p>'+
     '<div class="togglerow"><span>Haber kaynağı</span><span class="mut">'+esc(n.news_source)+(n.sources_enabled?' · sağlıklı '+esc(n.sources_healthy)+'/'+esc(n.sources_enabled)+((n.sources_failing||[]).length?' · başarısız: '+esc(n.sources_failing.join(', ')):''):'')+' <a href="#" onclick="goNav(\'ayarlar\');return false">ayar ›</a></span></div>'+
     (n.settings_error?'<div class="callout" style="color:var(--bad)">Ayar hatası: '+esc(n.settings_error)+' (varsayılan SHADOW uygulanıyor)</div>':'')+
     '<h4 style="margin:12px 0 4px">Takvim bekleme pencereleri</h4>'+(wins?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Konu</th><th>Olay</th><th>Bekleme</th><th></th><th>Kaynak</th></tr></thead><tbody>'+wins+'</tbody></table></div>':'<p class="mut" style="font-size:12px">Bilinen takvim penceresi yok (kaynaklı saat eklenebilir; uydurma saat yazılmaz).</p>')+
@@ -366,6 +371,11 @@ async function ngPost(body,what){
   if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">'+what+' kaydedildi.</div>':'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>';
 }
 window.nmNgSave=()=>{ const m=document.getElementById('nmNgMode').value; ngPost({mode:m},'Haber kapısı modu ('+m+')'); };
+window.nmNgFallback=()=>{ const n=window.NM_NEWS||{}; const p=JSON.parse(JSON.stringify(n.params||{}));
+  const h=parseInt(document.getElementById('nmNgAge').value,10);
+  if(!(h>0)){ alert('Takvim önbelleği yaşı saat olarak pozitif bir sayı olmalı'); return; }
+  p.coverage_calendar_fallback=document.getElementById('nmNgFb').checked; p.calendar_max_age_h=h;
+  ngPost({params:p}, 'Takvim önbelleği yedeği ('+(p.coverage_calendar_fallback?'açık':'kapalı')+', '+h+' saat)'); };
 window.nmNgAdd=()=>{ const n=window.NM_NEWS||{}; const p=JSON.parse(JSON.stringify(n.params||{}));
   p.scheduled_overrides=(p.scheduled_overrides||[]).concat([{topic:document.getElementById('nmNgTopic').value,start_utc:document.getElementById('nmNgStart').value.trim(),
     end_utc:null,known_from_utc:new Date().toISOString().replace(/\.\d+Z$/,'Z'),source_url:document.getElementById('nmNgSrc').value.trim()}]);

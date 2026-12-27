@@ -76,3 +76,60 @@ def test_execution_core_news_gate_on_blocks_shadow_does_not(tmp_path):
         assert rd["news_gate"]["block"] == "NEWS_WAIT"
         if mode == "ON":
             assert "NEWS_WAIT" in rd["reasons"]
+
+
+# ---- kaynak kesildiğinde takvim önbelleğiyle devam (kullanıcı kararı 26.12.2026) ----
+def _cov(cal_age_h, t):
+    """Zorunlu kaynak düşmüş (kapsam UNAVAILABLE) + takvim kaynağı cal_age_h saat önce başarılı."""
+    cov = {"fed_monetary": {"source_id": "fed_monetary", "required": True, "health": "CHECK_FAILED",
+                            "last_success_ms": None},
+           "bls_calendar": {"source_id": "bls_calendar", "required": False, "health": "STALE",
+                            "last_success_ms": None if cal_age_h is None else t - int(cal_age_h * 3_600_000)}}
+    return G.NewsStore({"at_ms": t, "events": {}, "coverage": {"*": cov, "BTCUSDT": cov}})
+
+
+def test_coverage_lost_waits_by_default():
+    """Varsayılan: kaynak kesilince yeni giriş bekler ('haber yok' bilinmiyor demektir)."""
+    t = iso_ms("2026-01-05T12:00:00Z")
+    r = NewsPolicy({"scheduled_overrides": [WIN]}).evaluate("BTCUSDT", t, news=_cov(2, t))
+    assert r["mode"] == "WAIT" and "NEWS_COVERAGE_UNAVAILABLE" in r["reason_codes"]
+    assert r["coverage"]["status"] == "UNAVAILABLE" and "fallback" not in r["coverage"]
+
+
+def test_coverage_lost_with_fresh_calendar_continues():
+    """Yedek açıkken taze takvim önbelleğiyle devam; kapsam kaybı kayda geçer ama giriş beklemez."""
+    t = iso_ms("2026-01-05T12:00:00Z")
+    p = NewsPolicy({"scheduled_overrides": [WIN], "coverage_calendar_fallback": True})
+    r = p.evaluate("BTCUSDT", t, news=_cov(6, t))                 # takvim 6 saat önce çekilmiş
+    assert r["mode"] == "NORMAL" and r["allowed_directions"] == ["LONG", "SHORT"]
+    assert "NEWS_COVERAGE_CALENDAR_FALLBACK" in r["reason_codes"]
+    assert r["coverage"]["fallback"] == "CALENDAR" and r["coverage"]["calendar_age_h"] == 6.0
+    # takvim penceresi yine çalışır: yedek, takvim WAIT'ini kaldırmaz
+    r2 = p.evaluate("BTCUSDT", iso_ms("2026-01-01T00:00:00Z"), news=_cov(6, iso_ms("2026-01-01T00:00:00Z")))
+    assert r2["mode"] == "WAIT" and "NEWS_SCHEDULED_WAIT" in r2["reason_codes"]
+
+
+def test_stale_or_missing_calendar_stops_new_entries():
+    """Takvim önbelleği bayatsa ya da hiç yoksa yedek devreye girmez: yeni giriş durur."""
+    t = iso_ms("2026-01-05T12:00:00Z")
+    p = NewsPolicy({"scheduled_overrides": [WIN], "coverage_calendar_fallback": True, "calendar_max_age_h": 168})
+    bayat = p.evaluate("BTCUSDT", t, news=_cov(200, t))            # 200 saat > 168
+    assert bayat["mode"] == "WAIT" and bayat["coverage"]["fallback"] == "CALENDAR_STALE"
+    assert bayat["coverage"]["calendar_age_h"] == 200.0
+    yok = p.evaluate("BTCUSDT", t, news=_cov(None, t))
+    assert yok["mode"] == "WAIT" and yok["coverage"]["calendar_age_h"] is None
+    # haber ajanı hiç çalışmıyorsa (kapsam UNKNOWN) yedek yok: takvim yaşı bilinmiyor
+    assert NewsPolicy({"coverage_calendar_fallback": True}).evaluate("BTCUSDT", t)["mode"] == "WAIT"
+
+
+def test_gate_settings_validate_calendar_fallback_fields(tmp_path):
+    """Takvim yedeği ayarları doğrulanır: tip ve pozitiflik (API'ye bozuk değer yazılamaz)."""
+    p = tmp_path / "news_gate.json"
+    G.save(p, {"params": {"coverage_calendar_fallback": True, "calendar_max_age_h": 48}}, "test")
+    cfg, err = G.read(p)
+    assert err is None and cfg["params"]["coverage_calendar_fallback"] is True
+    assert cfg["params"]["calendar_max_age_h"] == 48
+    with pytest.raises(ValueError):
+        G.save(p, {"params": {"coverage_calendar_fallback": "evet"}}, "test")
+    with pytest.raises(ValueError):
+        G.save(p, {"params": {"calendar_max_age_h": 0}}, "test")
