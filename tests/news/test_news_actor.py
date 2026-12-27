@@ -146,3 +146,42 @@ def test_ui_news_sources_endpoints(tmp_path):
     assert v["sources_healthy"] == 14 and v["process_alive"] in (True, False)
     s = api.handle("GET", "/api/news/summary", {}, None, True, False)[1]
     assert s["sources_enabled"] == 14 and isinstance(s["recent_events"], list)
+
+
+def test_contact_goes_into_user_agent_and_is_validated(tmp_path):
+    """Resmi kaynaklar User-Agent'ta iletişim bekler: adres ayardan gelir, doğrulanır, UA'ya eklenir."""
+    for bozuk in ("satır\nsonu", "sadece-metin", "x" * 130):
+        with pytest.raises(ValueError):
+            A.save_settings(tmp_path, {"contact": bozuk}, "t")
+    s = A.save_settings(tmp_path, {"contact": "memo@ornek.com", "enabled": True}, "t")
+    assert s["contact"] == "memo@ornek.com"
+
+    uas = []
+
+    class UAFetch(Fetch):
+        def __call__(self, url, ua, timeout, etag=None, lm=None):
+            uas.append(ua)
+            return super().__call__(url, ua, timeout, etag, lm)
+
+    a = A.NewsActor(tmp_path, fetch=UAFetch(), clock=lambda: T)
+    a.tick()
+    assert uas and all(u.endswith("memo@ornek.com") and "N-Memobot" in u for u in uas)
+    assert A.save_settings(tmp_path, {"contact": ""}, "t")["contact"] == ""      # boşaltılabilir
+    assert A.save_settings(tmp_path, {"contact": "https://ornek.com/iletisim"}, "t")["contact"]
+
+
+def test_contact_saved_via_api_but_not_written_to_audit_log(tmp_path):
+    """Uçtan kaydedilir (UI alanı), denetim kaydına adres değil yalnız 'ayarlandı mı' bilgisi geçer."""
+    import json as _j
+
+    from nmemobot.api.api import Api
+    api = Api(tmp_path, {"klines_fetch": False})
+    code, v = api.handle("POST", "/api/news/sources", {}, {"contact": "memo@ornek.com"}, True, False)
+    assert code == 200 and v["settings"]["contact"] == "memo@ornek.com"
+    assert api.handle("POST", "/api/news/sources", {}, {"contact": "yanlis"}, True, False)[0] == 400
+    assert api.handle("GET", "/api/news/sources", {}, None, True, False)[1]["settings"]["contact"] == "memo@ornek.com"
+    satirlar = [_j.loads(x) for x in (tmp_path / "ui" / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+                if x.strip()]
+    ns = [r for r in satirlar if r.get("action") == "news_sources"]
+    assert ns and all("memo@ornek.com" not in _j.dumps(r, ensure_ascii=False) for r in ns)
+    assert [r for r in ns if r["code"] == 200][-1]["contact_set"] is True

@@ -1563,11 +1563,14 @@ class Api:
         by = str(b.get("by") or "").strip() or "kullanıcı (UI)"
         try:
             new = NA.save_settings(self.d, {k: b[k] for k in ("enabled", "disabled_sources", "rss_interval_s",
-                                                              "page_interval_s", "calendar_interval_s") if k in b}, by)
+                                                              "page_interval_s", "calendar_interval_s",
+                                                              "contact") if k in b}, by)
         except ValueError as e:
             self._audit({"action": "news_sources", "code": 400, "local": local})
             raise ApiError(400, str(e)) from None
-        self._audit({"action": "news_sources", "code": 200, "local": local, "body": new})
+        self._audit({"action": "news_sources", "code": 200, "local": local,
+                     "body": {k: v for k, v in new.items() if k != "contact"},   # iletişim adresi loga yazılmaz
+                     "contact_set": bool(new.get("contact"))})
         return {"ok": True, "settings": new, "note": "Haber Actor ayarı 30 sn içinde okur"}
 
     def news_gate_save(self, b, local):

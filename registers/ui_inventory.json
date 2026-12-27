@@ -1,9 +1,9 @@
 {
  "meta": {
-  "generated_utc": "2026-12-27T20:09:06+00:00",
+  "generated_utc": "2026-12-27T20:25:50+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 539
+   "GERÇEK": 540
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -472,6 +472,15 @@
    "screen": "ayarlar",
    "kind": "input",
    "label": "connections › nmNsC",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"
+  },
+  {
+   "id": "ayarlar/input/connections › nmNsContact",
+   "screen": "ayarlar",
+   "kind": "input",
+   "label": "connections › nmNsContact",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/risk/limits(+preview), /api/binance/status|save, /api/control/kill-switch, /api/cloud/*, /api/reports (Rapor E-postası), /api/news/sources (Haber Kaynakları)"

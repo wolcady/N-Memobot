@@ -67,6 +67,15 @@ def save_settings(d: Path, changes: dict, by: str) -> dict:
         if not isinstance(ds, list) or any(x not in S.BY_ID for x in ds):
             raise ValueError(f"disabled_sources yalnız bilinen kaynaklar: {sorted(S.BY_ID)}")
         new["disabled_sources"] = sorted(set(ds))
+    if "contact" in changes:
+        # Fed/BLS/SEC gibi resmi kaynaklar User-Agent'ta iletişim bilgisi bekler (nezaket kuralı);
+        # boşsa yoklama yine yapılır ama engellenebilir.  Değer yalnız giden isteğin UA başlığına eklenir.
+        c = str(changes["contact"] or "").strip()
+        if len(c) > 120 or any(ch in c for ch in "\r\n"):
+            raise ValueError("contact en çok 120 karakter, satır sonu içeremez")
+        if c and not (("@" in c and "." in c.split("@")[-1]) or c.startswith(("http://", "https://"))):
+            raise ValueError("contact e-posta ya da http(s) adresi olmalı (ör. memo@ornek.com)")
+        new["contact"] = c
     for k, lo, hi in (("rss_interval_s", 30, 3600), ("page_interval_s", 120, 7200), ("calendar_interval_s", 3600, 86400)):
         if k in changes:
             try:

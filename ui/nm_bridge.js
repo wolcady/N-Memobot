@@ -596,6 +596,10 @@ async function nmNewsSrcRender(){
   box.innerHTML='<h3>Haber Kaynakları · Haber Actor <span class="livetag">CANLI</span></h3>'+
     '<p class="mut" style="font-size:11.5px">'+esc(n.note)+' Süreç: '+(n.process_alive?'çalışıyor':'görünmüyor (bekçi başlatır: python -m nmemobot haber)')+' · '+esc(n.news_source_live)+'</p>'+
     '<div class="togglerow"><span>Kaynak yoklama</span><span><select id="nmNsOn"><option value="true"'+(st.enabled?' selected':'')+'>açık</option><option value="false"'+(st.enabled?'':' selected')+'>kapalı</option></select></span></div>'+
+    '<div class="togglerow"><span>İletişim adresi (User-Agent)</span><span>'+
+      '<input id="nmNsContact" value="'+esc(st.contact||'')+'" placeholder="memo@ornek.com" style="width:230px">'+
+      '</span></div>'+
+    '<p class="mut" style="font-size:11.5px;margin:2px 0 8px">Fed, BLS, SEC gibi resmi kaynaklar isteğin User-Agent başlığında iletişim bilgisi bekler; boş bırakılırsa yoklama yine yapılır ama bu kaynaklar engelleyebilir. Yalnız giden isteğe eklenir; denetim kaydına ve rapora yazılmaz.</p>'+
     '<div class="togglerow"><span>Aralık (sn): RSS / sayfa / takvim</span><span><input id="nmNsR" type="number" value="'+esc(st.rss_interval_s)+'" style="width:64px"> <input id="nmNsP" type="number" value="'+esc(st.page_interval_s)+'" style="width:64px"> <input id="nmNsC" type="number" value="'+esc(st.calendar_interval_s)+'" style="width:76px"></span></div>'+
     '<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Kullan</th><th>Kaynak</th><th>Tür</th><th>Sağlık</th><th>Son başarılı</th><th>Hata</th></tr></thead><tbody>'+
     (n.sources||[]).map(s=>'<tr><td>'+(s.kind==='binance_ws'?'<span class="mut">anahtarlı · yok</span>':'<input type="checkbox" class="nmNsSrc" data-id="'+esc(s.source_id)+'"'+(off.includes(s.source_id)?'':' checked')+'>')+'</td><td>'+esc(s.name)+' <span class="mut">'+esc(s.tier)+(s.required?' · zorunlu':'')+'</span></td><td>'+esc(s.kind)+'</td><td>'+hp(s.health)+'</td><td>'+when(s.last_success_ms)+'</td><td class="mut">'+esc(s.last_error?(s.last_error.status+' '+(s.last_error.detail||'')).slice(0,80):'—')+'</td></tr>').join('')+'</tbody></table></div>'+
@@ -603,7 +607,8 @@ async function nmNewsSrcRender(){
 }
 window.nmNsSave=async()=>{ const off=[...document.querySelectorAll('.nmNsSrc')].filter(c=>!c.checked).map(c=>c.dataset.id);
   const b={enabled:document.getElementById('nmNsOn').value==='true',disabled_sources:off,rss_interval_s:Number(document.getElementById('nmNsR').value),
-    page_interval_s:Number(document.getElementById('nmNsP').value),calendar_interval_s:Number(document.getElementById('nmNsC').value)};
+    page_interval_s:Number(document.getElementById('nmNsP').value),calendar_interval_s:Number(document.getElementById('nmNsC').value),
+    contact:document.getElementById('nmNsContact').value.trim()};
   if(!confirm('Haber kaynağı ayarı kaydedilsin mi?'+(b.enabled?' (yoklama AÇIK — kapı yine SHADOW ise karara etkisi yok)':''))) return;
   const r=await postJSON('/api/news/sources',b); const m=document.getElementById('nmNsMsg');
   if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">Kaydedildi — '+esc(r.data.note)+'</div>':'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>';
