@@ -49,3 +49,20 @@ def test_catalog_unit_resumes_and_runs_low_priority():
     assert "gecmis katalog" in KATALOG and "Type=simple" in KATALOG
     assert "Restart=on-failure" in KATALOG and "Nice=15" in KATALOG and "IOSchedulingClass=idle" in KATALOG
     assert "katalog.log" in KATALOG and "nmemobot-katalog" in KUR
+
+
+IS = Path("tools/wsl/is.sh").read_text(encoding="utf-8")
+
+
+def test_job_helper_guards_dates_and_catalog(tmp_path):
+    """is.sh: bozuk tarihi reddeder, katalog koşarken backtest'i kendiliğinden başlatmaz, puan yazmaz."""
+    import os
+    import subprocess
+    assert "puanlari-kaydet" in IS and "verilmez" in IS            # canlı puan defterine yazılmaz
+    assert "ZORLA" in IS and "KAPSAM YETERSİZ" in IS               # katalog koşarken uyarı + bilinçli zorlama
+    env = {**os.environ, "PATH": os.environ["PATH"]}
+    r = subprocess.run(["bash", "tools/wsl/is.sh", "backtest", "2026-10-01", "2026-12-277"],
+                       capture_output=True, text=True, env=env, timeout=60)
+    assert r.returncode == 2 and "YYYY-MM-DD" in r.stdout          # 27.12'deki yazım hatası artık yakalanıyor
+    r = subprocess.run(["bash", "tools/wsl/is.sh", "backtest"], capture_output=True, text=True, env=env, timeout=60)
+    assert r.returncode == 2 and "kullanım" in r.stdout

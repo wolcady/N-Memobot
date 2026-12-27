@@ -68,6 +68,19 @@ systemctl --user start nmemobot-katalog
 journalctl --user -u nmemobot-katalog -f
 ```
 
+## Uzun işler: `tools/wsl/is.sh`
+
+Katalog ve backtest'i elle `systemd-run` yazmadan yürütmek için (tarih yazım hatası ve katalog
+bitmeden backtest koşturma tuzağına karşı kontrollü):
+
+```bash
+./tools/wsl/is.sh durum                            # hangi iş koşuyor + katalog son satırı
+./tools/wsl/is.sh katalog                          # zip -> Parquet
+./tools/wsl/is.sh backtest 2026-10-01 2026-12-27   # katalog koşuyorsa uyarır, başlatmaz
+./tools/wsl/is.sh izle backtest                    # canlı günlük
+./tools/wsl/is.sh dur katalog
+```
+
 ## Backtest (katalog hazır olunca)
 
 Backtest **ayar dosyasındaki aktif stratejileri** ölçer (şu an 19 strateji; S17/S19 ayrı servis) ve her
