@@ -535,8 +535,13 @@ def cmd_backtest(args) -> int:
     if rep.get("error"):
         print(f"[HATA] {rep['error']}; atlanan: {rep.get('skipped')}")
         return 2
+    cov = rep.get("coverage") or {}
+    if cov and not cov.get("sufficient"):
+        print(f"[UYARI] {cov['verdict']}: {cov['symbols_used']}/{cov['symbols_requested']} sembol "
+              f"(%{cov['coverage_pct']}) — {cov['note']}")
     print(f"Backtest {args.baslangic} -> {args.bitis}: {rep['trades']} işlem, net {rep['net_usdt']} USDT, "
-          f"bitiş bakiyesi {rep['end_balance_usdt']}, en büyük düşüş %{rep['max_drawdown_pct_closed']}")
+          f"bitiş bakiyesi {rep['end_balance_usdt']}, en büyük düşüş %{rep['max_drawdown_pct_closed']}"
+          + (f"  ·  VERİ KAPSAMI %{cov.get('coverage_pct')}" if cov else ""))
     for sid, b in sorted(rep["by_strategy"].items()):
         print(f"  {sid:32s} işlem {b['trades']:4d}  kazanma {b['win_rate']}  PF {b['profit_factor']}  net {b['net']}")
     if rep["symbols_skipped"]:

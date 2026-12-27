@@ -60,3 +60,16 @@ def test_scorebook_funding_rule_and_rating():
     nofund = build(trades, settings)
     assert nofund["S20_SUPERTREND|BTCUSDT"]["status"] == "UNRATED"
     assert "FUNDING_NOT_INCLUDED" in nofund["S20_SUPERTREND|BTCUSDT"]["reasons"]
+
+
+def test_coverage_marks_half_catalog_as_insufficient():
+    """Katalog yarımken çıkan sonuç 'kapsam yetersiz' damgası taşır: karşılaştırma/açma kararına girmez."""
+    from nmemobot.research.backtest import MIN_COVERAGE_PCT, coverage
+    tam = coverage(["BTCUSDT", "ETHUSDT"], {})
+    assert tam["sufficient"] and tam["coverage_pct"] == 100.0 and tam["note"] is None
+    # 27.12 pilotundaki durum: 23 sembol koştu, 64'ü katalogda yoktu
+    yarim = coverage([f"S{i}USDT" for i in range(23)], {f"X{i}USDT": "katalogda 15m mum yok" for i in range(64)})
+    assert not yarim["sufficient"] and yarim["verdict"] == "KAPSAM YETERSİZ"
+    assert yarim["coverage_pct"] < MIN_COVERAGE_PCT and "yeniden koşulmalı" in yarim["note"]
+    assert yarim["symbols_requested"] == 87 and yarim["symbols_used"] == 23
+    assert coverage([], {})["coverage_pct"] == 0.0            # sembol yoksa sıfır, bölme hatası yok

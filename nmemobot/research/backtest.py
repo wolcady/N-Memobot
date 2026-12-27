@@ -230,6 +230,23 @@ def run(spec: BacktestSpec) -> dict:
     return rep
 
 
+MIN_COVERAGE_PCT = 80.0          # bu oranın altında veri kapsamıyla çıkan sonuç karşılaştırma için kullanılmaz
+
+
+def coverage(used, skipped) -> dict:
+    """Veri kapsamı: istenen sembollerin kaçı gerçekten koştu.  Eksik veri sıfır sayılmaz; sonuç
+    kapsamıyla birlikte okunur (katalog yarımken koşulan backtest yanıltıcıdır)."""
+    want = len(used) + len(skipped)
+    pct = round(len(used) / want * 100, 1) if want else 0.0
+    ok = pct >= MIN_COVERAGE_PCT
+    return {"symbols_requested": want, "symbols_used": len(used), "symbols_skipped": len(skipped),
+            "coverage_pct": pct, "sufficient": ok,
+            "verdict": "KAPSAM YETERLİ" if ok else "KAPSAM YETERSİZ",
+            "note": None if ok else (f"istenen sembollerin yalnız %{pct}'i katalogda vardı; bu sonuç strateji "
+                                     f"karşılaştırması ya da açma kararı için kullanılmaz — katalog tamamlanınca "
+                                     f"yeniden koşulmalı")}
+
+
 def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
     ledger = [json.loads(x) for f in sorted((work / "ledger").glob("*.jsonl")) for x in f.read_text(encoding="utf-8").splitlines()]
     closed = [r for r in ledger if r["t"] == "position_closed"]
@@ -262,7 +279,8 @@ def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
     from nautilus_trader.model.currencies import USDT
     end_bal = float(acct.balance_total(USDT).as_decimal()) if acct else None
     return {"spec": {k: v for k, v in spec.__dict__.items() if k != "exchange_info"}, "strategies": sids,
-            "symbols_used": used, "symbols_skipped": skipped, "trades": len(closed), "by_strategy": by,
+            "symbols_used": used, "symbols_skipped": skipped, "coverage": coverage(used, skipped),
+            "trades": len(closed), "by_strategy": by,
             "net_usdt": round(sum(float(r.get("net") or 0) for r in closed), 4), "end_balance_usdt": end_bal,
             "max_drawdown_pct_closed": round(mdd, 4), "risk_rejections": rej,
             "note": "Sonuçlar geçmiş veriyle simülasyondur; gelecekteki kârın göstergesi değildir. Kayma 1 tick varsayım, "
