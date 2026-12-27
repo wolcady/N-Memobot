@@ -104,3 +104,41 @@ def test_boundary_shift_chain_exact_zero_sum():
     assert len(g) == 1 and len(g[0]) == 3
     m[2]["trades_raw"] = 87                          # toplam sıfır değil -> sınır kayması sayılmaz
     assert boundary_pairs(m) == []
+
+
+def test_recon_buckets_tolerance_unrated_and_real_mismatch():
+    """Mutabakat üç kovaya ayrılır: tolerans içi tutarlı, agg boşluklu UNRATED (paydadan düşer), gerçek sapma kalır.
+
+    Gerekçe: bot mum hacmini aggTrade toplamıyla bit bit karşılaştırıyor; kova sınırında geç gelen tek bir işlem
+    bile sapma ~%0 iken "mismatch" yazıyordu. Eşik (%99,9) değişmedi, ölçü düzeltildi.
+    """
+    recs = [mk_min("2026-12-25T00:00:00Z", [60] + [0] * 12),
+            # tolerans içi (tek işlemlik yuvarlama): tutarlı sayılır
+            {"t": "event", "kind": "recon_mismatch", "at": "2026-12-25T00:15:03Z", "s": "A", "diff_pct": -0.004,
+             "agg_gaps_total": 0},
+            # aggTrade akışında boşluk var: UNRATED, sıfır sayılmaz
+            {"t": "event", "kind": "recon_mismatch", "at": "2026-12-25T01:15:03Z", "s": "B", "diff_pct": -9.1,
+             "agg_gaps_total": 2},
+            # gerçek sapma: boşluk yok, tolerans aşıldı
+            {"t": "event", "kind": "recon_mismatch", "at": "2026-12-25T02:15:03Z", "s": "C", "diff_pct": -1.4,
+             "agg_gaps_total": 0},
+            mk_min("2026-12-26T00:00:00Z", [60] + [0] * 12, recon=(1000, 997))]
+    rep = build_report(recs, hours=24)
+    r = rep["recon"]
+    assert (r["tolerance_hits"], r["unrated_agg_gap"], r["real_mismatch"]) == (1, 1, 1)
+    assert r["rated"] == 999                                   # agg boşluklu bar paydadan düştü
+    assert rep["metrics"]["recon_exact_pct"] == 99.7           # eski ölçü (bit bit) raporda kalır
+    assert rep["metrics"]["recon_match_pct"] == round((997 + 1) / 999 * 100, 3)
+    assert r["real_worst"][0]["s"] == "C"                      # gerçek sapma adıyla raporlanır
+
+
+def test_recon_real_mismatch_still_fails_acceptance():
+    """Gerçek sapma çoksa ölçüt yine kalır: tolerans bir kaçamak değil."""
+    mism = [{"t": "event", "kind": "recon_mismatch", "at": f"2026-12-25T0{i}:15:03Z", "s": f"S{i}",
+             "diff_pct": -3.0, "agg_gaps_total": 0} for i in range(1, 6)]
+    recs = [mk_min("2026-12-25T00:00:00Z", [60] + [0] * 12), *mism,
+            mk_min("2026-12-26T00:00:00Z", [60] + [0] * 12, recon=(1000, 995))]
+    rep = build_report(recs, hours=24)
+    assert rep["recon"]["real_mismatch"] == 5
+    assert rep["metrics"]["recon_match_pct"] == 99.5
+    assert rep["acceptance"]["mum-aggTrade mutabakatı >= %99,9"] == "KALDI"

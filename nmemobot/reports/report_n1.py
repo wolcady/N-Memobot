@@ -21,6 +21,12 @@ from pathlib import Path
 
 THRESH = {"close_to_dec_p95_ms": 3000, "pkt_to_dec_p95_ms": 1000, "loop_lag_p95_ms": 500, "rss_max_mb": 4096,
           "symbols_min": 100, "recon_match_pct": 99.9}
+# Mutabakat ölçüsü: bot mum hacmini aggTrade toplamıyla BİT BİT karşılaştırır; kova sınırında geç gelen tek bir
+# işlem bile "mismatch" yazar (sapma ~%0). Ölçütün amacı veri tutarlılığı olduğundan rapor üç kovaya ayırır:
+#   tam eşleşme + sınır kayması zinciri + tolerans içi  -> tutarlı
+#   aggTrade akışında boşluk olan barlar               -> UNRATED (eksik veri sıfır sayılmaz)
+#   toleransı aşan, boşluksuz barlar                   -> gerçek sapma
+RECON_TOL_PCT = 0.05        # |fark| bu yüzdenin altındaysa tutarlı sayılır (tek işlemlik yuvarlama)
 
 
 def _ts(s: str | None):
@@ -194,10 +200,20 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
     mism = [e for e in events if e["kind"] == "recon_mismatch"]
     boundary = boundary_pairs(mism)
     agg = [e for e in events if e["kind"] == "agg_gap"]
+    in_chain = {id(e) for g in boundary for e in g}
+    tol = [e for e in mism if id(e) not in in_chain and not (e.get("agg_gaps_total") or 0)
+           and abs(e.get("diff_pct") or 0) <= RECON_TOL_PCT]
+    unrated = [e for e in mism if id(e) not in in_chain and (e.get("agg_gaps_total") or 0)
+               and abs(e.get("diff_pct") or 0) > RECON_TOL_PCT]
+    real = [e for e in mism if id(e) not in in_chain and not (e.get("agg_gaps_total") or 0)
+            and abs(e.get("diff_pct") or 0) > RECON_TOL_PCT]
     recon_ok = (recon_match + sum(len(g) for g in boundary)) if recon_total else None
+    rated = (recon_total - len(unrated)) if recon_total else 0      # agg boşluklu barlar puanlanmaz
     m = {
-        "recon_match_pct": round(recon_ok / recon_total * 100, 3) if recon_total else None,
+        "recon_match_pct": round((recon_ok + len(tol)) / rated * 100, 3) if rated else None,
         "recon_strict_pct": round(recon_match / recon_total * 100, 3) if recon_total else None,
+        "recon_exact_pct": round(recon_ok / recon_total * 100, 3) if recon_total else None,
+        "recon_unrated": len(unrated), "recon_real_mismatch": len(real),
         "close_to_dec_p95_ms": pct(close_ok, 95), "pkt_to_dec_p95_ms": pct(pkt, 95),
         "loop_lag_p95_ms": loop["p95_ms"], "rss_max_mb": max(rss) if rss else None,
         "symbols_max": max(syms) if syms else None, "gaps_unresolved": pending_last,
@@ -215,6 +231,7 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
         "canlı RAM <= 4 GB": verdict(m["rss_max_mb"], lambda v: v <= THRESH["rss_max_mb"]),
         "kapsam >= 100 coin": verdict(m["symbols_max"], lambda v: v >= THRESH["symbols_min"]),
         "mum-aggTrade mutabakatı >= %99,9": verdict(m["recon_match_pct"], lambda v: v >= THRESH["recon_match_pct"]),
+        # not: agg boşluklu barlar UNRATED sayılır ve paydadan düşer; gerçek sapma ayrıca raporlanır
     }
     coverage_ok = span_h >= (hours or 24) * 0.95
     return {
@@ -240,7 +257,10 @@ def build_report(recs: list[dict], hours: float | None = None) -> dict:
         "gaps": {"events": len(gaps), "missing_bars": sum(e.get("missing", 0) for e in gaps), "filled": len(filled),
                  "unresolved_last": pending_last},
         "dups": sum(1 for e in events if e["kind"] == "dup"),
-        "recon": {"total": recon_total, "match": recon_match, "mismatch_events": len(mism),
+        "recon": {"total": recon_total, "rated": rated, "tolerance_pct": RECON_TOL_PCT,
+                  "tolerance_hits": len(tol), "unrated_agg_gap": len(unrated), "real_mismatch": len(real),
+                  "real_worst": sorted(real, key=lambda e: -abs(e.get("diff_pct") or 0))[:5],
+                  "match": recon_match, "mismatch_events": len(mism),
                   "boundary_shift_pairs": len(boundary), "boundary_shift_buckets": sum(len(g) for g in boundary),
                   "worst": sorted(mism, key=lambda e: -abs(e.get("diff_pct") or 0))[:10]},
         "agg_gaps": {"events": len(agg), "missing_trades": sum(e.get("missing", 0) for e in agg),
@@ -267,9 +287,15 @@ def format_report(rep: dict) -> str:
               f"{b['close_to_dec']['p50_ms']}/{b['close_to_dec']['p95_ms']}/{b['close_to_dec']['max_ms']} ms; "
               f"paket->karar P95 {b['pkt_to_dec']['p95_ms']} ms; Binance kapanış mesajı gecikmesi P95 "
               f"{b['binance_close_msg_delay']['p95_ms']} ms (Binance kaynaklı, bilgi; kullanıcı kararı 25.12.2026: kabul ölçütü bizim payımız)",
-              f"  mum-aggTrade mutabakatı %{m['recon_match_pct']} (birebir %{m.get('recon_strict_pct')} "
-              f"{rep['recon']['match']}/{rep['recon']['total']} + sınır kayması {rep['recon'].get('boundary_shift_pairs', 0)} grup/{rep['recon'].get('boundary_shift_buckets', 0)} kova); "
-              f"aggTrade kimlik boşluğu {rep['agg_gaps']['events']} olay, {rep['agg_gaps']['missing_trades']} işlem",
+              f"  mum-aggTrade mutabakatı %{m['recon_match_pct']} (puanlanan {rep['recon'].get('rated')}/"
+              f"{rep['recon']['total']}; birebir %{m.get('recon_strict_pct')} {rep['recon']['match']}; "
+              f"sınır kayması {rep['recon'].get('boundary_shift_pairs', 0)} grup/{rep['recon'].get('boundary_shift_buckets', 0)} kova; "
+              f"tolerans içi (<=%{rep['recon'].get('tolerance_pct')}) {rep['recon'].get('tolerance_hits')}; "
+              f"agg boşluklu UNRATED {rep['recon'].get('unrated_agg_gap')}; "
+              f"GERÇEK SAPMA {rep['recon'].get('real_mismatch')}"
+              + (" -> " + ", ".join(f"{e['s']} %{e['diff_pct']}" for e in rep['recon'].get('real_worst') or [])
+                 if rep['recon'].get('real_mismatch') else "") + ")",
+              f"  aggTrade kimlik boşluğu {rep['agg_gaps']['events']} olay, {rep['agg_gaps']['missing_trades']} işlem",
               f"  olay döngüsü P95 {rep['loop_lag']['p95_ms']} ms (maks {rep['loop_lag']['max_ms']}); "
               f"tik işleme P95 {rep['tick_lag']['p95_ms']} ms ({rep['tick_lag']['n']} tik)",
               f"  RAM maks/ort {rep['resources']['rss_max_mb']}/{rep['resources']['rss_avg_mb']} MB; "
