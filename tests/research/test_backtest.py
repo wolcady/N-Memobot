@@ -1,5 +1,6 @@
 """N5-01: canlıyla aynı kodla (StrategyHost + Koordinatör + ExecutionCore + Risk + takip stopu) backtest."""
 import json
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -92,3 +93,34 @@ def test_strategy_gates_use_single_maturity_source(tmp_path):
     for b in out.values():
         assert b["maturity"]["rows"]["dsr"] == "UNRATED" and b["maturity"]["rows"]["pbo"] == "UNRATED"
         assert "tam OOS sayılmaz" in b["maturity"]["note"]
+
+
+def test_trade_window_flags_entries_stopping_early():
+    """Girişler pencerenin sonundan çok önce kesildiyse (ör. düşüş kilidi) rapor bunu söyler."""
+    import nmemobot.research.backtest as B
+    gun = 86_400_000
+    t0 = int(datetime(2026, 10, 1, tzinfo=timezone.utc).timestamp() * 1000)
+    closed = [{"t": "position_closed", "entry_ms": t0 + i * gun, "exit_ms": t0 + i * gun + 3600_000, "net": -1.0,
+               "src": "S20"} for i in range(38)]                       # 1 Ekim - 8 Kasım arası girişler
+    ledger = closed + [{"t": "risk_decision", "decision": "REJECT", "reasons": ["DRAWDOWN_LOCK"]} for _ in range(12)]
+    spec = B.BacktestSpec(catalog_dir="x", start="2026-10-01", end="2026-12-27", settings_dir="y")
+
+    class FakeEng:
+        class portfolio:
+            @staticmethod
+            def account(_v):
+                return None
+        @staticmethod
+        def dispose():
+            pass
+    import json as _j
+    import tempfile
+    w = Path(tempfile.mkdtemp())
+    (w / "ledger").mkdir()
+    (w / "settings").mkdir()
+    (w / "ledger" / "trades_202610.jsonl").write_text("\n".join(_j.dumps(r) for r in ledger), encoding="utf-8")
+    rep = B.report(FakeEng, w, spec, ["S20"], ["BTCUSDT"], {})
+    tw = rep["trade_window"]
+    assert tw["drawdown_lock_rejections"] == 12 and tw["idle_days_at_end"] > 40
+    assert "yeni giriş yok" in tw["note"] and "kendiliğinden sıfırlanmaz" in tw["note"]
+    assert tw["active_days"] == 37.0 and tw["window_days"] == 87

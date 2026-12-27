@@ -548,6 +548,9 @@ def cmd_backtest(args) -> int:
         kapi = f"  [{m.get('status')}{(': ' + ', '.join(kalan)) if kalan else ''}]" if m else ""
         print(f"  {sid:32s} işlem {b['trades']:4d}  kazanma {b['win_rate']}  PF {b['profit_factor']}  "
               f"net {b['net']}{kapi}")
+    w = rep.get("trade_window") or {}
+    if w.get("note"):
+        print(f"[UYARI] {w['note']}  ·  etkin gün {w.get('active_days')}/{w.get('window_days')}")
     if rep["by_strategy"]:
         print("  kapılar §9.3: AUTO_PASSED bile canlıya geçiş değildir (Demo tutarlılığı + yazılı onay); "
               "DSR/PBO yalnız optimizasyon koşusunda ölçülür")

@@ -291,6 +291,25 @@ def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
         peak = max(peak, eq)
         mdd = max(mdd, (peak - eq) / peak * 100 if peak else 0)
     days = max(1, (datetime.fromisoformat(spec.end) - datetime.fromisoformat(spec.start)).days)   # kapı örneklemi
+    # İşlem penceresi ve risk kilidi: kilit bir kez açılınca kendiliğinden sıfırlanmaz; kilit sonrası yeni giriş
+    # olmazsa sonuç "87 günlük test" değil, kilide kadar olan dönemin testidir — raporda açıkça görünmeli.
+    # Ledger'daki "at" koşu saatidir (simüle zaman değil), bu yüzden kilit anı girişlerin kendi zamanından ölçülür:
+    # girişler pencerenin sonundan çok önce kesildiyse sonuç "87 günlük test" değil, o güne kadarki dönemin testidir.
+    ex_ms = sorted(int(r["exit_ms"]) for r in closed if r.get("exit_ms"))
+    en_ms = sorted(int(r["entry_ms"]) for r in closed if r.get("entry_ms"))
+    end_ms = int(datetime.fromisoformat(spec.end).replace(tzinfo=timezone.utc).timestamp() * 1000)
+    lock_rej = sum(1 for r in ledger if r.get("t") == "risk_decision"
+                   and "DRAWDOWN_LOCK" in (r.get("reasons") or []))
+    idle_days = round((end_ms - en_ms[-1]) / 86_400_000, 1) if en_ms else None
+    window = {"first_entry_ms": en_ms[0] if en_ms else None, "last_entry_ms": en_ms[-1] if en_ms else None,
+              "last_exit_ms": ex_ms[-1] if ex_ms else None, "window_days": days,
+              "active_days": round((en_ms[-1] - en_ms[0]) / 86_400_000, 1) if len(en_ms) > 1 else 0,
+              "idle_days_at_end": idle_days, "drawdown_lock_rejections": lock_rej}
+    if idle_days is not None and idle_days > max(3.0, days * 0.1):
+        window["note"] = (f"son girişten sonra {idle_days} gün yeni giriş yok"
+                          + (f" ({lock_rej} giriş düşüş kilidine takıldı; kilit kendiliğinden sıfırlanmaz)"
+                             if lock_rej else "")
+                          + f": sonuç {days} günün tamamını değil, {window['active_days']} günlük etkin dönemi ölçüyor")
     rej = {}
     for r in ledger:
         if r["t"] == "risk_decision" and r["decision"] not in ("APPROVE", "APPROVE_REDUCED"):
@@ -303,6 +322,6 @@ def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
             "symbols_used": used, "symbols_skipped": skipped, "coverage": coverage(used, skipped),
             "trades": len(closed), "by_strategy": gate_rows(by, days, mdd, work, bool(spec.funding)),
             "net_usdt": round(sum(float(r.get("net") or 0) for r in closed), 4), "end_balance_usdt": end_bal,
-            "max_drawdown_pct_closed": round(mdd, 4), "risk_rejections": rej,
+            "max_drawdown_pct_closed": round(mdd, 4), "risk_rejections": rej, "trade_window": window,
             "note": "Sonuçlar geçmiş veriyle simülasyondur; gelecekteki kârın göstergesi değildir. Kayma 1 tick varsayım, "
                     "funding dahil değil (N5 kalan)."}
