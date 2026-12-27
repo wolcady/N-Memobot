@@ -41,14 +41,16 @@ EOF
   echo "   -> $ENVF oluşturuldu: anahtarları sen gir (nano $ENVF)"
 fi
 
-echo "== 5/6 systemd kullanıcı servisi"
+echo "== 5/6 systemd kullanıcı servisleri"
 mkdir -p "$(dirname "$UNIT")"
 install -m 644 tools/wsl/nmemobot-bekci.service "$UNIT"
+install -m 644 tools/wsl/nmemobot-gecmis.service "$(dirname "$UNIT")/nmemobot-gecmis.service"
 if [ -d /run/systemd/system ]; then
   systemctl --user daemon-reload
   systemctl --user enable nmemobot-bekci.service >/dev/null
   sudo loginctl enable-linger "$USER" || true          # oturum kapansa da servis sürsün
   echo "   -> başlatmak için: systemctl --user start nmemobot-bekci"
+  echo "   -> geçmiş veri indirme (uzun sürer, kaldığı yerden devam eder): systemctl --user start nmemobot-gecmis"
 else
   echo "   -> systemd kapalı: /etc/wsl.conf içine [boot] systemd=true ekleyip 'wsl --shutdown' yapılmalı"
 fi

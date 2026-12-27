@@ -1,0 +1,25 @@
+# Geçmiş veri indirme (Binance Public Data -> G:\BotArchive). Uzun sürer; WSL kapanıp açılsa da devam eder.
+# Manifest (bulk.jsonl) sayesinde tamamlanan dosyalar yeniden indirilmez (ALREADY_VERIFIED), baştan başlamaz.
+# Kurulum:  systemctl --user enable --now nmemobot-gecmis
+# İzleme :  journalctl --user -u nmemobot-gecmis -f   ·   du -sh /mnt/g/BotArchive/N-Memobot
+# Bitince servis kendiliğinden durur (başarıyla biten iş yeniden başlatılmaz).
+[Unit]
+Description=N-Memobot gecmis veri indirme (Binance Public Data)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/n-memobot
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/nice -n 15 /usr/bin/ionice -c3 %h/n-memobot/.venv/bin/python -m nmemobot gecmis indir --isci 4
+# ağ/disk hatasında yeniden dener; başarıyla bitince durur
+Restart=on-failure
+RestartSec=120
+Nice=15
+IOSchedulingClass=idle
+StandardOutput=append:%h/n-memobot/data/logs/gecmis.log
+StandardError=append:%h/n-memobot/data/logs/gecmis.log
+
+[Install]
+WantedBy=default.target

@@ -23,3 +23,18 @@ def test_setup_uses_linux_lock_and_runs_tests():
 def test_wslconfig_limits_memory_and_keeps_all_cpus():
     assert "autoMemoryReclaim=gradual" in WSLCFG and "memory=<RAM_GB>GB" in WSLCFG
     assert "processors=0" in WSLCFG and WSLCFG.count("\nnetworkingMode=mirrored") == 0   # mirrored varsayılan değil
+
+
+GECMIS = Path("tools/wsl/nmemobot-gecmis.service").read_text(encoding="utf-8")
+
+
+def test_history_unit_resumes_and_runs_low_priority():
+    """Geçmiş indirme servisi: anahtar içermez, düşük öncelikli koşar, hatada yeniden dener, bitince durur."""
+    for line in GECMIS.splitlines():
+        if line.startswith("Environment=") and "PYTHONUNBUFFERED" not in line:
+            raise AssertionError(f"birimde anahtar olmaz: {line}")
+    assert "API_KEY" not in GECMIS and "SECRET" not in GECMIS          # indirme anahtarsız (herkese açık veri)
+    assert "gecmis indir" in GECMIS and "--isci 4" in GECMIS
+    assert "Restart=on-failure" in GECMIS and "Type=simple" in GECMIS  # başarıyla bitince yeniden başlamaz
+    assert "Nice=15" in GECMIS and "IOSchedulingClass=idle" in GECMIS  # canlı botu yormasın
+    assert "nmemobot-gecmis" in KUR                                    # kurulum betiği birimi kuruyor

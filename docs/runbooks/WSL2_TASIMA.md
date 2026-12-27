@@ -40,3 +40,21 @@ trilyon; hepsi geri geliyor (evren 100 -> ~119).
 1. `systemctl --user stop nmemobot-bekci`
 2. Windows: `C:\Bots\N-Memobot` içinde bekçiyi başlat (eski yol değişmedi; `data/` aynadan güncel).
 3. Evren yine 100 coine düşer (19 coin + BLESS 4h geçmişi yeniden dışarıda kalır).
+
+## Geçmiş veri indirme (uzun iş)
+
+İndirme saatler sürer ve WSL kapanırsa `nohup` ile başlatılmış süreç ölür. Servis olarak koştur:
+
+```bash
+systemctl --user start nmemobot-gecmis        # kaldığı yerden devam eder (manifest biteni atlar)
+journalctl --user -u nmemobot-gecmis -f       # ilerleme
+du -sh /mnt/g/BotArchive/N-Memobot            # boyut
+find /mnt/g/BotArchive/N-Memobot -name '*.zip' | wc -l
+```
+
+Servis düşük öncelikli koşar (`Nice=15`, `IOSchedulingClass=idle`), canlı botu yormaz; ağ/disk hatasında
+120 sn sonra yeniden dener, iş başarıyla bitince kendiliğinden durur. Bitince katalog:
+
+```bash
+./.venv/bin/python -m nmemobot gecmis katalog
+```
