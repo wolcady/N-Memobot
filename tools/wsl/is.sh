@@ -39,6 +39,10 @@ case "$islem" in
       echo "     bitmesini bekle:  $0 izle katalog     ·     yine de koşmak için: ZORLA=1 $0 backtest $bas $bit"
       [ "${ZORLA:-0}" = "1" ] || exit 1
     fi
+    if aktif backtest; then
+      echo "backtest zaten koşuyor — bitmesini bekle ($0 izle backtest) ya da $0 dur backtest"
+      exit 0                                   # koşan işin üstüne yazma (systemd-run eskisini düşürür)
+    fi
     systemctl --user reset-failed nmemobot-backtest 2>/dev/null || true
     systemd-run --user --unit=nmemobot-backtest --working-directory="$PWD" \
       --property=Nice=15 --property=IOSchedulingClass=idle \
