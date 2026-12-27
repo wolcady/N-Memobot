@@ -4008,6 +4008,40 @@ function getStratRoster(force){
   STRAT_ROSTER_PROMISE=fetchJSON('/api/strategies').then(v=>{ STRAT_ROSTER=v; return v; });
   return STRAT_ROSTER_PROMISE;
 }
+function nmEsc(x){ return String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+/* ---- Demo izin listesi (GERÇEK): strateji AKTİF olsa bile listede değilse emir göndermez ----
+   İki ayrı kapı: (1) strateji aktif mi, (2) Demo'da emir göndermesine izin var mı. Liste yalnız bu
+   bilgisayardan ve onayla değişir, her değişiklik kayda geçer, bot 10 sn içinde uygular. */
+function stratAllowedHtml(roster,group){
+  const A=(roster&&roster.allowed)||{}, all=A.list===null||A.list===undefined&&A.source==='config'&&!A.list;
+  const port=A.portable||[], cur=A.list;
+  const hepsi=cur===null;
+  const say=hepsi?('taşınmış hepsi ('+port.length+')'):(cur?cur.length+' strateji':'—');
+  return '<div class="panel" style="margin-bottom:14px">'+
+    '<h3>DEMO İZİN LİSTESİ <span class="pill '+(hepsi?'warn':'off')+'">'+nmEsc(say)+'</span> <span class="mut" style="font-size:11px">kaynak: '+nmEsc(A.source||'—')+'</span></h3>'+
+    '<p class="mut" style="font-size:11.5px">Strateji <b>aktif</b> olsa bile bu listede değilse Demo\'da <b>emir göndermez</b> (sinyal üretir, gölgede kalır). Taşınmamış kod listeye giremez. Değişiklik yalnız bu bilgisayardan, onayla; bot 10 sn içinde uygular.</p>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'+
+      '<button class="btn" onclick="stratAllowedSet(\''+group+'\',null)">Hepsine izin ver (taşınmış '+port.length+')</button>'+
+      '<button class="btn ghost" onclick="stratAllowedFromChecks(\''+group+'\')">Seçtiklerimi kaydet</button>'+
+      '<button class="btn ghost" style="border-color:var(--bad);color:var(--bad)" onclick="stratAllowedSet(\''+group+'\',[])">Hiçbirine izin verme</button>'+
+    '</div>'+
+    '<div class="grid3" style="gap:4px 14px">'+port.map(sid=>'<label class="togglerow" style="cursor:pointer"><span style="font-size:11.5px">'+nmEsc(sid)+'</span>'+
+      '<input type="checkbox" class="nmAllowCk" value="'+nmEsc(sid)+'"'+((hepsi||(cur||[]).includes(sid))?' checked':'')+'></label>').join('')+'</div>'+
+    '<div id="stratAllowMsg_'+group+'" style="margin-top:8px"></div></div>';
+}
+async function stratAllowedSet(group,list){
+  const ne=list===null?('TAŞINMIŞ TÜM stratejiler'):(list.length?list.length+' strateji':'HİÇBİR strateji');
+  if(!confirm('Demo izin listesi GERÇEKTEN değişsin mi? Yeni liste: '+ne+'. Listedeki stratejiler (aktifse) Demo\'da emir gönderir.')) return;
+  const el=document.getElementById('stratAllowMsg_'+group);
+  const res=await postJSON('/api/strategies/allowed',{allowed:list,confirm:true});
+  if(!res.ok){ if(el) el.innerHTML='<div class="callout" style="color:var(--bad)">Kaydedilemedi: '+((res.data&&res.data.error)||('HTTP '+res.status))+'</div>'; return; }
+  await getStratRoster(true); await renderStratListReal(group);
+  const m=document.getElementById('stratAllowMsg_'+group);
+  if(m) m.innerHTML='<div class="callout" style="color:var(--good)">'+nmEsc((res.data&&res.data.note)||'Kaydedildi.')+'</div>';
+}
+function stratAllowedFromChecks(group){
+  stratAllowedSet(group,[...document.querySelectorAll('.nmAllowCk')].filter(c=>c.checked).map(c=>c.value));
+}
 /* ---- Stratejiler — GERÇEK yazma (aktif/pasif + ayar kaydetme) ---- */
 function stratListMsg(group,html){ const el=document.getElementById('stratListMsg_'+group); if(el) el.innerHTML=html; }
 async function stratToggleActive(group,sid,turnOn,fromDetail){
@@ -4102,6 +4136,7 @@ async function renderStratListReal(group){
       '</div>'+
       '<div id="stratListMsg_'+group+'" style="margin-top:8px"></div>'+
     '</div>'+
+    stratAllowedHtml(roster,group)+
     '<div class="grid3" id="stratGrid_'+group+'">'+items.map(it=>{
       const settings=it.settings||{};
       const avail=it.available!==false;

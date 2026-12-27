@@ -235,3 +235,25 @@ def test_extended_risk_shadow_panel(env):
     assert page.locator("#riskBody button", has_text="Şimdi hesapla").count() == 1
     assert not errs, errs[:3]                                  # ilk yüklemede boş yanıt / JS hatası olmamalı
     page.close()
+
+
+def test_demo_allowed_list_panel_is_real(env):
+    """Demo izin listesi paneli gerçek: liste /api/strategies'den gelir, kaydetme gerçek uca gider (28.12)."""
+    url, browser, d = env
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(500)
+    page.evaluate("goNav('strat-temel')")
+    page.wait_for_function("document.body.innerText.includes('DEMO İZİN LİSTESİ')", timeout=10000)
+    govde = page.inner_text("body")
+    assert "emir göndermez" in govde                            # iki kapı: aktiflik + izin listesi
+    assert "Taşınmamış kod listeye giremez" in govde
+    assert page.locator("input.nmAllowCk").count() >= 18         # taşınmış stratejiler + S17/S19
+    for lbl in ("Hepsine izin ver", "Seçtiklerimi kaydet", "Hiçbirine izin verme"):
+        assert page.locator("button", has_text=lbl).count() >= 1
+    assert "ÖRNEK" not in govde
+    assert not errs, errs[:3]
+    page.close()

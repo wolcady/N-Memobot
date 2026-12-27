@@ -55,6 +55,25 @@ def bar_to_xbar(bar: Bar) -> XBar:
                 None if q is None else float(q), None if tbb is None else float(tbb))
 
 
+def read_allowed(data_dir, fallback: tuple | None) -> tuple[tuple[str, ...] | None, str]:
+    """Demo izin listesi: data/settings/strategies_allowed.json varsa O geçerlidir, yoksa config'teki değer.
+    Tek kaynak (risk_limits.json deseni): kullanıcı arayüzden değiştirince bot yeniden başlamadan uygular.
+    Dosya bozuksa config'e DÜŞÜLMEZ — en dar liste (boş küme) geçerli olur, çünkü sessizce genişlemek riski artırır."""
+    f = Path(data_dir) / "settings" / "strategies_allowed.json"
+    if not f.exists():
+        return (tuple(fallback) if fallback is not None else None), "config"
+    try:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        a = d.get("allowed")
+        if a is None:
+            return None, "dosya (hepsi)"
+        if not isinstance(a, list) or any(not isinstance(x, str) for x in a):
+            raise ValueError("allowed listesi geçersiz")
+        return tuple(a), "dosya"
+    except (OSError, ValueError) as e:
+        return (), f"dosya okunamadı ({type(e).__name__}): hiçbir strateji emir göndermez"
+
+
 def import_settings(path: Path, legacy: str | None) -> str | None:
     if path.exists() or not legacy or not Path(legacy).exists():
         return None
@@ -136,6 +155,11 @@ class StrategyHost(Actor):
             return
         want, cfgs = {}, {}
         self.not_running = {}
+        allowed, allow_src = read_allowed(self.config.data_dir, self.config.allowed)
+        if (allowed, allow_src) != getattr(self, "_allow_last", None):
+            self.log.info(f"[STRATEJİ] Demo izin listesi: {allow_src} · "
+                          f"{'taşınmış hepsi' if allowed is None else f'{len(allowed)} strateji'}")
+            self._allow_last = (allowed, allow_src)
         for sid, cfg in (d.get("strategies") or {}).items():
             if not cfg.get("active"):
                 continue
@@ -145,8 +169,8 @@ class StrategyHost(Actor):
                 self.log.warning(f"[STRATEJİ] {sid} aktif ama henüz taşınmadı (N4): çalışmıyor")
                 self.not_running[sid] = "henüz taşınmadı (N4)"
                 continue
-            if self.config.allowed is not None and sid not in self.config.allowed:
-                self.log.info(f"[STRATEJİ] {sid} aktif ama Demo izin listesinde değil (orders.execution.strategies_allowed)")
+            if allowed is not None and sid not in allowed:
+                self.log.info(f"[STRATEJİ] {sid} aktif ama Demo izin listesinde değil ({allow_src})")
                 self.not_running[sid] = "Demo izin listesinde değil"
                 continue
             tf = cfg.get("timeframe", "15m")

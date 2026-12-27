@@ -839,7 +839,7 @@ class Api:
     def _strategy_item(self, sid, cfg, sigs, trades, run) -> dict:
         GROUP_SIDS, PORTED, TIMEFRAMES = _lazy("nmemobot.strategies.host", "GROUP_SIDS", "PORTED", "TIMEFRAMES")
         short = sid[:3]
-        allowed = self.cfg.get("strategies_allowed")
+        allowed = self._allowed()[0]
         why = None
         if sid not in PORTED and sid not in GROUP_SIDS:
             why = "henüz taşınmadı (N4 kalan: S11 ayrı süreç / S17-S19 çok bacaklı servis)"
@@ -869,6 +869,44 @@ class Api:
                 "last_evaluation": {"at_ms": max((r.get("last_bar_open_ms") or 0) for r in running)} if running else None,
                 "higher_timeframe_filter": (cfg.get("opt_filters") or {}).get("htf") if isinstance(cfg.get("opt_filters"), dict) else None}
 
+    def _allowed(self) -> tuple[tuple | None, str]:
+        """Demo izin listesi tek kaynaktan: data/settings/strategies_allowed.json varsa o, yoksa config."""
+        read_allowed = _lazy("nmemobot.strategies.host", "read_allowed")
+        cfg = self.cfg.get("strategies_allowed")
+        return read_allowed(self.d, tuple(cfg) if cfg is not None else None)
+
+    def allowed_save(self, b, local):
+        """Demo izin listesini kaydeder (GERÇEK ayar).  Yalnız yerelden; onay şart; her değişiklik kayda geçer.
+        allowed: null = taşınmış stratejilerin hepsi.  Liste taşınmamış kod içeremez (sessizce çalışmayan izin olmaz)."""
+        if not local:
+            raise ApiError(403, "izin listesi yalnız bu bilgisayardan (127.0.0.1) değiştirilebilir")
+        if b.get("confirm") is not True:
+            raise ApiError(400, "confirm:true gerekli")
+        GROUP_SIDS, PORTED = _lazy("nmemobot.strategies.host", "GROUP_SIDS", "PORTED")
+        a = b.get("allowed")
+        if a is not None:
+            if not isinstance(a, list) or any(not isinstance(x, str) for x in a):
+                raise ApiError(400, "allowed: strateji kodlarının listesi ya da null olmalı")
+            a = sorted(set(a))
+            bad = [x for x in a if x not in PORTED and x not in GROUP_SIDS]
+            if bad:
+                raise ApiError(400, f"taşınmamış strateji izin listesine giremez: {', '.join(bad)}")
+        old, src = self._allowed()
+        f = self.d / "settings" / "strategies_allowed.json"
+        doc = {"allowed": a, "by": "KULLANICI:ui", "updated_at_ms": now_ms(),
+               "note": "null = taşınmış stratejilerin hepsi; bot 10 sn içinde uygular"}
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, f)
+        with open(f.parent / "strategies_allowed_history.jsonl", "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"at_ms": doc["updated_at_ms"], "by": doc["by"], "from_source": src,
+                                 "old": list(old) if old is not None else None, "new": a}, ensure_ascii=False) + "\n")
+        self._jcache.pop(str(f), None)
+        n = "taşınmış hepsi" if a is None else f"{len(a)} strateji"
+        return {"ok": True, "allowed": a, "count": None if a is None else len(a),
+                "note": f"Demo izin listesi: {n}. Bot 10 sn içinde uygular; emir için stratejinin ayrıca AÇIK olması gerekir."}
+
     def strategies(self, q):
         GROUP_SIDS, PORTED = _lazy("nmemobot.strategies.host", "GROUP_SIDS", "PORTED")
         ss, err, p = self._sset()
@@ -882,6 +920,8 @@ class Api:
         return {"items": [self._strategy_item(sid, ss["strategies"].get(sid) or {}, sigs, trades, run) for sid in ids],
                 "settings_version": ss.get("version") or (int(p.stat().st_mtime) if p.exists() else None),
                 "settings_load_error": err, "adaptive_regime": None,
+                "allowed": (lambda t: {"list": list(t[0]) if t[0] is not None else None, "source": t[1],
+                                       "portable": sorted(set(PORTED) | set(GROUP_SIDS))})(self._allowed()),
                 "host": {"running": bool(run), "not_running": st.get("not_running") or {}}}
 
     def strategy_detail(self, sid):
@@ -1874,7 +1914,7 @@ POST_ROUTES = {
     "/api/risk/reset-lock": Api.reset_lock, "/api/risk/limits/preview": Api.limits_preview,
     "/api/risk/limits": Api.limits_save, "/api/risk/policy": Api.risk_policy_save,
     "/api/risk/shadow": Api.risk_shadow_save, "/api/control/shutdown": Api.shutdown,
-    "/api/strategies/bulk": Api.strategies_bulk, "/api/risk/entry-guards": Api.guards_save,
+    "/api/strategies/bulk": Api.strategies_bulk, "/api/strategies/allowed": Api.allowed_save, "/api/risk/entry-guards": Api.guards_save,
     "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,
     "/api/news/gate": Api.news_gate_save, "/api/news/sources": Api.news_sources_save, "/api/tuning/run": Api.tuning_run, "/api/tuning/approve": Api.tuning_approve,
     "/api/tuning/reject": Api.tuning_reject, "/api/tuning/rollback": Api.tuning_rollback,

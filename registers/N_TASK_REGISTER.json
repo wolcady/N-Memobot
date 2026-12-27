@@ -42,6 +42,12 @@
    "kapsam": "risk/sizing.py (kelly_fraction, r_multiples, kelly_vs_setting), risk/shadow.py (kelly, budget bölümleri), UI Risk › Risk gölge ölçümleri. Karar yolu okumaz; risk yüzdesini yalnız kullanıcı arayüzden değiştirir.",
    "dogrulama": "p=0,6 W=L=1 -> %20 ve p=0,5 W=2 L=1 -> %25 (klasik Kelly sonuçları); sürekli yaklaşım mü/sigma² ile çapraz kontrol",
    "acik": "RISK-E07 deney kaydı: ekonomik doğrulama NOT_EVALUATED (backtest/VAL sonrası)"
+  },
+  "DEMO_IZIN_LISTESI": {
+   "tarih": "2026-12-28",
+   "karar": "Demo izin listesi arayüzden düzenlenebilir oldu; kullanıcı 'tüm stratejileri açma taraftarıyım, kararı ben vericem' dedi.",
+   "kapsam": "strategies/host.py read_allowed (dosya > config, bozuksa boş liste), api.py _allowed + /api/strategies/allowed (yalnız 127.0.0.1, confirm, taşınmamış kod reddedilir, history), UI Stratejiler › Demo izin listesi.",
+   "not": "Liste değişikliği bot yeniden başlatma gerektirmiyor (10 sn). Açma/kapama kararı kullanıcınındır."
   }
  },
  "phases": {

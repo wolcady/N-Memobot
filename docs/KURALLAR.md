@@ -31,6 +31,10 @@ Nasıl çalıştığımız (dil, onay, test, commit biçimi) ayrı dosyada: [CAL
 - Risk limitleri ve kullanıcının kayıtlı ayarları onaysız değişmez; değişikliği **yalnız kullanıcı** yapar (arayüzden,
   yukarı ya da aşağı). Bot ya da strateji değiştiremez.
 - Stop genişlerse **miktar azalır** (risk sabit kalır).
+- **Demo izin listesi iki kapının ikincisidir**: strateji AÇIK olsa bile listede değilse emir göndermez (sinyal
+  üretir, gölgede kalır). Tek kaynak `data/settings/strategies_allowed.json`; dosya yoksa config'teki değer, dosya
+  bozuksa **hiçbir strateji** (config'e düşülmez). Yalnız kullanıcı, yalnız bu bilgisayardan (127.0.0.1) ve onayla
+  değiştirir; her değişiklik `strategies_allowed_history.jsonl`'a yazılır. Taşınmamış strateji listeye giremez.
 - Araştırma/optimizasyon kodu emir gönderemez.
 
 ## 3. Yeni özellik
