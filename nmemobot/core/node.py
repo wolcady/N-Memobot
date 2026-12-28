@@ -171,19 +171,25 @@ def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
             config={"data_dir": str(settings.paths.data_dir),
                     "settings_import_from": settings.execution.strategy_import_from,
                     "allowed": list(settings.execution.strategies_allowed)},
-        ))
-        if "S11_CROSS_CRYPTO_LEAD_LAG" in settings.execution.strategies_allowed:   # 1m evren + ayrı süreçte model
+        ))                                     # StrategyHost izin listesini kendisi tazeler (read_allowed)
+        # Demo izin listesi tek kaynaktan: data/settings/strategies_allowed.json varsa o, yoksa config. Düğümdeki
+        # Actor'ler bot açılırken kurulduğu için S11/S17/S19 izni değişince bot YENİDEN BAŞLATILMALIDIR (arayüzde
+        # "Botu Yeniden Başlat"); StrategyHost'takiler 10 sn içinde kendiliğinden uygulanır.
+        from nmemobot.strategies.host import ALL_SIDS, read_allowed
+        allowed, _src = read_allowed(settings.paths.data_dir, tuple(settings.execution.strategies_allowed))
+        allowed = set(ALL_SIDS if allowed is None else allowed)      # None = taşınmış stratejilerin hepsi
+        if "S11_CROSS_CRYPTO_LEAD_LAG" in allowed:   # 1m evren + ayrı süreçte model
             actors.append(ImportableActorConfig(
                 actor_path="nmemobot.strategies.s11_host:S11Host",
                 config_path="nmemobot.strategies.s11_host:S11HostConfig",
                 config={"data_dir": str(settings.paths.data_dir)},
             ))
-        if {"S17_COINTEGRATION_PAIRS", "S19_CROSS_SECTIONAL_MOMENTUM"} & set(settings.execution.strategies_allowed):
+        if {"S17_COINTEGRATION_PAIRS", "S19_CROSS_SECTIONAL_MOMENTUM"} & allowed:
             actors.append(ImportableActorConfig(                  # çok bacaklı (varsayılan GÖLGE: multileg_enabled=false)
                 actor_path="nmemobot.strategies.group_host:GroupHost",
                 config_path="nmemobot.strategies.group_host:GroupHostConfig",
                 config={"data_dir": str(settings.paths.data_dir),
-                        "allowed": list(settings.execution.strategies_allowed)},
+                        "allowed": sorted(allowed)},
             ))
     if settings.orders_enabled and shard == 0:                  # emir kapısı yalnız ana süreçte
         ex = settings.execution

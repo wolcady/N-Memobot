@@ -212,3 +212,24 @@ def test_optfilters_statlib_paths_import():
     f.htf_ema = type("E", (), {"v": None, "update": lambda self, c: None})()
     f._htf_done((0, 1, 2, 0.5, 11.0, 1.0), None)
     assert f.htf_dirs[-1] == (True, False)
+
+
+def test_s11_izin_listesine_girebilir_ve_dugumde_acilir(tmp_path):
+    """S11 StrategyHost'ta değil, düğümde kendi Actor'ü: izin listesine girebilmeli ve düğüm onu dosyadan okumalı.
+
+    28.12: izin listesi doğrulaması yalnız PORTED|GROUP_SIDS'e bakıyordu, S11 'taşınmamış' diye reddediliyordu;
+    düğüm de izni config'ten okuyordu, yani arayüzden verilen izin S11'i hiç açmıyordu."""
+    from nmemobot.strategies.host import ALL_SIDS, GROUP_SIDS, NODE_SIDS, PORTED, read_allowed
+    assert "S11_CROSS_CRYPTO_LEAD_LAG" in NODE_SIDS
+    assert "S11_CROSS_CRYPTO_LEAD_LAG" not in PORTED and "S11_CROSS_CRYPTO_LEAD_LAG" not in GROUP_SIDS
+    assert set(ALL_SIDS) == set(PORTED) | set(GROUP_SIDS) | set(NODE_SIDS) and len(ALL_SIDS) == 21
+
+    (tmp_path / "settings").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "settings" / "strategies_allowed.json").write_text(
+        '{"allowed": ["S11_CROSS_CRYPTO_LEAD_LAG"]}', encoding="utf-8")
+    liste, kaynak = read_allowed(tmp_path, ("S20_SUPERTREND",))      # config değil dosya geçerli
+    assert liste == ("S11_CROSS_CRYPTO_LEAD_LAG",) and kaynak == "dosya"
+
+    kaynak_kod = Path(__import__("nmemobot.core.node", fromlist=["x"]).__file__).read_text(encoding="utf-8")
+    assert "read_allowed" in kaynak_kod and "ALL_SIDS" in kaynak_kod
+    assert "in settings.execution.strategies_allowed" not in kaynak_kod   # artık tek kaynak dosya

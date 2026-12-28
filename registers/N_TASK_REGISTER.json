@@ -54,6 +54,11 @@
    "karar": "Kullanıcı kuralı: her şey arayüzden kontrol edilebilmeli; terminal gerekmesin.",
    "kapsam": "Veri işleri (geçmiş indirme, katalog) arayüze eklendi; backtest ve optimizasyon zaten arayüzdeydi. Uzun işler artık kendi oturumunda koşuyor (bot güncellemesi öldürmüyor).",
    "acik": "yok: bot başlat/durdur/yeniden başlat 28.12'de arayüze alındı (arayüz kendi servisinde)"
+  },
+  "S11_IZIN": {
+   "tarih": "2026-12-28",
+   "karar": "S11 izin listesine girebiliyor; düğümdeki Actor'ler izni dosyadan okuyor (tek kaynak).",
+   "not": "S11/S17/S19 izni değişince bot yeniden başlatılmalı (düğümde kurulurlar); diğerleri 10 sn."
   }
  },
  "phases": {

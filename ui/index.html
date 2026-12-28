@@ -4014,7 +4014,7 @@ function nmEsc(x){ return String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp
    bilgisayardan ve onayla değişir, her değişiklik kayda geçer, bot 10 sn içinde uygular. */
 function stratAllowedHtml(roster,group){
   const A=(roster&&roster.allowed)||{}, all=A.list===null||A.list===undefined&&A.source==='config'&&!A.list;
-  const port=A.portable||[], cur=A.list;
+  const port=A.portable||[], cur=A.list, yb=A.needs_restart||[];
   const hepsi=cur===null;
   const say=hepsi?('taşınmış hepsi ('+port.length+')'):(cur?cur.length+' strateji':'—');
   return '<div class="panel" style="margin-bottom:14px">'+
@@ -4025,8 +4025,9 @@ function stratAllowedHtml(roster,group){
       '<button class="btn ghost" onclick="stratAllowedFromChecks(\''+group+'\')">Seçtiklerimi kaydet</button>'+
       '<button class="btn ghost" style="border-color:var(--bad);color:var(--bad)" onclick="stratAllowedSet(\''+group+'\',[])">Hiçbirine izin verme</button>'+
     '</div>'+
-    '<div class="grid3" style="gap:4px 14px">'+port.map(sid=>'<label class="togglerow" style="cursor:pointer"><span style="font-size:11.5px">'+nmEsc(sid)+'</span>'+
+    '<div class="grid3" style="gap:4px 14px">'+port.map(sid=>'<label class="togglerow" style="cursor:pointer" title="'+(yb.includes(sid)?'izin değişince bot yeniden başlatılmalı':'izin 10 sn içinde uygulanır')+'"><span style="font-size:11.5px">'+nmEsc(sid)+(yb.includes(sid)?' <span class="pill warn" style="font-size:9px">⟳</span>':'')+'</span>'+
       '<input type="checkbox" class="nmAllowCk" value="'+nmEsc(sid)+'"'+((hepsi||(cur||[]).includes(sid))?' checked':'')+'></label>').join('')+'</div>'+
+    '<p class="mut" style="font-size:11px;margin:6px 0 0">⟳ işaretli stratejiler (S11 ve grup stratejileri) bot açılırken kurulur: izinleri değişince <b>Kontrol › Botu Yeniden Başlat</b> gerekir. Diğerleri 10 sn içinde uygulanır.</p>'+
     '<div id="stratAllowMsg_'+group+'" style="margin-top:8px"></div></div>';
 }
 async function stratAllowedSet(group,list){

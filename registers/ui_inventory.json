@@ -1,9 +1,9 @@
 {
  "meta": {
-  "generated_utc": "2026-12-28T06:54:53+00:00",
+  "generated_utc": "2026-12-28T07:39:28+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 595
+   "GERÇEK": 598
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -1300,6 +1300,15 @@
    "screen": "backtest-manuel",
    "kind": "input",
    "label": "undefined · S#_COINTEGRATION_PAIRS",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config, POST /api/backtest/run"
+  },
+  {
+   "id": "backtest-manuel/input/undefined · S#_CROSS_CRYPTO_LEAD_LAG",
+   "screen": "backtest-manuel",
+   "kind": "input",
+   "label": "undefined · S#_CROSS_CRYPTO_LEAD_LAG",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/backtest/config, POST /api/backtest/run"
@@ -4491,19 +4500,28 @@
    "source": "/api/strategies, POST /api/strategies/*"
   },
   {
-   "id": "strat-teknik/input/S#_COINTEGRATION_PAIRS",
+   "id": "strat-teknik/input/S#_COINTEGRATION_PAIRS ⟳",
    "screen": "strat-teknik",
    "kind": "input",
-   "label": "S#_COINTEGRATION_PAIRS",
+   "label": "S#_COINTEGRATION_PAIRS ⟳",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/strategies, POST /api/strategies/*"
   },
   {
-   "id": "strat-teknik/input/S#_CROSS_SECTIONAL_MOMENTUM",
+   "id": "strat-teknik/input/S#_CROSS_CRYPTO_LEAD_LAG ⟳",
    "screen": "strat-teknik",
    "kind": "input",
-   "label": "S#_CROSS_SECTIONAL_MOMENTUM",
+   "label": "S#_CROSS_CRYPTO_LEAD_LAG ⟳",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/input/S#_CROSS_SECTIONAL_MOMENTUM ⟳",
+   "screen": "strat-teknik",
+   "kind": "input",
+   "label": "S#_CROSS_SECTIONAL_MOMENTUM ⟳",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/strategies, POST /api/strategies/*"
@@ -4860,19 +4878,28 @@
    "source": "/api/strategies, POST /api/strategies/*"
   },
   {
-   "id": "strat-temel/input/S#_COINTEGRATION_PAIRS",
+   "id": "strat-temel/input/S#_COINTEGRATION_PAIRS ⟳",
    "screen": "strat-temel",
    "kind": "input",
-   "label": "S#_COINTEGRATION_PAIRS",
+   "label": "S#_COINTEGRATION_PAIRS ⟳",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/strategies, POST /api/strategies/*"
   },
   {
-   "id": "strat-temel/input/S#_CROSS_SECTIONAL_MOMENTUM",
+   "id": "strat-temel/input/S#_CROSS_CRYPTO_LEAD_LAG ⟳",
    "screen": "strat-temel",
    "kind": "input",
-   "label": "S#_CROSS_SECTIONAL_MOMENTUM",
+   "label": "S#_CROSS_CRYPTO_LEAD_LAG ⟳",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-temel/input/S#_CROSS_SECTIONAL_MOMENTUM ⟳",
+   "screen": "strat-temel",
+   "kind": "input",
+   "label": "S#_CROSS_SECTIONAL_MOMENTUM ⟳",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/strategies, POST /api/strategies/*"

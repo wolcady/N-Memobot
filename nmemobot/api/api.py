@@ -882,13 +882,13 @@ class Api:
             raise ApiError(403, "izin listesi yalnız bu bilgisayardan (127.0.0.1) değiştirilebilir")
         if b.get("confirm") is not True:
             raise ApiError(400, "confirm:true gerekli")
-        GROUP_SIDS, PORTED = _lazy("nmemobot.strategies.host", "GROUP_SIDS", "PORTED")
+        ALL_SIDS = _lazy("nmemobot.strategies.host", "ALL_SIDS")
         a = b.get("allowed")
         if a is not None:
             if not isinstance(a, list) or any(not isinstance(x, str) for x in a):
                 raise ApiError(400, "allowed: strateji kodlarının listesi ya da null olmalı")
             a = sorted(set(a))
-            bad = [x for x in a if x not in PORTED and x not in GROUP_SIDS]
+            bad = [x for x in a if x not in ALL_SIDS]
             if bad:
                 raise ApiError(400, f"taşınmamış strateji izin listesine giremez: {', '.join(bad)}")
         old, src = self._allowed()
@@ -908,12 +908,13 @@ class Api:
                 "note": f"Demo izin listesi: {n}. Bot 10 sn içinde uygular; emir için stratejinin ayrıca AÇIK olması gerekir."}
 
     def strategies(self, q):
-        GROUP_SIDS, PORTED = _lazy("nmemobot.strategies.host", "GROUP_SIDS", "PORTED")
+        ALL_SIDS, GROUP_SIDS, NODE_SIDS, PORTED = _lazy("nmemobot.strategies.host", "ALL_SIDS", "GROUP_SIDS",
+                                                        "NODE_SIDS", "PORTED")
         ss, err, p = self._sset()
         st = self._json(self.d / "status" / "strategies.json") or {}
         run = st.get("runners") or [] if (self._age_s(self.d / "status" / "strategies.json") or 1e9) < STALE_STATUS_S else []
         sigs, trades = self._signals(), self.closed_trades()
-        ids = sorted(set(ss["strategies"]) | set(PORTED) | set(GROUP_SIDS))
+        ids = sorted(set(ss["strategies"]) | set(ALL_SIDS))          # S11 düğümde açılır: listede görünmeli
         gst = self._json(self.d / "status" / "groups.json") or {}
         for sid, v in (gst.get("services") or {}).items():          # S17/S19 GroupHost: tek "runner" satırı
             run = run + [{"strategy_id": sid, "symbol": f"{v.get('universe')} coin", "last_bar_open_ms": v.get("last_decision_t")}]
@@ -921,7 +922,7 @@ class Api:
                 "settings_version": ss.get("version") or (int(p.stat().st_mtime) if p.exists() else None),
                 "settings_load_error": err, "adaptive_regime": None,
                 "allowed": (lambda t: {"list": list(t[0]) if t[0] is not None else None, "source": t[1],
-                                       "portable": sorted(set(PORTED) | set(GROUP_SIDS))})(self._allowed()),
+                                       "portable": list(ALL_SIDS), "needs_restart": list(NODE_SIDS) + list(GROUP_SIDS)})(self._allowed()),
                 "host": {"running": bool(run), "not_running": st.get("not_running") or {}}}
 
     def strategy_detail(self, sid):
@@ -945,16 +946,24 @@ class Api:
 
     # ---- backtest
     def bt_config(self, q):
-        GROUP_SIDS, PORTED = _lazy("nmemobot.strategies.host", "GROUP_SIDS", "PORTED")
+        GROUP_SIDS, NODE_SIDS, PORTED = _lazy("nmemobot.strategies.host", "GROUP_SIDS", "NODE_SIDS", "PORTED")
+
+        def _bt_why(s: str) -> str | None:                            # backtest'te neden yok
+            if s in PORTED or s in GROUP_SIDS:
+                return None
+            if s in NODE_SIDS:
+                return "canlıya özel: 1 dakikalık evren akışı gerekir, backtest kataloğu 15 dakikalık"
+            return "henüz taşınmadı"
+
         cat = self._catalog_dir()
         syms = sorted({p.name.split("-")[0] for p in (cat / "data" / "bar").glob("*")}) if cat and (cat / "data" / "bar").exists() else []
         ss, _, _ = self._sset()
         return {"exchange": "Binance USD-M", "label": "N5 · Nautilus BacktestEngine (canlıyla aynı kod)",
                 "symbols": syms, "universe_verified": bool(syms), "max_symbols": 30,
                 "catalog": str(cat) if cat else None,
-                "strategies": [{"strategy_id": s, "name": s, "available": s in PORTED or s in GROUP_SIDS,
-                                "unavailable_reason": None if s in PORTED or s in GROUP_SIDS else "henüz taşınmadı"}
-                               for s in sorted(set(PORTED) | set(GROUP_SIDS) | set(ss["strategies"]))],
+                "strategies": [{"strategy_id": s, "name": s, "available": _bt_why(s) is None,
+                                "unavailable_reason": _bt_why(s)}
+                               for s in sorted(set(PORTED) | set(GROUP_SIDS) | set(NODE_SIDS) | set(ss["strategies"]))],
                 "limits": {"earliest": "2020-01-01", "max_range_days": 1100, "capital": [100, 10_000_000],
                            "fee_bps": [0, 20], "slippage_bps": [0, 0]},
                 "defaults_from_config": {"capital": 5000, "fee_bps": 5, "slippage_bps": 0},

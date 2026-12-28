@@ -36,6 +36,8 @@ PORTED = {"S20_SUPERTREND": "nmemobot.strategies.s20_supertrend:S20Supertrend",
           "S18_INTRADAY_MOMENTUM": "nmemobot.strategies.s17_19:S18IntradayMomentum",
           "S21_ELLIOTT_WAVE": "nmemobot.strategies.s21_elliott_wave:S21ElliottWave"}
 GROUP_SIDS = ("S17_COINTEGRATION_PAIRS", "S19_CROSS_SECTIONAL_MOMENTUM")   # GroupHost
+NODE_SIDS = ("S11_CROSS_CRYPTO_LEAD_LAG",)   # StrategyHost'ta değil, düğümde kendi Actor'ü olarak açılır (1m evren)
+ALL_SIDS = tuple(sorted(set(PORTED) | set(GROUP_SIDS) | set(NODE_SIDS)))   # izin listesine girebilecek her strateji
 TIMEFRAMES = ("15m", "30m", "1h", "2h", "4h")      # hepsi doğrulanmış 15m mumlardan (eski tf.Agg; mum sentezlenmez)
 
 
