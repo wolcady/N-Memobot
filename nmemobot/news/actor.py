@@ -21,6 +21,8 @@ import random
 import time
 import urllib.error
 import urllib.request
+
+from nmemobot.news import providers as P
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -157,6 +159,11 @@ class NewsActor:
         self.next_due: dict[str, float] = {}
         self.fails: dict[str, int] = {}
         self.new_versions: list[dict] = []
+        try:                                           # şifreli anahtar deposu (NEWS-10); yoksa ortam değişkeni
+            from nmemobot.core.secret_store import pick_backend
+            self.secret_backend, self.secret_reason = pick_backend()
+        except Exception as e:                         # noqa: BLE001 — depo yoksa haber süreci yine koşar
+            self.secret_backend, self.secret_reason = None, f"{type(e).__name__}"
         self._restore()
 
     # ------------------------------------------------------------------ kalıcılık
@@ -216,7 +223,7 @@ class NewsActor:
 
     def status(self, t, cov=None) -> dict:
         e = self.engine
-        en = S.enabled_sources(self.cfg) if self.settings["enabled"] else []
+        en = S.enabled_sources(self.cfg, secrets_dir=self.d / 'secrets', backend=self.secret_backend) if self.settings["enabled"] else []
         cov = cov or {"*": e.coverage("*", t)}
         allcov = {}
         for c in cov.values():
@@ -228,6 +235,8 @@ class NewsActor:
                          "url": s.url, "enabled": any(x.id == s.id for x in en),
                          "required": s.id in set(REQ_CORE) | {"bitcoincore_announcements", "ef_blog"},
                          "health": (allcov.get(s.id) or {}).get("health") or ("DISABLED" if s.kind == "binance_ws" else "NOT_YET_CHECKED"),
+                         "key": (P.anahtar_durumu(s.id, secrets_dir=self.d / "secrets", backend=self.secret_backend)
+                                 if getattr(s, "key_required", False) else {"gerekli": False}),
                          "last_status": st.get("last_status") or "NOT_YET_CHECKED", "last_success_ms": st.get("last_success_ms"),
                          "last_attempt_ms": st.get("last_attempt_ms"), "last_error": st.get("last_error"),
                          "items_seen": st.get("items_seen"), "consecutive_failures": st.get("consecutive_failures"),
@@ -259,7 +268,14 @@ class NewsActor:
     # ------------------------------------------------------------------ yoklama
     def poll_source(self, src) -> None:
         st = self.engine._src(src.id)
-        p = self.fetch(src.url, UA + (f" {self.settings['contact']}" if self.settings.get("contact") else ""),
+        url = src.url
+        if getattr(src, "key_required", False):        # NEWS-10: anahtar İSTEK ANINDA eklenir (adreste tutulmaz)
+            from nmemobot.news.providers import istek_adresi, istek_parametreleri
+            prm = istek_parametreleri(src.id, self.cfg, secrets_dir=self.d / "secrets", backend=self.secret_backend)
+            if prm is None:                            # anahtar yok: istek atılmaz, kaynak kapalı kalır
+                return
+            url = istek_adresi(src.url, prm)
+        p = self.fetch(url, UA + (f" {self.settings['contact']}" if self.settings.get("contact") else ""),
                        self.settings["timeout_s"], st.get("etag"), st.get("last_modified"))
         p["source_id"] = src.id
         if p.get("body_sha256") and p["body_sha256"] == st.get("body_sha256"):
@@ -289,7 +305,7 @@ class NewsActor:
             return 0
         n = 0
         now_s = self.clock() / 1000
-        for src in S.enabled_sources(self.cfg):
+        for src in S.enabled_sources(self.cfg, secrets_dir=self.d / 'secrets', backend=self.secret_backend):
             if self.next_due.get(src.id, 0) <= now_s:
                 self.poll_source(src)
                 n += 1

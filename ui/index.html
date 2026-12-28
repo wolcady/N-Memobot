@@ -7015,13 +7015,38 @@ async function ayarConnectionsReal(){
     html+=connCard('Haber Kaynakları','Piyasa/coin haberi sağlayıcı anahtarları','<div class="mut">VERİ YOK — /api/news/sources ulaşılamadı</div>');
   } else {
     const list=news.sources||[];
-    const keyed=list.filter(s=>s.key);
+    const keyed=list.filter(s=>s.key&&s.key.gerekli);
     html+=connCard('Haber Kaynakları','Anahtar gerektiren '+keyed.length+'/'+list.length+' sağlayıcı',
-      keyed.length?keyed.map(s=>'<div class="togglerow"><span>'+(s.name||s.id||'—')+'</span><span>'+connPill(s.key.stored,s.key.stored?('KAYITLI · '+(s.key.masked||'—')):'KAYITLI DEĞİL')+'</span></div>').join(''):'<p class="mut" style="font-size:12px">Anahtar gerektiren sağlayıcı yok (diğerleri anahtarsız çalışır).</p>');
+      (keyed.length?keyed.map(s=>{ const k=s.key, id=s.source_id||s.id;
+        return '<div class="togglerow"><span>'+nmEsc(s.name||id||'—')+
+          '<span class="mut" style="font-size:11px;display:block">'+nmEsc(k.env_var||'')+
+            (k.kaynak?' · '+nmEsc(k.kaynak==='ARAYUZ'?'arayüzden girildi':'ortam değişkeni'):'')+'</span></span>'+
+          '<span>'+connPill(k.girilmis,k.girilmis?'GİRİLDİ':'ANAHTAR YOK')+'</span></div>'+
+          '<div class="togglerow"><span class="mut" style="font-size:11.5px">Anahtar (şifreli saklanır, geri '+
+            'gösterilmez)</span><span><input type="password" id="nmPk_'+nmEsc(id)+'" placeholder="API anahtarı" '+
+            'style="width:200px" autocomplete="off"> <button class="btn" onclick="nmProviderKey(\''+nmEsc(id)+
+            '\',false)">Kaydet</button>'+(k.kaynak==='ARAYUZ'?' <button class="btn" onclick="nmProviderKey(\''+
+            nmEsc(id)+'\',true)">Sil</button>':'')+'</span></div>';
+      }).join(''):'<p class="mut" style="font-size:12px">Anahtar gerektiren sağlayıcı yok (diğerleri anahtarsız çalışır).</p>')+
+      '<div id="nmPkMsg"></div>'+
+      (keyed.length?'<p class="mut" style="font-size:11px;margin-top:6px">Anahtar sohbete, repoya, loga ve rapora '+
+        'girmez; adrese gömülmez (istek anında eklenir, her yerde maskelenir). Anahtar girilene kadar kaynak KAPALI '+
+        'kalır. Kaydettikten sonra haber süreci yeniden başlatılır.</p>':''));
   }
   html+=connCard('Rapor E-postası (SMTP)','Günlük/haftalık rapor gönderimi','<div class="togglerow" style="cursor:pointer" onclick="goNav(\'rapor\')"><span>Ayarları Rapor Merkezi\'nde gör</span><span class="mut">›</span></div>');
   body.innerHTML=html;
 }
+window.nmProviderKey=async(sid,sil)=>{
+  const inp=document.getElementById('nmPk_'+sid), m=document.getElementById('nmPkMsg');
+  const v=inp?inp.value:'';
+  if(inp) inp.value='';                                   // kutu hemen temizlenir: anahtar ekranda kalmaz
+  if(!sil&&!v){ if(m) m.innerHTML='<div class="callout" style="color:var(--bad)">Anahtar boş.</div>'; return; }
+  if(!confirm(sil?('"'+sid+'" anahtarı silinsin mi? (ortam değişkeni varsa o kalır)'):('"'+sid+'" anahtarı kaydedilsin mi? Kaynak haber süreci yeniden başlayınca etkinleşir.'))) return;
+  const r=await postJSON('/api/news/provider-key',sil?{source_id:sid,delete:true}:{source_id:sid,key:v});
+  if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">'+(sil?'Silindi':'Kaydedildi')+(r.data&&r.data.not?' — '+nmEsc(r.data.not):'')+'</div>'
+                        :'<div class="callout" style="color:var(--bad)">'+nmEsc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>';
+  if(r.ok) setTimeout(()=>{ if(typeof ayarConnectionsReal==='function') ayarConnectionsReal(); },500);
+};
 async function ayarKillSwitchReal(){
   const body=document.getElementById('ayarKillBody'); if(!body) return;
   const r=await getRiskPanelReal();

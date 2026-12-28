@@ -737,8 +737,9 @@
         "id": "NEWS-10",
         "task": "Toplayıcı haber sağlayıcıları: CryptoPanic, Whale Alert (zincir üstü transferler)",
         "kind": "TAŞI",
-        "status": "PLANLANDI (API anahtarı kullanıcıda; ücretli olabilir)",
-        "result": "Eski newshub/providers.py + keys.py. Resmî birincil kaynaklar (Fed/BLS/SEC/CFTC) çalışıyor; bunlar ikincil toplayıcı. Anahtar girilmeden kaynak KAPALI kalır. Borsa listeleme/delist ve token unlock olay türleri de bu kaynaklar gelince anlam kazanır."
+        "status": "YAZILDI (anahtar bekliyor)",
+        "result": "news/providers.py (Kaynak: newshub/providers.py + keys.py @ 4513deb, SADELEŞTİRİLDİ). İKİNCİ kayıt/sır deposu kurulmadı: sources.Source'a key_required alanı, anahtar core/secret_store (Telegram token'ı ile aynı) ya da ortam değişkeni. Whale Alert WS taşınmadı (anahtarsız doğrulanamaz), REST transactions ucu çevrildi. ANAHTAR GÜVENLİĞİ: adrese gömülmez, istek anında eklenir, redact_url() ile her yerde maskelenir, durumda yalnız VAR/YOK (maskeli değer bile dönmez). Anahtar girilene kadar kaynak KAPALI ve sebebi arayüzde görünür. Arayüz: Ayarlar › Bağlantılar › Haber Kaynakları kartında anahtar girişi (mevcut kart kullanıldı, yeni panel yazılmadı). Canlı yanıt doğrulanmadı: ilk gerçek yanıt PARSE_FAILED verirse ayrıştırıcı düzeltilecek.",
+        "tests": "tests/news/test_providers.py (10)"
       }
     ],
     "RISK": [

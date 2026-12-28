@@ -23,6 +23,7 @@ class Source:
     verified: str = ""
     notes: str = ""
     tags: tuple = field(default_factory=tuple)
+    key_required: bool = False   # anahtar isteyen kaynak: anahtar yoksa KAPALI kalır (news/providers.py)
 
 
 SOURCES: tuple[Source, ...] = (
@@ -72,15 +73,35 @@ SOURCES: tuple[Source, ...] = (
     Source("cointelegraph", "Cointelegraph RSS", "Cointelegraph", "secondary", "feed",
            "https://cointelegraph.com/rss", "rss", (), "news",
            "cointelegraph.com/editors_pick_rss checked (RSS 2.0); /rss listed by a third-party directory only"),
+    # NEWS-10 toplayıcılar. ADRESTE ANAHTAR YOK: anahtar istek anında eklenir (news/providers.py), çünkü bu alan
+    # arayüzün Haber Kaynakları tablosuna verilir.
+    Source("cryptopanic", "CryptoPanic (toplayıcı haber akışı)", "CryptoPanic", "secondary", "cryptopanic_api",
+           "https://cryptopanic.com/api/developer/v2/posts/", "rss", (), "news",
+           "uç nokta ve auth_token/public parametreleri yayımlanmış istemcilerden; doküman sayfası JS ile yüklendiği "
+           "için bu ortamdan okunamadı, canlı yanıt doğrulanmadı",
+           "API anahtarı gerekir; ücretsiz geliştirici planının kaldırıldığı bildiriliyor. Anahtar yoksa KAPALI.",
+           key_required=True),
+    Source("whale_alert", "Whale Alert (zincir üstü büyük transferler)", "Whale Alert", "secondary",
+           "whale_alert_api", "https://api.whale-alert.io/v1/transactions", "rss", (), "onchain",
+           "docs.whale-alert.io: api_key sorgu parametresi, min_value (Ücretsiz 500k / Kişisel 100k USD), "
+           "limit en fazla 100; canlı yanıt doğrulanmadı",
+           "Abonelik + API anahtarı gerekir. WebSocket akışı taşınmadı (anahtarsız doğrulanamaz); REST ucu çevrilir.",
+           key_required=True),
 )
 
 BY_ID = {s.id: s for s in SOURCES}
 
 
-def enabled_sources(cfg, env=None) -> list[Source]:
-    """N-Memobot: anahtarlı Binance WS kaynağı alınmaz (mainnet anahtarı yok/kilitli); kapatılanlar ayarla."""
+def enabled_sources(cfg, env=None, secrets_dir=None, backend=None) -> list[Source]:
+    """N-Memobot: anahtarlı Binance WS kaynağı alınmaz (mainnet anahtarı yok/kilitli); kapatılanlar ayarla.
+
+    Anahtar isteyen kaynak (NEWS-10) anahtar girilene kadar KAPALI kalır — sessizce düşmez, sebebi
+    kaynak satırında 'anahtar yok' olarak görünür (bkz. news/providers.anahtar_durumu).
+    """
+    from nmemobot.news.providers import anahtar_var
     off = set(getattr(cfg.news, "disabled_sources", []) or [])
-    return [s for s in SOURCES if s.id not in off and s.kind != "binance_ws"]
+    return [s for s in SOURCES if s.id not in off and s.kind != "binance_ws"
+            and (not s.key_required or anahtar_var(s.id, env, secrets_dir, backend))]
 
 
 def interval_s(cfg, s: Source) -> float:

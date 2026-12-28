@@ -1848,8 +1848,9 @@ class Api:
         age = self._age_s(p)
         alive = st is not None and age is not None and age < 120
         if st is None:
-            st = {"sources": [{"source_id": s.id, "name": s.name, "publisher": s.publisher, "tier": s.tier, "kind": s.kind,
-                               "url": s.url, "enabled": False, "health": "NOT_YET_CHECKED"} for s in NS.SOURCES]}
+            st = {"sources": [{"source_id": s.id, "name": s.name, "publisher": s.publisher, "tier": s.tier,
+                               "kind": s.kind, "url": s.url, "enabled": False, "health": "NOT_YET_CHECKED",
+                               "key": self._provider_key_state(s)} for s in NS.SOURCES]}
         live = None
         if sett["enabled"] and alive and (self.d / "news" / "state.json").exists():
             live = "VAR (Haber Actor)"
@@ -1862,6 +1863,38 @@ class Api:
                 "pid_file": (self.d / "control" / "haber.pid").exists(),
                 "note": "Gölge: kaynak sağlığı + olaylar haber kapısına gider; kapı varsayılan SHADOW (karara etkisi yok). "
                         "AL/SAT ya da puan üretilmez. Anahtarsız resmî kaynaklar; Binance WS (anahtarlı) kullanılmaz."}
+
+    def _secret_backend(self):
+        """Şifreli sır deposu (Telegram token'ı ile aynı); yoksa (None, sebep)."""
+        try:
+            from nmemobot.core.secret_store import pick_backend
+            return pick_backend()
+        except Exception as e:                      # noqa: BLE001 — depo yoksa arayüz yine çalışır
+            return None, f"{type(e).__name__}"
+
+    def _provider_key_state(self, s) -> dict:
+        """Kaynağın anahtar durumu: girilmiş mi, nereden. Anahtarın KENDİSİ dönmez (maskeli bile değil)."""
+        if not getattr(s, "key_required", False):
+            return {"gerekli": False}
+        from nmemobot.news.providers import anahtar_durumu
+        b, _ = self._secret_backend()
+        return anahtar_durumu(s.id, secrets_dir=self.d / "secrets", backend=b)
+
+    def news_provider_key(self, b, local):
+        """Haber sağlayıcı API anahtarını ARAYÜZDEN kaydet/sil (şifreli). Anahtar loga/rapora/yanıta yazılmaz."""
+        from nmemobot.news.providers import anahtar_kaydet, anahtar_sil
+        sid = str((b or {}).get("source_id") or "").strip()
+        sdir = self.d / "secrets"
+        if (b or {}).get("delete"):
+            code, v = anahtar_sil(sid, sdir)
+        else:
+            back, reason = self._secret_backend()
+            code, v = anahtar_kaydet(sid, (b or {}).get("key"), sdir, back, reason)
+        if code == 200:
+            self._audit({"action": "news_provider_key", "source_id": sid, "silindi": bool(v.get("silindi")),
+                         "by": str((b or {}).get("by") or "kullanıcı (UI)"), "local": local})
+            v["not"] = "haber süreci yeniden başlatılınca kaynak etkinleşir (Kontrol › Haber)"
+        return code, v
 
     def news_sources_save(self, b, local):
         from nmemobot.news import actor as NA
@@ -2203,7 +2236,7 @@ POST_ROUTES = {
     "/api/strategies/bulk": Api.strategies_bulk, "/api/strategies/allowed": Api.allowed_save,
     "/api/data/jobs/start": Api.data_jobs_start, "/api/data/jobs/stop": Api.data_jobs_stop, "/api/risk/entry-guards": Api.guards_save,
     "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,
-    "/api/news/gate": Api.news_gate_save, "/api/news/sources": Api.news_sources_save, "/api/tuning/run": Api.tuning_run, "/api/tuning/approve": Api.tuning_approve,
+    "/api/news/gate": Api.news_gate_save, "/api/news/sources": Api.news_sources_save, "/api/news/provider-key": Api.news_provider_key, "/api/tuning/run": Api.tuning_run, "/api/tuning/approve": Api.tuning_approve,
     "/api/tuning/reject": Api.tuning_reject, "/api/tuning/rollback": Api.tuning_rollback,
     "/api/cloud/settings": Api.cloud_settings, "/api/cloud/token": Api.cloud_token, "/api/cloud/key": Api.cloud_key,
     "/api/cloud/plan": Api.cloud_plan, "/api/cloud/sync": Api.cloud_sync,

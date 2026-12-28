@@ -218,6 +218,9 @@ class NewsEngine:
                 items = parse_binance_page(body)
             elif src.kind == "tether_page":
                 items = parse_tether_page(body)
+            elif src.kind in ("cryptopanic_api", "whale_alert_api"):       # NEWS-10 toplayıcılar (JSON)
+                from nmemobot.news.providers import parse_cryptopanic, parse_whale_alert
+                items = (parse_cryptopanic if src.kind == "cryptopanic_api" else parse_whale_alert)(body)
             elif src.kind in ("ics", "fomc_html"):
                 entries = parse_ics(body) if src.kind == "ics" else parse_fomc(body)
                 out = self._calendar(rec, src, entries)

@@ -136,7 +136,12 @@ def test_ui_news_sources_endpoints(tmp_path):
     from nmemobot.api.api import Api
     api = Api(tmp_path, {"klines_fetch": False})
     code, v = api.handle("GET", "/api/news/sources", {}, None, True, False)
-    assert code == 200 and v["enabled"] is False and len(v["sources"]) == 15 and "KAPALI" in v["news_source_live"]
+    assert code == 200 and v["enabled"] is False and len(v["sources"]) == 17 and "KAPALI" in v["news_source_live"]
+    # NEWS-10: anahtar isteyen toplayıcılar listede GÖRÜNÜR ama anahtar girilene kadar kapalı (sessizce düşmez)
+    anahtarli = {r["source_id"]: r for r in v["sources"] if (r.get("key") or {}).get("gerekli")}
+    assert set(anahtarli) == {"cryptopanic", "whale_alert"}
+    assert all(not r["enabled"] and r["key"]["girilmis"] is False for r in anahtarli.values())
+    assert all("api_key" not in r["url"] and "auth_token" not in r["url"] for r in v["sources"])  # adreste anahtar yok
     assert api.handle("POST", "/api/news/sources", {}, {"rss_interval_s": 1}, True, False)[0] == 400
     assert api.handle("POST", "/api/news/sources", {}, {"enabled": True}, True, False)[0] == 200
     a = A.NewsActor(tmp_path, fetch=Fetch(), clock=lambda: T)
