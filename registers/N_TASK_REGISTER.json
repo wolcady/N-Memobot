@@ -100,6 +100,12 @@
       "karar": "Funding/OI bağlamı yalnız izin listesindeki stratejiler + S08 için toplanıyor, en çok 60 sembol (MARKET_CTX_MAX). Funding artımlı çekiliyor. Sabahki 'tüm etkin semboller' kararı geri alındı.",
       "gerekce": "İzin listesi açılınca runner 33'ten 320'ye çıktı, bağlam hedefi ~150 sembole ulaştı. Sembol başına yenileme 5 herkese açık REST isteği (1 funding + 4 sayfa OI) ve 15 dakikada bir hepsi BAŞTAN çekiliyordu; bot 10 dakikada bir HUNG/CRASHED oldu (tanı paketi: 6 HUNG + 2 CRASHED).",
       "sonuc": "İzin verilmeyen stratejiler market=None görür — zaten emir açamazlar. Sınır aşılırsa atlanan semboller günlüğe yazılır ve S08 o sembollerde FUNDING/OI eksik koduyla işlem açmaz (sıfır sayılmaz)."
+    },
+    "ACILIS_YUKU_28_12": {
+      "tarih": "2026-12-28",
+      "karar": "Isınma isteği sembol başına tek yapılıyor (en uzun ısınmaya göre). Bekçi eşikleri cömertleştirildi (HEALTH_S 300->600, HANG_S 600->900). İzin listesi DARALTILMADI: kullanıcı botun yükte çalışmasını istiyor, çözüm yükü azaltmak değil kaldırmak.",
+      "gerekce": "İzin listesi açılınca runner 33'ten 320'ye çıktı; her runner kendi geçmiş mumlarını ayrı istiyordu, yani açılışta 320 istek. Bot 600 sn'de bile hazır olamadı, bekçi her turda öldürdü (HUNG) ve iki güncelleme sağlık kontrolünü geçemediği için geri alındı (ROLLED_BACK).",
+      "veri_kaybi": "YOK: bir mum o sembolün bütün runner'larına dağıtılıyor (StrategyHost._feed), istek en uzun ısınmaya göre yapılıyor; kısa ısınma isteyen stratejiler fazlasını alır."
     }
   },
   "phases": {

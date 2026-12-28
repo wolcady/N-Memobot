@@ -210,6 +210,7 @@ class StrategyHost(Actor):
         for key in [k for k in self.runners if k not in want]:
             self.runners.pop(key)
             self.log.info(f"[STRATEJİ] durdu: {key[0]} {key[1]}")
+        isinma: dict[str, int] = {}                      # sembol -> gereken en uzun ısınma (tek istek için)
         for key, (params, tf) in want.items():
             fsig = json.dumps(cfgs[key].get("opt_filters") or {}, sort_keys=True)
             if key in self.runners and getattr(self.runners[key], "_params_src", None) == (params, tf, fsig):
@@ -224,12 +225,22 @@ class StrategyHost(Actor):
             r._params_src = (params, tf, json.dumps(cfgs[key].get("opt_filters") or {}, sort_keys=True))
             self.runners[key] = r
             self.last_open.pop(key, None)
+            n = r.need_15m() + self.config.warmup_extra_bars
+            isinma[sym] = max(isinma.get(sym, 0), n)      # SEMBOL BAŞINA tek istek: en uzun ısınma kazanır
+            self.log.info(f"[STRATEJİ] başladı: {sid} {sym} (ısınma {n} mum, parametreler {params})")
+        # Isınma istekleri sembol başına BİR kez yapılır. Bir mum, o sembolin bütün runner'larına dağıtılıyor
+        # (bkz. _feed), bu yüzden aynı barları her strateji için ayrı ayrı istemek boşunaydı: 28.12.2026 akşamı
+        # izin listesi açılınca 320 runner oldu ve açılışta 320 istek çıktı; bot 600 sn'de bile hazır olamadı ve
+        # bekçi her seferinde öldürdü (HUNG), güncellemeler de sağlık kontrolünü geçemediği için geri alındı.
+        # VERİ KAYBI YOK: istek en uzun ısınmayı isteyen stratejiye göre yapılır, kısa olanlar fazlasını alır.
+        now = self.clock.utc_now()
+        for sym, n in isinma.items():
             bt = BarType.from_str(f"{sym}-PERP.BINANCE-15-MINUTE-LAST-EXTERNAL")
             self.subscribe_bars(bt)
-            n = r.need_15m() + self.config.warmup_extra_bars
-            now = self.clock.utc_now()
             self.request_bars(bt, start=now - timedelta(minutes=15 * n), end=now, limit=min(1500, n))
-            self.log.info(f"[STRATEJİ] başladı: {sid} {sym} (ısınma {n} mum, parametreler {params})")
+        if isinma:
+            self.log.info(f"[STRATEJİ] ısınma isteği: {len(isinma)} sembol (runner sayısı {len(self.runners)}; "
+                          f"aynı sembolün mumları tüm stratejilere dağıtılır)")
 
     # ---- mumlar
     def on_historical_data(self, data) -> None:

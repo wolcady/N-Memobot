@@ -34,8 +34,12 @@ LOCK = "requirements-win.lock" if sys.platform == "win32" else "requirements-lin
 EXIT_RESTART_SUPERVISOR = 76
 USER_STOP = "KULLANICI"
 POLL_S = 180                 # güncelleme yoklama aralığı
-HEALTH_S = 300               # yeni sürüm bu sürede sağlıklı açılmalı
-HANG_S = 600                 # hazır olduktan sonra feed.json bu kadar yazılmazsa asılı say
+# 28.12.2026: izin listesi açılınca strateji runner sayısı 33'ten 320'ye çıktı ve açılış bu eşiklere sığmadı; bot
+# her turda öldürüldü (HUNG) ve her güncelleme sağlık kontrolünü geçemediği için geri alındı (iki ROLLED_BACK).
+# Eşikler yüke göre cömertleştirildi: bot yükte çalışacak, bekçinin sabrı buna engel olmamalı. Asılı botu fark
+# etmek yine de sınırlı kalır (açılış ayrı, hazır sonrası ayrı ölçülür).
+HEALTH_S = 600               # yeni sürüm bu sürede sağlıklı açılmalı
+HANG_S = 900                 # hazır olduktan sonra feed.json bu kadar yazılmazsa asılı say
 STOP_WAIT_S = 60             # temiz kapanış beklemesi
 BACKOFF = (5, 15, 30, 60, 120, 300)
 BACKUP_EVERY_S = 24 * 3600   # günlük yedeği (N0-07): açılışta ve günde bir

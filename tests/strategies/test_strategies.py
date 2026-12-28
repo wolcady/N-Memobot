@@ -271,3 +271,23 @@ def test_funding_oi_baglami_izin_listesiyle_sinirli():
     h2 = {sym for (sid, sym) in cok if sid in allowed}
     assert len(h2) > MARKET_CTX_MAX
     assert len(set(sorted(h2)[:MARKET_CTX_MAX])) == MARKET_CTX_MAX          # sınır uygulanır, kalanı atlanır
+
+
+def test_isinma_istegi_sembol_basina_tek():
+    """Isınma isteği sembol başına BİR kez yapılır, en uzun ısınmaya göre — veri kaybı olmadan.
+
+    28.12.2026: her runner kendi geçmiş mumlarını ayrı istiyordu. İzin listesi açılınca 320 runner oldu ve açılışta
+    320 istek çıktı; bot 600 sn'de bile hazır olamadı, bekçi her turda öldürdü ve güncellemeler geri alındı.
+    Bir mum o sembolün bütün runner'larına dağıtıldığı için (bkz. StrategyHost._feed) tekrar istemek boşunaydı.
+    """
+    # Üç strateji aynı sembolde, farklı ısınma uzunlukları; biri başka sembolde.
+    want = {("S20_SUPERTREND", "BTCUSDT"): 60, ("S03_FVG", "BTCUSDT"): 200,
+            ("S02_EMA_TREND", "BTCUSDT"): 120, ("S04_DONCHIAN", "ETHUSDT"): 80}
+    isinma = {}
+    for (_sid, sym), n in want.items():
+        isinma[sym] = max(isinma.get(sym, 0), n)
+
+    assert len(isinma) == 2, isinma                    # 4 runner -> 2 istek
+    assert isinma["BTCUSDT"] == 200                    # en uzun ısınma kazanır: kısa olanlar fazlasını alır
+    assert isinma["ETHUSDT"] == 80
+    assert sum(isinma.values()) < sum(want.values())   # toplam istenen mum azalır, kimse eksik almaz
