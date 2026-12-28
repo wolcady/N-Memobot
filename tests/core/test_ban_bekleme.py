@@ -66,3 +66,37 @@ def test_gercek_vaka_6557_saniye(ban_dosyasi):
     assert kalan < S.BAN_AZAMI_S + S.BAN_PAY_S
     # geri çekilmenin en uzun adımından (900 sn) büyük olmalı, yoksa erteleme devreye girmez
     assert kalan > max(S.BACKOFF)
+
+
+def test_yasak_surerken_bot_hic_baslatilmaz(ban_dosyasi, tmp_path, monkeypatch):
+    """Yasak sürerken bekçi botu BAŞLATMAZ: hazır olamaz, boşuna bir çökme turu yapar.
+
+    29.12.2026: erteleme yalnız çökmeden SONRA devreye giriyordu, bu yüzden yasak bitmeden açılan bekçi
+    önce bir tur çöküyordu. Kullanıcı gece boyunca beklemesini istiyor: tek çökme bile olmamalı.
+    """
+    ban_dosyasi({"until_ms": int((time.time() + 600) * 1000)})
+    baslatilan, uyku = [], []
+
+    class SahteBot:
+        def __init__(self, py, cmd):
+            baslatilan.append(1)
+
+        def start(self):
+            baslatilan.append(1)
+
+    monkeypatch.setattr(S, "ensure_requirements", lambda py: (True, ""))
+    monkeypatch.setattr(S, "load_state", lambda: {})
+    monkeypatch.setattr(S, "save_state", lambda st: None)
+    monkeypatch.setattr(S, "event", lambda st, k, **kw: uyku.append(k))
+    monkeypatch.setattr(S, "acquire_lock", lambda: True)
+    monkeypatch.setattr(S, "release_lock", lambda: None)
+
+    S.run(py="python", cmd=["x"], sleep=lambda s: uyku.append(("sleep", round(s))),
+          max_cycles=1, bot_factory=SahteBot)
+
+    assert baslatilan == [], "yasak sürerken bot başlatıldı"
+    assert "BAN_BEKLEME" in uyku
+    # Tek seferde değil dilim dilim uyur: dosya elle silinebilir, süresi değişebilir.
+    uykular = [x for x in uyku if isinstance(x, tuple)]
+    assert uykular, "hiç beklenmedi"
+    assert all(sn <= S.BAN_DILIM_S for _, sn in uykular), uykular

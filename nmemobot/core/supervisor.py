@@ -44,6 +44,7 @@ STOP_WAIT_S = 60             # temiz kapanış beklemesi
 BACKOFF = (5, 15, 30, 60, 120, 300, 600, 900)   # art arda açılamama: giderek seyrelt (istek yağmuru olmasın)
 BAN_PAY_S = 30               # yasak bittikten sonra bu kadar bekle (saat kayması ve son isteklerin tahsili için)
 BAN_AZAMI_S = 4 * 3600       # yasak dosyası bundan uzun bir süre bildirirse güvenme (bozuk/eski kayıt)
+BAN_DILIM_S = 60             # yasak beklenirken uyku dilimi: her dilimde dosya yeniden okunur (elle silinebilir)
 BACKUP_EVERY_S = 24 * 3600   # günlük yedeği (N0-07): açılışta ve günde bir
 SELF_FILES = ("nmemobot/core/supervisor.py", "nmemobot/core/bekci.py")   # bu dosyalar değişirse bekçi kendini yeniler
 
@@ -571,6 +572,20 @@ def run(py: str | None = None, cmd=None, sleep=time.sleep, max_cycles=None, bot_
     crashes, cycles = 0, 0
     while max_cycles is None or cycles < max_cycles:
         cycles += 1
+        # Yasak sürerken bot BAŞLATILMAZ: hazır olamaz (evren taranamıyor) ve boşuna bir çökme turu yapar.
+        # Döngüdeki erteleme (aşağıda) çökmeden sonra devreye giriyordu; burası ilk turu da kapsar, böylece
+        # yasak bitmeden açılan bekçi sessizce bekler (29.12.2026: gece boyunca beklemesi gerekiyordu).
+        ban_s = ban_kalan_s()
+        if ban_s > 0:
+            event(st, "BAN_BEKLEME", wait_s=int(ban_s),
+                  reason="Binance IP yasağı sürüyor: bot başlatılmadı, yasağın bitişi bekleniyor")
+            log(f"Binance IP yasağı: {int(ban_s // 60)} dk {int(ban_s % 60)} sn bekleniyor (bot başlatılmadı)")
+            # Dilim dilim uyu: yasak dosyası elle silinebilir ya da süresi değişebilir, her dilimde yeniden okunur.
+            kalan = ban_s
+            while kalan > 0:
+                sleep(min(BAN_DILIM_S, kalan))
+                kalan = min(kalan - BAN_DILIM_S, ban_kalan_s())
+            continue
         bot = (bot_factory or BotGroup)(py, cmd)
         verifying = bool(st.get("pending_verify"))
         log("bot başlatılıyor" + (" (yeni sürüm, sağlık kontrolü)" if verifying else ""))
