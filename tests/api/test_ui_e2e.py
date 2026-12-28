@@ -406,3 +406,30 @@ def test_kanit_masasi_karnesi(env):
     assert "geçti sayılmaz" in t
     assert not errs, errs[:3]
     page.close()
+
+
+def test_koruma_gecikmesi_kontrol_sayfasinda(env):
+    """Koruma gecikmesi Kontrol sayfasında: ölçülmemişse 'ÖLÇÜLMEDİ', eşik aşılmışsa kırmızı (28.12)."""
+    url, browser, d = env
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(500)
+    page.evaluate("goNav('kontrol')")
+    page.wait_for_function("document.querySelector('#nmKorumaKutu')", timeout=10000)
+    t = page.inner_text("#nmKorumaKutu")
+    assert "Koruma gecikmesi" in t
+    assert ("ÖLÇÜLMEDİ" in t) or ("medyan" in t)                 # fikstürde kayıt yoksa dürüstçe ölçülmedi der
+
+    page.evaluate("""window.fetchJSON = async () => ({durum:'OK', olculen:12, esigi_asan:2, esik_s:60,
+        medyan_s:4.2, p95_s:5.1, maks_s:75.3, eslesmeyen:1, korumasiz_kapanis:1})""")
+    page.evaluate("nmKorumaGecikmesi()")
+    page.wait_for_function("document.querySelector('#nmKorumaKutu').innerText.includes('medyan')", timeout=5000)
+    t = page.inner_text("#nmKorumaKutu")
+    assert "2 işlem > 60 sn" in t and "medyan 4.2 sn" in t and "maks 75.3 sn" in t
+    assert "1 giriş ölçülemedi" in t                              # eşleşmeyen giriş sıfır sayılmaz
+    assert "korumasız kapanış" in t and "strateji sonucu değil" in t
+    assert not errs, errs[:3]
+    page.close()

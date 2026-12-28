@@ -165,8 +165,10 @@ def karne(rapor: dict, sid: str, *, denenen_varyant: int = 1, tf: str | None = N
     olcumsuz = [k for k, v in testler.items() if v.get("durum") == "UNRATED" or v.get("status") == "UNRATED"]
     return {"sema": "kanit_masasi-1", "strateji": sid, "islem": n, "ornek_esigi": esik, "ornek_yeterli": yeter,
             "testler": testler, "olculemeyen": olcumsuz,
-            "varyant_kosulari": {"durum": "YOK", "neden": "LATE / SHIFT / ABL / PARAM±%20 varyantları backtest "
-                                                          "koşucusuna bağlanmadı; ölçülmedi sayılır, geçti sayılmaz"},
+            "varyant_kosulari": {"durum": "YOK", "gorevler": ["VAL-01", "VAL-02", "VAL-03", "VAL-04", "VAL-05"],
+                                 "neden": "LATE / SHIFT / ABL / PARAM±%20 varyantları ve rastgele-giriş / al-tut "
+                                          "karşılaştırması backtest koşucusuna bağlanmadı (VAL fazı); ölçülmedi "
+                                          "sayılır, geçti sayılmaz"},
             "not": "karne gösterim içindir: hiçbir ayarı, stratejiyi ya da bot davranışını değiştirmez"}
 
 

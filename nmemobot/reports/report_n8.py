@@ -183,6 +183,15 @@ def build(d: Path, days: float, now_ms: int | None = None, n1: dict | None = Non
         "bekçi çökme/yeniden başlatma 0": PASS if not crashes else (WARN if all(e.get("kind") == "ROLLED_BACK" for e in crashes) else FAIL),
         "N1 veri kabulü korunuyor": NODATA if not n1 else PASS if n1.get("overall") == "GEÇTİ" else FAIL,
     }
+    try:                                        # koruma gecikmesi: 60 sn üstü işletim sorunudur (eski bottaki ders)
+        from nmemobot.reports.protection_latency import olc
+        gec = olc(d, gun=days, simdi_ms=now_ms)
+    except Exception:                           # noqa: BLE001 — ölçüm kaydı raporu düşüremez
+        gec = {"durum": "UNRATED", "neden": "ölçülemedi"}
+    # Ölçüm 28.12.2026'da eklendi: geriye dönük kayıt yok. Ölçülemiyorsa kabul ölçütü olarak EKLENMEZ (yoksa eski
+    # defterler yüzünden kabul haksız yere düşerdi), ama "koruma_gecikmesi" alanında nedeniyle birlikte durur.
+    if gec.get("durum") == "OK":
+        acc["koruma gecikmesi < 60 sn"] = PASS if gec.get("esigi_asan") == 0 else FAIL
     kt = outage_summary(d)
     acc["kesinti testleri (N8-02)"] = PASS if all(v == PASS for v in kt.values()) else \
         FAIL if FAIL in kt.values() else NODATA
@@ -192,6 +201,7 @@ def build(d: Path, days: float, now_ms: int | None = None, n1: dict | None = Non
                                     PASS if all(v == PASS for v in acc.values()) else
                                     FAIL if FAIL in acc.values() else "EKSİK (kesinti testleri)")
     return {"window_days": days, "coverage_days": round(cover_days, 3), "acceptance": acc, "overall": overall,
+            "koruma_gecikmesi": gec,
             "errors": errors, "protection_failed_closes": prot_fail, "events": by, "strategies": strat, "outage_tests": kt,
             "supervisor_events": [{k: e.get(k) for k in ("kind", "at_ms", "code", "reason")} for e in crashes][-20:],
             "entries": by.get("entry_submitted", 0), "rejected_intents": by.get("intent_rejected", 0),

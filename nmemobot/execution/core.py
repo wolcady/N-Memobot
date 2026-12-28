@@ -270,6 +270,7 @@ class ExecutionCore(GroupMixin, Strategy):
         self.trail_state: dict[str, dict] = {}        # sembol -> takip durumu (ortak takip stopu, N3-04)
         self._entry_meta: dict[str, tuple[str, str]] = {}   # sembol -> (kaynak strateji, mum aralığı)
         self._karar_baglam: dict[str, dict] = {}    # sembol -> karar anı bağlamı (pozisyon açılınca dondurulur)
+        self._protect_active: dict[str, bool] = {}  # sembol -> ilk koruyucu emir kabul edildi (gecikme ölçümü)
         self.rejected: list[tuple[EntryIntent, str]] = []
         self.roundtrip: dict | None = None          # {"s", "phase": WAIT_PRICE|OPEN|HOLD|CLOSING, "t"}
         self.modes = dict(DEFAULT_MODES)
@@ -782,7 +783,30 @@ class ExecutionCore(GroupMixin, Strategy):
             return
 
     def on_order_accepted(self, event) -> None:
+        self._protection_active(event)
         self._stop_replace_event(str(event.client_order_id), True)
+
+    def _protection_active(self, event) -> None:
+        """Koruma gecikmesi ölçümü: bir pozisyonun İLK koruyucu emri borsada kabul edildiğinde bir kez yazılır.
+
+        Takip stopu güncellemeleri de buraya düşer; ilk kayıt EZİLMEZ — eski bottaki yanlış ölçümün sebebi tam
+        buydu (60 sn'lik yeniden doğrulama, stop kaydının zamanını ezip gecikmeyi olduğundan büyük gösteriyordu)."""
+        try:
+            if not getattr(event, "order_type", None) or not str(event.order_type.name).endswith(("STOP_MARKET",
+                                                                                                  "LIMIT")):
+                return
+            o = self.cache.order(event.client_order_id)
+            if o is None or not o.is_reduce_only:            # yalnız koruyucu (reduce-only) emirler
+                return
+            sym = str(event.instrument_id.symbol.value)
+            if sym in self._protect_active:
+                return                                       # ilk koruma yazıldı; güncellemeler ezmez
+            self._protect_active[sym] = True
+            self._ledger({"t": "protection_active", "s": sym, "order": str(event.client_order_id),
+                          "order_type": str(event.order_type.name),
+                          "not": "ilk koruyucu emir borsada kabul edildi (güncellemeler bu kaydı ezmez)"})
+        except Exception as e:                               # noqa: BLE001 — ölçüm kaydı emir akışını düşüremez
+            self.log.warning(f"[KORUMA] aktiflik kaydı yazılamadı: {type(e).__name__}: {e}")
 
     def on_order_canceled(self, event) -> None:
         self._protect.pop(str(event.client_order_id), None)
@@ -1280,6 +1304,7 @@ class ExecutionCore(GroupMixin, Strategy):
 
     def on_position_closed(self, event) -> None:
         sym = event.instrument_id.symbol.value.removesuffix("-PERP")
+        self._protect_active.pop(sym, None)            # sonraki giriş için koruma gecikmesi yeniden ölçülür
         left = [o for o in self.cache.orders_open(instrument_id=event.instrument_id) if o.is_reduce_only] + \
                [o for o in self.cache.orders_inflight(instrument_id=event.instrument_id) if o.is_reduce_only]
         for o in left:                                 # OUO yerine: kalan koruma emri iptal (yetim kalmaz)

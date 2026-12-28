@@ -64,7 +64,7 @@
    "tarih": "2026-12-28",
    "karar": "Eski repoda taşınmamış 9 işlev belirlendi; sırayla taşınıyor (kullanıcı: 'geçmişten bir şey kalmasın').",
    "kapsam": "Nautilus'un devraldığı eski mimari (data_agent, execution_agent, orchestrator, binance_link) taşınmaz.",
-   "durum": "3/9 tamam: signal_funnel, decision_snapshot, proof (Kanıt Masası, varyant koşuları hariç). Sıradaki: trailing_compare, protection_metrics."
+   "durum": "4/9 tamam: signal_funnel, decision_snapshot, proof, protection_latency. Takip stopu karşılaştırması yeniden koşu işi olduğu için VAL-06'ya alındı. Sıradaki: strategy_perf, cohorts, diagnostic, newshub."
   }
  },
  "phases": {
@@ -803,6 +803,50 @@
     "kind": "YENİ",
     "status": "YAZILDI (test, gölge)",
     "result": "risk/sizing.py: r_multiples (R = net ÷ ayrılan risk; planlanan riski olmayan işlem atlanır), kelly_fraction (iki sonuçlu f* = p/L − q/W + sürekli mü/sigma², iid yeniden örneklemeyle %5–95 aralığı ve muhafazakâr alt sınır), kelly_vs_setting. risk/shadow.py: kelly + budget (risk motorunun kendi red gerekçelerinin dağılımı — denetimdeki 186 'asgari miktar altı' reddinin karşılığı). UI: Risk › Risk gölge ölçümleri. Karar yolu okumaz; risk yüzdesini yalnız kullanıcı arayüzden değiştirir. Doğrulama: p=0,6 & W=L=1 → %20, p=0,5 & W=2 L=1 → %25."
+   }
+  ],
+  "VAL": [
+   {
+    "id": "VAL-01",
+    "task": "Kanıt Masası varyant koşuları: LATE (giriş bir bar geç), SHIFT_S/E (pencere başı/sonu kırpık)",
+    "kind": "YENİ",
+    "status": "PLANLANDI (28.12 kullanıcı: kesin kaydet)",
+    "result": "Backtest koşucusuna varyant desteği; her varyant ayrı koşu, PROOF| öneki, bütçe sınırı."
+   },
+   {
+    "id": "VAL-02",
+    "task": "Varyant: ABL (bir kuralı kaldır/değiştir — açık/kapalı ayarı çevir, hedefi kaldır)",
+    "kind": "YENİ",
+    "status": "PLANLANDI (28.12 kullanıcı: kesin kaydet)",
+    "result": "Yalnız stratejinin ayar olarak açtığı kurallarda; kaldırılamayan kural 'ölçülmedi' kalır."
+   },
+   {
+    "id": "VAL-03",
+    "task": "Varyant: PARAM ±%20 — her sayısal parametrenin komşuluğu ('uçurum var mı')",
+    "kind": "YENİ",
+    "status": "PLANLANDI (28.12 kullanıcı: en değerli testlerden biri)",
+    "result": "Komşu değerlerde sonuç çöküyorsa parametre aşırı uyumludur; karnede uçurum raporu."
+   },
+   {
+    "id": "VAL-04",
+    "task": "Varyant bütçesi ve karne birleştirme: koşu sayısı sınırı, ölçülmeyen varyantların raporda kalması",
+    "kind": "YENİ",
+    "status": "PLANLANDI",
+    "result": "research/proof.py karnesi varyant sonuçlarını da gösterecek; bütçe dışı kalan 'ölçülmedi' (geçti değil)."
+   },
+   {
+    "id": "VAL-05",
+    "task": "Rastgele giriş ve al-tut karşılaştırması (mum verisi gerektirir)",
+    "kind": "YENİ",
+    "status": "PLANLANDI",
+    "result": "Aynı sayı/yön/stop-hedef mesafesi ve tutma süresiyle rastgele barlarda giriş (300 çekiliş); stratejinin coinlerini aynı pencerede tutma. Katalogdan mum okunur."
+   },
+   {
+    "id": "VAL-06",
+    "task": "Takip stopu karşılaştırması: OFF + aktivasyon(0,5/0,75/1,0 R) × ATR çarpanı(0,75/1,0/1,25/1,5)",
+    "kind": "TAŞI",
+    "status": "PLANLANDI (eski backtest/trailing_compare.py; strateji başına 13 koşu)",
+    "result": "Aynı veri/maliyet/risk ile yalnız takip stopu ayarı değişir; dönem pencerelerine göre tablo. Kâra göre SIRALANMAZ, hiçbir hücre 'en iyi' işaretlenmez; bakıp seçersen seçim in-sample'dır (raporda yazar)."
    }
   ]
  },

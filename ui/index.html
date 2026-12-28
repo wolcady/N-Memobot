@@ -6091,10 +6091,28 @@ async function kontrolBotStateRender(){
   const d=await fetchJSON('/api/control/bot-state');
   if(!d){ el.innerHTML='<p class="mut" style="font-size:11px">/api/control/bot-state okunamadı — VERİ YOK</p>'; return; }
   const kos=d.bekci==='RUNNING', bil=d.bekci==='UNKNOWN';
+  nmKorumaGecikmesi();
   el.innerHTML='<div class="togglerow"><span>Bekçi <span class="pill '+(kos?'ok':(bil?'off':'warn'))+'">'+
       (kos?'KOŞUYOR':(bil?'BİLİNMİYOR':'DURDU'))+'</span>'+(d.stop_flag?' <span class="mut" style="font-size:11px">durdurma bayrağı: '+nmEsc(d.stop_flag)+'</span>':'')+'</span>'+
     (d.can_start?'<button class="btn" onclick="kontrolStartBot()">▶ Botu Başlat</button>':'<span class="mut" style="font-size:11px">'+nmEsc(kos?'bot açık':'buradan başlatılamıyor')+'</span>')+
     '</div><p class="mut" style="font-size:11px;margin:6px 0 0">'+nmEsc(d.note||'')+'</p>';
+}
+/* Koruma gecikmesi: giriş dolumundan borsada aktif stopa. 60 sn üstü işletim sorunudur. */
+async function nmKorumaGecikmesi(){
+  const el=document.getElementById('kontrolActionMsg'); if(!el) return;
+  const g=await fetchJSON('/api/protection-latency?days=7');
+  const kutu=document.getElementById('nmKorumaKutu')||(()=>{ const x=document.createElement('div'); x.id='nmKorumaKutu'; el.parentNode.insertBefore(x,el); return x; })();
+  if(!g||g.durum!=='OK'){
+    kutu.innerHTML='<div class="togglerow"><span>Koruma gecikmesi <span class="pill off">ÖLÇÜLMEDİ</span></span><span class="mut" style="font-size:11px">'+nmEsc((g&&(g.neden||g.why))||'veri yok')+'</span></div>';
+    return;
+  }
+  const kotu=g.esigi_asan>0;
+  kutu.innerHTML='<div class="togglerow"><span>Koruma gecikmesi <span class="pill '+(kotu?'bad':'ok')+'">'+
+      (kotu?g.esigi_asan+' işlem > '+g.esik_s+' sn':'hepsi < '+g.esik_s+' sn')+'</span></span>'+
+    '<span class="num">medyan '+g.medyan_s+' sn · p95 '+g.p95_s+' sn · maks '+g.maks_s+' sn</span></div>'+
+    '<p class="mut" style="font-size:11px;margin:4px 0 0">son 7 gün · '+g.olculen+' ölçüm'+
+      (g.eslesmeyen?', '+g.eslesmeyen+' giriş ölçülemedi':'')+
+      (g.korumasiz_kapanis?' · <b style="color:var(--bad)">'+g.korumasiz_kapanis+' korumasız kapanış</b> (işletim olayı, strateji sonucu değil)':'')+'</p>';
 }
 async function kontrolStartBot(){
   if(!confirm('Bot GERÇEKTEN başlatılsın mı? Bekçi açılır, bot ve veri parçaları ~20 sn içinde gelir.')) return;

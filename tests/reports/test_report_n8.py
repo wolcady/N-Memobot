@@ -116,3 +116,28 @@ def test_outage_measurement(tmp_path):
     nb = int(datetime.now(timezone.utc).timestamp() * 1000)                     # pencere şimdi bitti: yerleşme süresi sürüyor
     rep, p = R.outage_run(d, "KT-1", nb - 600_000, nb)                           # (sabit tarih kullanılırsa test o gün gelince düşüyordu)
     assert p.exists() and not rep["complete"] and R.outage_summary(d)["KT-1"] == R.NODATA   # tamamlanmamış sayılmaz
+
+
+def test_koruma_gecikmesi_kabule_olculdugunde_girer(tmp_path):
+    """Koruma gecikmesi ölçümü 28.12'de eklendi: ölçülemezse kabulü düşürmez, ölçülürse ölçüt olur."""
+    import nmemobot.reports.report_n8 as R
+    d = tmp_path
+    now = int(datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc).timestamp() * 1000)
+    t0 = now - 7 * 86_400_000
+    _led(d, [{"at": iso(t0), "t": "limits"}])
+    r = R.build(d, 7, now, n1={"overall": "GEÇTİ"})
+    assert "koruma gecikmesi < 60 sn" not in r["acceptance"]          # ölçüm yok: ölçüt eklenmez
+    assert r["koruma_gecikmesi"]["durum"] == "UNRATED"
+
+    _led(d, [{"at": iso(t0), "t": "limits"},
+             {"at": iso(now - 600_000), "t": "position_opened", "s": "BTCUSDT"},
+             {"at": iso(now - 600_000 + 4200), "t": "protection_active", "s": "BTCUSDT"}])
+    r = R.build(d, 7, now, n1={"overall": "GEÇTİ"})
+    assert r["acceptance"]["koruma gecikmesi < 60 sn"] == R.PASS
+    assert r["koruma_gecikmesi"]["medyan_s"] == 4.2
+
+    _led(d, [{"at": iso(t0), "t": "limits"},
+             {"at": iso(now - 600_000), "t": "position_opened", "s": "ETHUSDT"},
+             {"at": iso(now - 600_000 + 75_000), "t": "protection_active", "s": "ETHUSDT"}])
+    r = R.build(d, 7, now, n1={"overall": "GEÇTİ"})
+    assert r["acceptance"]["koruma gecikmesi < 60 sn"] == R.FAIL and r["koruma_gecikmesi"]["esigi_asan"] == 1

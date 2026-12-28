@@ -1572,6 +1572,15 @@ class Api:
             raise ApiError(409, (r.stderr.strip() or "başlatılamadı").splitlines()[0])
         return {"ok": True, "note": "bekçi başlatıldı; bot ve veri parçaları ~20 sn içinde açılır"}
 
+    def protection_latency(self, q):
+        """Koruma gecikmesi: giriş dolumundan aktif stopa (salt okuma). Kontrol sayfasında gösterilir."""
+        gun = max(1, min(90, int(q.get("days") or 7)))
+        try:
+            olc = _lazy("nmemobot.reports.protection_latency", "olc")
+            return olc(self.d, gun=gun)
+        except Exception as e:                      # noqa: BLE001
+            return {"durum": "UNRATED", "neden": f"ölçülemedi: {type(e).__name__}"}
+
     def bot_state(self, q):
         """Arayüz bot kapalıyken de açık olduğu için: bekçi koşuyor mu, bot ne durumda, durdurma bayrağı var mı."""
         act = self._unit_active(self.BEKCI_UNIT)
@@ -2143,7 +2152,7 @@ GET_ROUTES = {
     "/api/backtest/result": Api.bt_result, "/api/backtest/proof": Api.bt_proof, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
     "/api/news/summary": Api.news_summary, "/api/news/sources": Api.news_sources, "/api/news/window-perf": Api.news_window_perf,
-    "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status, "/api/data/jobs": Api.data_jobs, "/api/control/bot-state": Api.bot_state,
+    "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status, "/api/data/jobs": Api.data_jobs, "/api/control/bot-state": Api.bot_state, "/api/protection-latency": Api.protection_latency,
     "/api/notify": Api.notify_view, "/api/quant": Api.quant, "/api/drift": Api.drift_view, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item, "/api/reports/chatgpt": Api.report_chatgpt,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }
