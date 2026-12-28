@@ -325,6 +325,11 @@ def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
         if r["t"] == "risk_decision" and r["decision"] not in ("APPROVE", "APPROVE_REDUCED"):
             for c in r.get("reasons") or []:
                 rej[c] = rej.get(c, 0) + 1
+    try:                                                     # huni sayaçları: "strateji neden hiç işlem açmadı" (28.12)
+        huni_c = json.loads((work / "strategy" / "funnel_counters.json").read_text(encoding="utf-8"))
+        huni_c = {k: v for k, v in huni_c.items() if not k.startswith("_")}
+    except (OSError, ValueError):
+        huni_c = {}
     acct = eng.portfolio.account(__import__("nautilus_trader.model.identifiers", fromlist=["Venue"]).Venue("BINANCE"))
     from nautilus_trader.model.currencies import USDT
     end_bal = float(acct.balance_total(USDT).as_decimal()) if acct else None
@@ -333,5 +338,6 @@ def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
             "trades": len(closed), "by_strategy": gate_rows(by, days, mdd, work, bool(spec.funding)),
             "net_usdt": round(sum(float(r.get("net") or 0) for r in closed), 4), "end_balance_usdt": end_bal,
             "max_drawdown_pct_closed": round(mdd, 4), "risk_rejections": rej, "trade_window": window, "drawdown_lock_shadow": sh,
+            "signal_funnel": huni_c or {"durum": "SAYAC_YOK", "not": "koşu sırasında aşama sayacı yazılmadı"},
             "note": "Sonuçlar geçmiş veriyle simülasyondur; gelecekteki kârın göstergesi değildir. Kayma 1 tick varsayım, "
                     "funding dahil değil (N5 kalan)."}

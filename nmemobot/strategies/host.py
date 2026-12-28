@@ -11,7 +11,10 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import time
+from collections import Counter
 from datetime import timedelta
 from pathlib import Path
 
@@ -102,6 +105,9 @@ class StrategyHost(Actor):
         from nmemobot.strategies.market_ctx import MarketContext
         self.market = MarketContext()                          # S08 funding/OI bağlamı (arka planda)
         self.last_open: dict[tuple[str, str], int] = {}
+        self._funnel: dict[str, Counter] = {}       # strateji -> aşama sayaçları (huni)
+        self._funnel_ms = 0                          # son yazım anı
+        self._funnel_since = 0                       # sayacın başladığı an
         self._mtime = None
         self.not_running: dict[str, str] = {}                  # N6 UI: aktif ama çalışmayan strateji -> gerekçe
 
@@ -138,6 +144,7 @@ class StrategyHost(Actor):
             self.log.warning(f"[UI] strateji durumu yazılamadı: {e}")
 
     def on_stop(self) -> None:
+        self._funnel_yaz(0, zorla=True)                 # son sayaçlar diske (backtest raporu bunu okur)
         self.market.stop()
         if "strategy_settings" in self.clock.timer_names:
             self.clock.cancel_timer("strategy_settings")
@@ -217,6 +224,9 @@ class StrategyHost(Actor):
 
     def on_bar(self, bar: Bar) -> None:
         self._feed(bar, live=True)
+        if not self._funnel_since:
+            self._funnel_since = bar.ts_event // 1_000_000
+        self._funnel_yaz(bar.ts_event // 1_000_000)      # periyodik özet (en çok dakikada bir)
 
     def _feed(self, bar: Bar, live: bool) -> None:
         sym = bar.bar_type.instrument_id.symbol.value.removesuffix("-PERP")
@@ -238,6 +248,7 @@ class StrategyHost(Actor):
                          {"pos": self._pos_ctx(sym, sid), "t": xb.close_ms, "market": self.market.get(sym),
                           "warm": not live,
                           "tick": tick})
+            self._funnel_say(sid, out, live)            # huni sayacı: her DEĞERLENDİRME (sinyal kaydı yalnız sinyalleri tutar)
             if out is None:
                 continue
             if live:
@@ -348,6 +359,57 @@ class StrategyHost(Actor):
                                     ensure_ascii=False, default=str) + "\n")
         except OSError:
             pass
+
+    # ---------------------------------------------------------------- huni sayacı (28.12.2026)
+    # signals.jsonl yalnız SİNYAL ÜRETİLEN barları tutar (_record yalnız _publish içinde çağrılır). "Strateji neden
+    # işlem açmadı" sorusu için her değerlendirme gerekir; her barı satır satır yazmak günde yüz binlerce satır eder,
+    # bu yüzden bellekte sayaç tutulur ve periyodik olarak küçük bir özete yazılır.
+    FUNNEL_YAZ_S = 60
+
+    def _funnel_say(self, sid: str, out, live: bool) -> None:
+        c = self._funnel.setdefault(sid, Counter())
+        c["degerlendirme"] += 1
+        if not live:
+            c["isinma_beslemesi"] += 1                 # geçmiş mumlarla ısınma: karar üretmez
+            return
+        if out is None:
+            c["cikti_yok"] += 1
+            return
+        st = getattr(out, "status", None) or "EVALUATED"
+        if st != "EVALUATED":
+            c[f"durum:{st}"] += 1
+            return
+        kodlar = [str(x) for x in (getattr(out, "reason_codes", None) or [])]
+        if {"WARMUP", "HTF_WARMUP"} & set(kodlar):
+            c["isinma"] += 1
+            return
+        if getattr(out, "result", None) in ("LONG", "SHORT"):
+            c["sinyal"] += 1
+            return
+        if any(k.startswith("OPT_FILTER_BLOCKED") for k in kodlar):
+            c["filtre_kesti"] += 1                     # ham sinyal vardı, isteğe bağlı filtre kesti (huni: ham sayılır)
+            return
+        c["sinyalsiz"] += 1
+        for k in kodlar[:2] or ["SINYAL_YOK"]:         # en fazla iki gerekçe: sayaç şişmesin
+            c[f"neden:{k}"] += 1
+
+    def _funnel_yaz(self, t_ms: int, zorla: bool = False) -> None:
+        # Eşik DUVAR SAATİNDE: backtest simüle zamanı hızla aktığı için bar saatine bakmak koşuyu yavaşlatırdı.
+        if not self._funnel or (not zorla and time.monotonic() - self._funnel_ms < self.FUNNEL_YAZ_S):
+            return
+        d = Path(self.config.data_dir) / "strategy"
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            tmp = d / "funnel_counters.tmp"
+            tmp.write_text(json.dumps({"_meta": {"since_ms": self._funnel_since, "updated_ms": t_ms,
+                                                 "not": "her strateji DEĞERLENDİRMESİ sayılır; signals.jsonl yalnız "
+                                                        "sinyal üretilen barları tutar"},
+                                       **{sid: dict(c) for sid, c in self._funnel.items()}},
+                                      ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, d / "funnel_counters.json")
+            self._funnel_ms = time.monotonic()
+        except OSError as e:
+            self.log.error(f"[STRATEJİ] huni sayacı yazılamadı: {e}")
 
     def _record(self, sid: str, sym: str, out, xb: XBar) -> None:
         d = Path(self.config.data_dir) / "strategy"

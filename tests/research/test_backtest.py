@@ -41,6 +41,11 @@ def test_backtest_same_code_produces_report(tmp_path):
     assert rep["trades"] > 5 and set(rep["by_strategy"]) <= {"S20_SUPERTREND", "S01_ALPHATREND"}
     assert rep["end_balance_usdt"] is not None and Path(rep["files"]).exists()
     assert not (sd / "ledger").exists()                       # kullanıcının ayar klasörüne yazılmaz
+    # Aşama sayacı koşuda dolar: "strateji neden hiç işlem açmadı" backtest raporundan da cevaplanır (28.12).
+    hc = rep["signal_funnel"]
+    assert hc.get("durum") != "SAYAC_YOK", hc
+    assert hc["S20_SUPERTREND"]["degerlendirme"] > 100        # her bar sayılır, yalnız sinyal üretenler değil
+    assert sum(v for k, v in hc["S20_SUPERTREND"].items() if k == "sinyal") < hc["S20_SUPERTREND"]["degerlendirme"]
 
 
 def test_scorebook_funding_rule_and_rating():

@@ -4226,9 +4226,13 @@ function stratDiagTable(diag,sid){
         '<td><span class="pill '+(st.status==='OK'?'ok':'off')+'">'+(st.status||'—')+'</span>'+
         (st.unrated_reason?'<span class="mut" style="font-size:10px"> '+nmEsc(st.unrated_reason)+'</span>':'')+'</td></tr>'; }).join('')+
     '</tbody></table>'+
-    '<p class="mut" style="font-size:11px;margin-top:6px">'+(diag.records||0)+' değerlendirme kaydı · kaynak: sinyal '+
+    '<p class="mut" style="font-size:11px;margin-top:6px">'+(diag.evaluations!=null?diag.evaluations+' değerlendirme (sayaç), ':'')+
+      (diag.records||0)+' sinyal kaydı · kaynak: sinyal '+
       ((diag.sources||{}).sinyal??'—')+', koordinatör '+((diag.sources||{}).koordinator??'—')+', defter '+((diag.sources||{}).defter??'—')+
+      ', sayaç '+((diag.sources||{}).sayac??'—')+' strateji'+
       ' · '+nmEsc(diag.note||'')+'</p>'+
+    (diag.evaluations===0?'<p class="mut" style="font-size:10.5px">Aşama sayacı yok: bot bu sürümle henüz koşmadı. '+
+      'Sinyal kaydı yalnız sinyal üretilen barları tutar, bu yüzden ilk üç aşama ölçülemez.</p>':'')+
     (Object.keys(diag.unknown_codes||{}).length?'<p class="mut" style="font-size:10.5px">Sınıflanmayan kodlar: '+nmEsc(Object.keys(diag.unknown_codes).join(', '))+'</p>':'');
 }
 async function openStratDetailReal(group,id){

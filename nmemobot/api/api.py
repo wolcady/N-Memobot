@@ -849,7 +849,7 @@ class Api:
         except Exception as e:                      # noqa: BLE001 — tanılama paneli strateji kartını düşürmesin
             return {"status": "UNRATED", "unrated_reason": f"huni okunamadı: {type(e).__name__}"}
         v = (r.get("stratejiler") or {}).get(sid) or {}
-        if not v or not v.get("kayit"):
+        if not v or not (v.get("kayit") or v.get("degerlendirme")):   # sayaç varsa sinyal kaydı olmasa da huni kurulur
             return {"status": "UNRATED", "unrated_reason": "bu pencerede değerlendirme kaydı yok",
                     "sources": r.get("kaynaklar")}
         from nmemobot.reports.signal_funnel import ETIKET
@@ -857,7 +857,7 @@ class Api:
                       "rate": a["oran"], "status": a["durum"], "unrated_reason": a["neden"], "reasons": a["gerekceler"]}
                   for k, a in v["asamalar"].items()}
         return {"status": "OK", "schema": r.get("sema"), "stages": stages, "summary": v["ozet"],
-                "records": v["kayit"], "sources": r.get("kaynaklar"),
+                "records": v["kayit"], "evaluations": v.get("degerlendirme"), "sources": r.get("kaynaklar"),
                 "unknown_codes": r.get("bilinmeyen_kodlar"),
                 "note": "salt okuma: kayıtlar sayıldı, yeniden değerlendirme yapılmadı"}
 

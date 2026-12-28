@@ -6,9 +6,14 @@
 SALT OKUMA. Bar döngüsü, stratejiler, koordinatör, risk ve emir yolu burayı ÇAĞIRMAZ; yeni değerlendirme yapılmaz,
 tek bir API isteği atılmaz. Her sayı, zaten yazılmış kayıtların sayımıdır:
 
-  data/strategy/signals.jsonl      her (strateji, sembol, bar): status, result, reason_codes
+  data/strategy/funnel_counters.json  her DEĞERLENDİRME sayacı (ilk üç aşamanın gerçek sayıları)
+  data/strategy/signals.jsonl      SİNYAL ÜRETİLEN barlar: status, result, reason_codes (sinyal sonrası aşamalar)
   data/strategy/coordinator.jsonl  her sembol kararı: decision_status, strategy_id (kazanan), rejected, reason_codes
   data/ledger/trades_*.jsonl       risk kararları (risk_decision) ve açılan pozisyonlar (position_opened)
+
+ÖNEMLİ: `signals.jsonl` yalnız sinyal üretilen barları tutar (StrategyHost kaydı yalnız yayın anında yazar), bu
+yüzden ilk üç aşama `funnel_counters.json` sayaçlarından okunur. Sayaç yoksa o aşamalar UNRATED olur — sinyal
+kayıtlarından "değerlendirildi" sayısı çıkarmak yanıltır (sinyalsiz barlar orada hiç yoktur).
 
 Bir (strateji, bar) satırı aşamalara sırayla girer ve ilk reddedildiği yerde durur:
 
@@ -72,9 +77,19 @@ def _asama(giren: int, gecen: int, gerekceler: Counter, *, unrated: str | None =
             "durum": "OK", "neden": None, "gerekceler": dict(gerekceler.most_common(6))}
 
 
+def _sayaclar(d: Path) -> dict:
+    """funnel_counters.json: her strateji DEĞERLENDİRMESİNİN sayaçları (signals.jsonl'da olmayan sinyalsiz barlar)."""
+    try:
+        v = json.loads((d / "strategy" / "funnel_counters.json").read_text(encoding="utf-8"))
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def huni(data_dir: str | Path, sidler: list[str] | None = None, limit_sinyal: int = 200_000) -> dict:
     """Her strateji için huni. Dönüş: {"sema", "kaynaklar", "stratejiler": {sid: {"asamalar": {...}, ...}}}"""
     d = Path(data_dir)
+    sayac = _sayaclar(d)
     sinyaller = _satirlar(d / "strategy" / "signals.jsonl", limit_sinyal)
     kararlar = _satirlar(d / "strategy" / "coordinator.jsonl")
     defter: list[dict] = []
@@ -108,15 +123,34 @@ def huni(data_dir: str | Path, sidler: list[str] | None = None, limit_sinyal: in
             acilan[r.get("strategy_id") or r.get("src")] += 1
 
     bilinmeyen: Counter = Counter()
-    hepsi = sidler or sorted({r.get("sid") for r in sinyaller if r.get("sid")})
+    hepsi = sidler or sorted({r.get("sid") for r in sinyaller if r.get("sid")} |
+                             {k for k in sayac if not k.startswith("_")})
     out: dict[str, dict] = {}
     for sid in hepsi:
         kayit = [r for r in sinyaller if r.get("sid") == sid]
         n = len(kayit)
-        if n == 0:
-            out[sid] = {"asamalar": {a: _asama(0, 0, Counter(), unrated="SINYAL_KAYDI_YOK") for a in ASAMALAR},
-                        "ozet": "bu pencerede hiç değerlendirme kaydı yok", "kayit": 0}
+        c = {k: int(v) for k, v in (sayac.get(sid) or {}).items() if isinstance(v, (int, float))}
+        if n == 0 and not c:
+            out[sid] = {"asamalar": {a: _asama(0, 0, Counter(), unrated="DEGERLENDIRME_KAYDI_YOK") for a in ASAMALAR},
+                        "ozet": "bu pencerede hiç değerlendirme kaydı yok", "kayit": 0, "degerlendirme": 0}
             continue
+        if c:                                           # SAYAÇ VARSA ilk üç aşama ondan: gerçek değerlendirme sayıları
+            deg = c.get("degerlendirme", 0) - c.get("isinma_beslemesi", 0)
+            durum_red = Counter({k.split(":", 1)[1]: v for k, v in c.items() if k.startswith("durum:")})
+            durum_red["cikti_yok"] = c.get("cikti_yok", 0)
+            durum_red = Counter({k: v for k, v in durum_red.items() if v})
+            gecen1 = deg - sum(durum_red.values())
+            isinma_red = Counter({"WARMUP": c.get("isinma", 0)}) if c.get("isinma") else Counter()
+            gecen2 = gecen1 - c.get("isinma", 0)
+            ham_red = Counter({k.split(":", 1)[1]: v for k, v in c.items() if k.startswith("neden:")})
+            if not ham_red and c.get("sinyalsiz"):
+                ham_red["SINYAL_YOK"] = c["sinyalsiz"]
+            gecen3 = c.get("sinyal", 0) + c.get("filtre_kesti", 0)   # filtrelenen de HAM sinyaldi
+            ilk_uc = {"degerlendirildi": _asama(deg, gecen1, durum_red),
+                      "isinma": _asama(gecen1, gecen2, isinma_red),
+                      "ham_sinyal": _asama(gecen2, gecen3, ham_red)}
+        else:
+            ilk_uc = None
 
         kodlar = [[str(c) for c in (r.get("reason_codes") or [])] for r in kayit]
         durum = [r.get("status") or "EVALUATED" for r in kayit]
@@ -182,17 +216,20 @@ def huni(data_dir: str | Path, sidler: list[str] | None = None, limit_sinyal: in
         emir = _asama(risk["gecen"], min(acilan.get(sid, 0), risk["gecen"]) if risk["gecen"] else acilan.get(sid, 0),
                       Counter(), unrated="DEFTER_YOK" if not defter else None)
 
-        asamalar = {"degerlendirildi": _asama(n, gecen1, degerlendirildi_red),
-                    "isinma": _asama(gecen1, gecen2, isinma_red),
-                    "ham_sinyal": _asama(gecen2, gecen3, ham_red),
+        asamalar = {**(ilk_uc or {
+            "degerlendirildi": _asama(0, 0, Counter(), unrated="SAYAC_YOK"),
+            "isinma": _asama(0, 0, Counter(), unrated="SAYAC_YOK"),
+            "ham_sinyal": _asama(0, 0, Counter(), unrated="SAYAC_YOK")}),
                     "istege_bagli": _asama(gecen3, gecen4, filtre_red,
                                            unrated="FILTRE_YOK" if filtre_gorulen == 0 else None),
                     "koordinator": koord, "risk": risk, "emir": emir}
-        out[sid] = {"asamalar": asamalar, "kayit": n, "ozet": _ozet(asamalar)}
+        out[sid] = {"asamalar": asamalar, "kayit": n, "ozet": _ozet(asamalar),
+                    "degerlendirme": (ilk_uc or {}).get("degerlendirildi", {}).get("giren", 0)}
 
     return {"sema": SEMA, "stratejiler": out, "bilinmeyen_kodlar": dict(bilinmeyen.most_common(12)),
             "kaynaklar": {"sinyal": len(sinyaller), "koordinator": len(kararlar), "defter": len(defter),
-                          "bozuk_satir": bozuk},
+                          "sayac": len([k for k in sayac if not k.startswith("_")]), "bozuk_satir": bozuk,
+                          "sayac_penceresi": (sayac.get("_meta") or {}).get("since_ms")},
             "not": "salt okuma: hiçbir sayı yeniden hesaplanmadı, yalnız kayıtlar sayıldı"}
 
 
