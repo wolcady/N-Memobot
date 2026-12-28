@@ -43,7 +43,10 @@ HANG_S = 900                 # hazır olduktan sonra feed.json bu kadar yazılma
 STOP_WAIT_S = 60             # temiz kapanış beklemesi
 BACKOFF = (5, 15, 30, 60, 120, 300, 600, 900)   # art arda açılamama: giderek seyrelt (istek yağmuru olmasın)
 BAN_PAY_S = 30               # yasak bittikten sonra bu kadar bekle (saat kayması ve son isteklerin tahsili için)
-BAN_AZAMI_S = 4 * 3600       # yasak dosyası bundan uzun bir süre bildirirse güvenme (bozuk/eski kayıt)
+# Binance IP yasağı 2 dakika ile 3 GÜN arasında ölçekleniyor, bu yüzden üst sınır 3 gün + pay. 29.12.2026:
+# sınır 4 saatti ve gerçek bir 5 saatlik yasağa "güvenilmedi" denip bot boşuna başlatıldı. Sınır yalnız bozuk
+# ya da çok eski kayda karşı; gerçek bir yasağı reddetmemeli.
+BAN_AZAMI_S = 3 * 24 * 3600 + 3600
 BAN_DILIM_S = 60             # yasak beklenirken uyku dilimi: her dilimde dosya yeniden okunur (elle silinebilir)
 BACKUP_EVERY_S = 24 * 3600   # günlük yedeği (N0-07): açılışta ve günde bir
 SELF_FILES = ("nmemobot/core/supervisor.py", "nmemobot/core/bekci.py")   # bu dosyalar değişirse bekçi kendini yeniler
@@ -409,9 +412,21 @@ class BotGroup:
         self.bots = [Bot(py, base + (["--parca", str(i)] if self.k > 1 else [])) for i in range(self.k)]
         self.started = 0.0
 
+    # Çökme teşhisinde işe yarayan satırların imzaları (nautilus INFO seli bunları gömüyordu).
+    HATA_IZI = ("Traceback", "Error", "Exception", "CRITICAL", "[ERR]", "raise ", "assert")
+
     @property
     def tail(self) -> list[str]:
-        return [ln for b in self.bots for ln in b.tail][-80:]
+        """Son satırlar + hata izi taşıyan satırlar.
+
+        29.12.2026: CRASHED olayına yalnız son 80 satır yazılıyordu ve bunlar hep 'TradingNode: STOPPED' gibi
+        kapanış INFO'larıydı — asıl istisna yukarıda kalıp görünmüyordu, çökme sebebi günlükten okunamıyordu.
+        """
+        hepsi = [ln for b in self.bots for ln in b.tail]
+        hatalar = [ln for ln in hepsi if any(iz in ln for iz in self.HATA_IZI)]
+        if not hatalar:
+            return hepsi[-80:]
+        return (["--- hata izi ---"] + hatalar[-30:] + ["--- son satırlar ---"] + hepsi[-40:])
 
     def start(self) -> None:
         self.started = time.time()
@@ -420,9 +435,10 @@ class BotGroup:
             b.start()
 
     def poll(self):
-        for b in self.bots:
+        for i, b in enumerate(self.bots):
             rc = b.poll()
             if rc is not None:
+                self.dusen_parca = i          # 29.12.2026: hangi parçanın düştüğü loglanmıyordu
                 return rc
         return None
 
@@ -432,7 +448,9 @@ class BotGroup:
             rc = self.poll()
             if rc is not None:
                 if any(b.poll() is None for b in self.bots):        # bir parça düştü: diğerlerini de kapat
-                    log(f"bir parça kapandı (kod {rc}); diğer parçalar durduruluyor")
+                    i = getattr(self, "dusen_parca", None)
+                    log(f"parça {i if i is not None else '?'}/{self.k} kapandı (kod {rc}); "
+                        f"diğer parçalar durduruluyor")
                     self._stop_rest("BEKCI:PARCA_DUSTU")
                 return rc
             if timeout is not None and time.time() >= end:

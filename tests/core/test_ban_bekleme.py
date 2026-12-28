@@ -53,9 +53,21 @@ def test_suren_yasak_kalan_sure_arti_pay(ban_dosyasi):
 
 
 def test_cok_uzun_yasak_guvenilmez(ban_dosyasi):
-    """Bozuk ya da çok eski bir kayıt botu saatlerce kapalı tutmamalı."""
+    """Bozuk ya da çok eski bir kayıt botu günlerce kapalı tutmamalı."""
     ban_dosyasi({"until_ms": int((time.time() + S.BAN_AZAMI_S + 3600) * 1000)})
     assert S.ban_kalan_s() == 0.0
+
+
+def test_gercek_uzun_yasaga_guvenilir(ban_dosyasi):
+    """Binance yasağı 2 dk - 3 GÜN arası ölçekleniyor: 5 saatlik bir yasak gerçektir, reddedilmemeli.
+
+    29.12.2026 01:21: sınır 4 saatti, dosya 17999 sn (5 sa) bildirdi, "güvenilmedi" denip bot başlatıldı ve
+    boşuna çökme turuna girdi. Üst sınır yalnız bozuk/eski kayda karşıdır, gerçek yasağa değil.
+    """
+    for saat in (5, 12, 24, 48):
+        ban_dosyasi({"until_ms": int((time.time() + saat * 3600) * 1000)})
+        kalan = S.ban_kalan_s()
+        assert kalan > saat * 3600 - 5, f"{saat} saatlik gerçek yasak reddedildi"
 
 
 def test_gercek_vaka_6557_saniye(ban_dosyasi):
@@ -100,3 +112,43 @@ def test_yasak_surerken_bot_hic_baslatilmaz(ban_dosyasi, tmp_path, monkeypatch):
     uykular = [x for x in uyku if isinstance(x, tuple)]
     assert uykular, "hiç beklenmedi"
     assert all(sn <= S.BAN_DILIM_S for _, sn in uykular), uykular
+
+
+def test_tail_hata_izini_one_cikarir():
+    """CRASHED olayında çökme sebebi görünmeli.
+
+    29.12.2026: tail yalnız son 80 satırdı ve bunlar hep 'TradingNode: STOPPED' gibi kapanış INFO'larıydı;
+    asıl istisna yukarıda kalıp görünmüyordu. 15 çökme boyunca sebep günlükten okunamadı.
+    """
+    class _B:
+        def __init__(self, t):
+            self.tail = t
+
+    g = S.BotGroup.__new__(S.BotGroup)
+    g.k = 2
+    g.bots = [_B(["[INFO] basladi", "Traceback (most recent call last):", "TypeError: bok"]),
+              _B(["[INFO] TradingNode: STOPPED"] * 90)]
+    t = g.tail
+    assert t[0] == "--- hata izi ---"
+    assert any("Traceback" in x for x in t), "istisna tail'de görünmüyor"
+    assert any("TypeError" in x for x in t)
+
+    g.bots = [_B(["[INFO] TradingNode: STOPPED"] * 100)]      # hata yoksa eski davranış
+    assert g.tail[0] == "[INFO] TradingNode: STOPPED" and len(g.tail) == 80
+
+
+def test_dusen_parca_loglanir():
+    """4 parçalı kurulumda hangi parçanın düştüğü yazılmalı (teşhis körleşmesin)."""
+    class _B:
+        def __init__(self, rc):
+            self._rc = rc
+            self.tail = []
+
+        def poll(self):
+            return self._rc
+
+    g = S.BotGroup.__new__(S.BotGroup)
+    g.k = 4
+    g.bots = [_B(None), _B(None), _B(1), _B(None)]
+    assert g.poll() == 1
+    assert g.dusen_parca == 2
