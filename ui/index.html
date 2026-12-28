@@ -4159,16 +4159,24 @@ function stratDiagStageLbl(n){
   return {enabled:'Etkin',data:'Veri',warmup:'Isınma',raw_signal:'Ham sinyal',opt_filter:'Opsiyonel filtre',orchestrator:'Orkestratör',risk:'Risk',execution:'Yürütme'}[n]||n;
 }
 function stratDiagTable(diag,sid){
-  if(!diag||diag.status!=='OK'||!diag.strategies||!diag.strategies[sid]){
+  if(!diag||diag.status!=='OK'||!diag.stages){
     return '<p class="mut" style="font-size:12px">Aşama hunisi hesaplanamadı: '+((diag&&diag.unrated_reason)||'veri yok')+'</p>';
   }
-  const s=diag.strategies[sid];
-  const stages=s.stages||{};
-  return '<table class="newstable"><thead><tr><th>Aşama</th><th>Giriş</th><th>Geçti</th><th>Reddedildi</th><th>Oran</th><th>Durum</th></tr></thead><tbody>'+
+  const stages=diag.stages;
+  return (diag.summary?'<p style="font-size:12.5px;margin:0 0 8px"><b>'+nmEsc(diag.summary)+'</b></p>':'')+
+    '<table class="newstable"><thead><tr><th>Aşama</th><th>Giriş</th><th>Geçti</th><th>Reddedildi</th><th>Oran</th><th>En sık gerekçe</th><th>Durum</th></tr></thead><tbody>'+
     Object.keys(stages).map(n=>{ const st=stages[n];
-      return '<tr><td>'+stratDiagStageLbl(n)+'</td><td>'+(st.in??'—')+'</td><td>'+(st.passed??'—')+'</td><td>'+(st.rejected??'—')+'</td><td>'+(st.rate!=null?Math.round(st.rate*100)+'%':'—')+'</td><td><span class="pill '+(st.status==='OK'?'ok':'off')+'">'+(st.status||'—')+'</span></td></tr>'; }).join('')+
+      const rs=st.reasons||{}, ilk=Object.keys(rs)[0];
+      return '<tr><td>'+nmEsc(st.label||stratDiagStageLbl(n))+'</td><td>'+(st.in??'—')+'</td><td>'+(st.passed??'—')+'</td><td>'+(st.rejected??'—')+'</td>'+
+        '<td>'+(st.rate!=null?Math.round(st.rate*100)+'%':'—')+'</td>'+
+        '<td style="font-size:11px">'+(ilk?nmEsc(ilk)+' ('+rs[ilk]+')':'—')+'</td>'+
+        '<td><span class="pill '+(st.status==='OK'?'ok':'off')+'">'+(st.status||'—')+'</span>'+
+        (st.unrated_reason?'<span class="mut" style="font-size:10px"> '+nmEsc(st.unrated_reason)+'</span>':'')+'</td></tr>'; }).join('')+
     '</tbody></table>'+
-    (s.status==='UNRATED'?'<p class="mut" style="font-size:11px;margin-top:6px">Genel durum: UNRATED ('+s.unrated_reason+')</p>':'');
+    '<p class="mut" style="font-size:11px;margin-top:6px">'+(diag.records||0)+' değerlendirme kaydı · kaynak: sinyal '+
+      ((diag.sources||{}).sinyal??'—')+', koordinatör '+((diag.sources||{}).koordinator??'—')+', defter '+((diag.sources||{}).defter??'—')+
+      ' · '+nmEsc(diag.note||'')+'</p>'+
+    (Object.keys(diag.unknown_codes||{}).length?'<p class="mut" style="font-size:10.5px">Sınıflanmayan kodlar: '+nmEsc(Object.keys(diag.unknown_codes).join(', '))+'</p>':'');
 }
 async function openStratDetailReal(group,id){
   window.STRAT_CUR_GROUP=group;
@@ -4211,7 +4219,7 @@ async function openStratDetailReal(group,id){
         (posKeys.length?posKeys.map(sym=>'<div class="togglerow"><span>'+sym+'</span><span class="mut">açık</span></div>').join(''):'<p class="mut" style="font-size:12px">Açık pozisyon yok.</p>')+
       '</div>'+
     '</div>'+
-    '<div class="panel" style="margin:14px 0"><h3>T26 AŞAMA HUNİSİ (son 24 sa, gerçek)</h3>'+stratDiagTable(it.diagnostics,id)+'</div>'+
+    '<div class="panel" style="margin:14px 0"><h3>AŞAMA HUNİSİ <span class="mut" style="font-size:11px">neden işlem açmadı — kayıtlardan, salt okuma</span></h3>'+stratDiagTable(it.diagnostics,id)+'</div>'+
     '<div class="perfgrid2" style="align-items:start">'+
       '<div class="panel"><h3>SON DEĞERLENDİRMELER<span class="mut" style="font-size:10px;font-weight:400">'+evs.length+' kayıt</span></h3>'+
         (evs.length?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Zaman</th><th>Sembol</th><th>Durum</th><th>Sonuç</th></tr></thead><tbody>'+

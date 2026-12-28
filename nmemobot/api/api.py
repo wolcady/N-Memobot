@@ -830,6 +830,26 @@ class Api:
             return {"strategies": {}}, "strategy_settings.json okunamadı / biçim hatalı", p
         return v, None, p
 
+    def _funnel_of(self, sid: str) -> dict:
+        """«Neden işlem açmadı» hunisi (salt okuma; kayıtları sayar, yeniden değerlendirme yapmaz)."""
+        try:
+            huni = _lazy("nmemobot.reports.signal_funnel", "huni")
+            r = huni(self.d, sidler=[sid])
+        except Exception as e:                      # noqa: BLE001 — tanılama paneli strateji kartını düşürmesin
+            return {"status": "UNRATED", "unrated_reason": f"huni okunamadı: {type(e).__name__}"}
+        v = (r.get("stratejiler") or {}).get(sid) or {}
+        if not v or not v.get("kayit"):
+            return {"status": "UNRATED", "unrated_reason": "bu pencerede değerlendirme kaydı yok",
+                    "sources": r.get("kaynaklar")}
+        from nmemobot.reports.signal_funnel import ETIKET
+        stages = {k: {"label": ETIKET.get(k, k), "in": a["giren"], "passed": a["gecen"], "rejected": a["reddedilen"],
+                      "rate": a["oran"], "status": a["durum"], "unrated_reason": a["neden"], "reasons": a["gerekceler"]}
+                  for k, a in v["asamalar"].items()}
+        return {"status": "OK", "schema": r.get("sema"), "stages": stages, "summary": v["ozet"],
+                "records": v["kayit"], "sources": r.get("kaynaklar"),
+                "unknown_codes": r.get("bilinmeyen_kodlar"),
+                "note": "salt okuma: kayıtlar sayıldı, yeniden değerlendirme yapılmadı"}
+
     def _signals(self) -> dict:
         last = {}
         for r in self._tail(self.d / "strategy" / "signals.jsonl", 2000):
@@ -939,7 +959,7 @@ class Api:
                                     "status": s.get("action") or s.get("kind") or "sinyal", "at_ms": s.get("bar_open_ms")}
                                    for s in reversed(sigs)],
                 "recent_evaluations": [], "recent_actions": [],
-                "diagnostics": {"status": "UNRATED", "unrated_reason": "aşama hunisi (T26) N-Memobot'ta henüz yok — RES fazı"},
+                "diagnostics": self._funnel_of(sid),
                 "config_history": {"status": "OK", "records": [{"at_ms": r.get("at_ms"), "changed_fields": r.get("changes"),
                                                                 "by": r.get("by")} for r in reversed(hist)],
                                    "reason": "arayüzden yapılan değişiklikler"}}

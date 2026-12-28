@@ -2,17 +2,18 @@
  "amac": "N8-04/N9-07: eski repo arşivlenmeden önce taşınan dosyaların kaynak dökümü",
  "kural": "Eski repo yalnız okunur kaynaktır ve SİLİNMEZ; wolcady/Memobot-Hisse'ye dokunulmaz.",
  "uretim": "python tools/kaynak_dokumu.py (elle düzenlenmez)",
- "n_memobot_head": "6430daf",
+ "n_memobot_head": "5a09f53",
  "ozet": {
-  "dosya": 49,
+  "dosya": 50,
   "repolar": {
-   "wolcady/Memobot": 49
+   "wolcady/Memobot": 50
   },
   "kaynak_commitler": {
-   "4513deb": 48,
+   "4513deb": 49,
    "4513deb0816474dc1f30ed6af21dc878b85a32be": 1
   },
   "turler": {
+   "SADELEŞTİRİLDİ": 1,
    "TAŞI": 47,
    "UYARLANDI": 1,
    "YENİ": 1
@@ -101,6 +102,13 @@
    "kaynak_yol": "tools/data001_report.py",
    "commit": "4513deb",
    "tur": "YENİ",
+   "not": null
+  },
+  "nmemobot/reports/signal_funnel.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "reports/signal_diag.py",
+   "commit": "4513deb",
+   "tur": "SADELEŞTİRİLDİ",
    "not": null
   },
   "nmemobot/research/cloud/crypto.py": {

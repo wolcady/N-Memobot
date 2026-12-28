@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generated_utc": "2026-12-28T07:39:28+00:00",
+  "generated_utc": "2026-12-28T08:01:29+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
    "GERÇEK": 598
@@ -4743,6 +4743,15 @@
    "source": "/api/strategies, POST /api/strategies/*"
   },
   {
+   "id": "strat-teknik/panel/detay › AŞAMA HUNİSİ",
+   "screen": "strat-teknik",
+   "kind": "panel",
+   "label": "detay › AŞAMA HUNİSİ",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
    "id": "strat-teknik/panel/detay › CANLI AYARLAR",
    "screen": "strat-teknik",
    "kind": "panel",
@@ -4774,15 +4783,6 @@
    "screen": "strat-teknik",
    "kind": "panel",
    "label": "detay › SON SİNYALLER / İŞLEMLER",
-   "status": "GERÇEK",
-   "phase": null,
-   "source": "/api/strategies, POST /api/strategies/*"
-  },
-  {
-   "id": "strat-teknik/panel/detay › T#AŞAMA HUNİSİ (son #sa, gerçek)",
-   "screen": "strat-teknik",
-   "kind": "panel",
-   "label": "detay › T#AŞAMA HUNİSİ (son #sa, gerçek)",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/strategies, POST /api/strategies/*"

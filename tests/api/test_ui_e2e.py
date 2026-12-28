@@ -327,3 +327,25 @@ def test_bot_durumu_ve_baslat_paneli(env):
     assert any(x in metin for x in ("arayüz kendi servisinde", "arayüzü bekçi açıyor"))
     assert not errs, errs[:3]
     page.close()
+
+
+def test_asama_hunisi_strateji_kartinda(env):
+    """«Neden işlem açmadı» hunisi strateji detayında: kayıtlardan gelir, yoksa UNRATED der (28.12)."""
+    url, browser, d = env
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(500)
+    page.evaluate("goNav('strat-temel')")
+    page.wait_for_function("document.body.innerText.includes('DEMO İZİN LİSTESİ')", timeout=10000)
+    page.evaluate("openStratDetailReal('temel','S20_SUPERTREND')")
+    page.wait_for_function("document.body.innerText.includes('AŞAMA HUNİSİ')", timeout=10000)
+    govde = page.inner_text("body")
+    assert "neden işlem açmadı" in govde
+    # Fikstürde sinyal kaydı yoksa UNRATED gerekçesi yazar; varsa tablo çıkar — ikisi de geçerli, uydurma yok
+    assert ("Aşama hunisi hesaplanamadı" in govde) or ("Ham sinyal" in govde and "Koordinatör" in govde)
+    assert "ÖRNEK" not in govde
+    assert not errs, errs[:3]
+    page.close()
