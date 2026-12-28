@@ -12,6 +12,16 @@ rem  Kaynak: wolcady/Memobot MEMOBOT_BEKCI.bat @ 4513deb (uyarlandi)
 rem ======================================================================
 title N-Memobot (bekci)
 cd /d "%~dp0.."
+
+rem Bot artik WSL2 Ubuntu icinde kosuyor (systemd servisi nmemobot-bekci). Bu dosya Windows kurulumu icindi;
+rem WSL kurulumunda .venv\Scripts bulunamadigi icin sessizce cikiyordu. Windows .venv yoksa WSL baslaticiya gec.
+if not exist ".venv\Scripts\python.exe" (
+  if exist "%~dp0N_MEMOBOT_WSL_BASLAT.bat" (
+    echo [BILGI] Windows kurulumu yok; bot WSL2'de kosuyor. WSL baslatici calistiriliyor...
+    call "%~dp0N_MEMOBOT_WSL_BASLAT.bat" %*
+    exit /b %errorlevel%
+  )
+)
 set "PYTHONUTF8=1"
 set "PYTHONIOENCODING=utf-8"
 if not exist ".venv\Scripts\python.exe" (

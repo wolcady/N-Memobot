@@ -53,3 +53,26 @@ def test_kurallar_tek_yerde():
 def test_n9_simleri_kaldirildi():
     for eski in ("nmemobot/supervisor.py", "nmemobot/bekci.py"):
         assert not (ROOT / eski).exists(), f"{eski} geri gelmiş (canlı yol: nmemobot.core.bekci)"
+
+
+def test_windows_baslatma_wsl_kurulumuna_bakiyor():
+    """Bot WSL2'de koşuyor: Windows açılış görevi ve durdurma bayrağı WSL'e gitmeli (28.12 kesintisinin dersi).
+
+    28.12.2026 sabahı bot 6,5 saat kapalı kaldı: zamanlanmış görev Windows'taki .venv'i arıyordu, WSL'i hiç
+    uyandırmıyordu. Durdurma bayrağı da Windows klasörüne bırakılıyordu, bot onu görmüyordu."""
+    sc = Path("scripts")
+    oto = (sc / "otobaslat.ps1").read_text(encoding="utf-8")
+    assert "N_MEMOBOT_WSL_BASLAT.bat" in oto, "açılış görevi WSL başlatıcıyı çağırmalı"
+    assert "N_MEMOBOT_BEKCI.bat'" not in oto.split("$Bat =")[1].split("\n")[0]
+
+    wsl = (sc / "N_MEMOBOT_WSL_BASLAT.bat").read_text(encoding="utf-8")
+    assert "wsl.exe" in wsl and "systemctl --user start nmemobot-bekci" in wsl
+    assert "NM_WSL_KULLANICI" in wsl and "NM_WSL_DAGITIM" in wsl      # dağıtım/kullanıcı değiştirilebilir
+    assert ".venv\\Scripts" not in wsl                                 # Windows kurulumuna bakmamalı
+
+    dur = (sc / "N_MEMOBOT_DURDUR.bat").read_text(encoding="utf-8")
+    assert "wsl.exe" in dur and "~/n-memobot/data/control/durdur.flag" in dur
+    assert 'mkdir "data\\control"' not in dur                          # Windows klasörüne bayrak bırakmamalı
+
+    bek = (sc / "N_MEMOBOT_BEKCI.bat").read_text(encoding="utf-8")
+    assert "N_MEMOBOT_WSL_BASLAT.bat" in bek                           # Windows .venv yoksa WSL'e yönlendirir

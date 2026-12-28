@@ -8,7 +8,9 @@ param([ValidateSet('kur','kaldir','durum')][string]$islem = 'durum')
 $ErrorActionPreference = 'Stop'
 $Ad = 'N-Memobot'
 $Kok = Split-Path -Parent $PSScriptRoot
-$Bat = Join-Path $PSScriptRoot 'N_MEMOBOT_BEKCI.bat'
+# Bot WSL2'de kosar: gorev WSL'i uyandirip systemd kullanici servisini baslatir (N_MEMOBOT_BEKCI.bat
+# Windows kurulumu icindi ve WSL'de .venv\Scripts bulunamadigi icin sessizce cikiyordu).
+$Bat = Join-Path $PSScriptRoot 'N_MEMOBOT_WSL_BASLAT.bat'
 $Kisayol = [Environment]::GetFolderPath('Startup') + '\N-Memobot.lnk'
 
 function Yonetici { ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) }
@@ -27,9 +29,11 @@ switch ($islem) {
     $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
            -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
     Register-ScheduledTask -TaskName $Ad -Action $act -Trigger $trg -Settings $set -RunLevel Highest -Force `
-      -User $c.UserName -Password $c.GetNetworkCredential().Password -Description 'N-Memobot bekci (PC acilisinda, oturum acmadan)' | Out-Null
+      -User $c.UserName -Password $c.GetNetworkCredential().Password -Description 'N-Memobot bekci: WSL2 Ubuntu systemd servisi (PC acilisinda, oturum acmadan)' | Out-Null
     if (Test-Path $Kisayol) { Remove-Item $Kisayol; Write-Host 'Eski Baslangic kisayolu kaldirildi (cift baslatma olmasin).' }
-    Write-Host "Kuruldu: '$Ad' gorevi PC acilisindan 60 sn sonra bekciyi baslatir (oturum acmak gerekmez)."
+    Write-Host "Kuruldu: '$Ad' gorevi PC acilisindan 60 sn sonra WSL'i uyandirip bekciyi baslatir (oturum acmak gerekmez)."
+    Write-Host "Dagitim/kullanici varsayilani: Ubuntu / memo. Farkliysa gorevi kurmadan once NM_WSL_DAGITIM ve"
+    Write-Host "NM_WSL_KULLANICI ortam degiskenlerini sistem geneli ayarla (wsl -l -v ile dagitim adini gorursun)."
     Write-Host 'Not: Windows sifreni degistirirsen bu komutu yeniden calistir.'
   }
   'kaldir' {
