@@ -2,18 +2,18 @@
  "amac": "N8-04/N9-07: eski repo arşivlenmeden önce taşınan dosyaların kaynak dökümü",
  "kural": "Eski repo yalnız okunur kaynaktır ve SİLİNMEZ; wolcady/Memobot-Hisse'ye dokunulmaz.",
  "uretim": "python tools/kaynak_dokumu.py (elle düzenlenmez)",
- "n_memobot_head": "29e5389",
+ "n_memobot_head": "60baa60",
  "ozet": {
-  "dosya": 51,
+  "dosya": 52,
   "repolar": {
-   "wolcady/Memobot": 51
+   "wolcady/Memobot": 52
   },
   "kaynak_commitler": {
-   "4513deb": 50,
+   "4513deb": 51,
    "4513deb0816474dc1f30ed6af21dc878b85a32be": 1
   },
   "turler": {
-   "SADELEŞTİRİLDİ": 2,
+   "SADELEŞTİRİLDİ": 3,
    "TAŞI": 47,
    "UYARLANDI": 1,
    "YENİ": 1
@@ -187,6 +187,13 @@
    "commit": "4513deb",
    "tur": "TAŞI",
    "not": "TAŞI; yalnız import yolları"
+  },
+  "nmemobot/research/proof.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "backtest/proof.py",
+   "commit": "4513deb",
+   "tur": "SADELEŞTİRİLDİ",
+   "not": "SADELEŞTİRİLDİ; \"sonuca inanmadan önce saldır\" fikri ve\n# testlerin tanımı aynı. Eski sürümde işlem düzeyindeki testler ile yeniden koşu isteyen varyantlar (LATE, SHIFT,\n# ABL, PARAM±20%"
   },
   "nmemobot/research/statlib/__init__.py": {
    "repo": "wolcady/Memobot",

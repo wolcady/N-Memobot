@@ -999,7 +999,7 @@ class Api:
                            "fee_bps": [0, 20], "slippage_bps": [0, 0]},
                 "defaults_from_config": {"capital": 5000, "fee_bps": 5, "slippage_bps": 0},
                 "unsupported": {"slippage_bps": "N5: kayma 1 tick sabit", "trailing_compare": "N5-03",
-                                "proof_desk": "VAL fazı"},
+                                "proof_desk": "koşu seçeneği değil: /api/backtest/proof (varyant koşuları hariç)"},
                 "disclaimer": "Geçmiş veriyle simülasyon; gelecekteki kârın göstergesi değildir. Kayma 1 tick varsayım."
                               + ("" if syms else " Katalog boş: hedef PC'de 'gecmis indir' + 'gecmis katalog' gerekli.")}
 
@@ -1044,6 +1044,26 @@ class Api:
                     (self._age_s(self._bt_dir() / "_ui_status.json") or 0) > 6 * 3600:
                 return {**v, "state": "ERROR", "error": "iş yarıda kalmış (UI yeniden başlatıldı)"}
         return v
+
+    def bt_proof(self, q):
+        """Kanıt Masası karnesi: koşmuş bir backtest raporunun KENDİ işlemlerine saldırı (koşu tekrarlanmaz)."""
+        rid, sid = str(q.get("id") or ""), str(q.get("strategy") or "")
+        if not rid or not sid:
+            raise ApiError(400, "id ve strategy gerekli")
+        f = next((x for x in self._bt_dir().glob(f"*{rid}*.json") if "_trades_" not in x.name), None) \
+            if self._bt_dir().exists() else None
+        rep = self._json(f) if f else None
+        if not rep:
+            raise ApiError(404, "backtest raporu bulunamadı")
+        try:
+            karne = _lazy("nmemobot.research.proof", "karne")
+            tf = ((rep.get("by_strategy") or {}).get(sid) or {}).get("timeframe")
+            n = int(rep.get("n_trials") or 1)        # optimizasyon raporuysa denenen varyant sayısı DSR'ı sertleştirir
+            return {**karne(rep, sid, denenen_varyant=n, tf=tf), "report_id": rid, "report_file": f.name}
+        except ApiError:
+            raise
+        except Exception as e:                       # noqa: BLE001
+            raise ApiError(500, f"karne hesaplanamadı: {type(e).__name__}") from e
 
     def bt_list(self, q):
         out = []
@@ -1725,8 +1745,11 @@ class Api:
             errs.append("başlangıç bitişten önce olmalı")
         if b.get("slippage_bps"):
             errs.append("kayma bps desteklenmiyor (N5: 1 tick sabit) — 0 bırakın")
-        if b.get("trailing_compare") or b.get("proof_desk"):
-            errs.append("trailing karşılaştırması (N5-03) / Kanıt Masası (VAL) henüz yok")
+        if b.get("trailing_compare"):
+            errs.append("trailing karşılaştırması (N5-03) henüz yok")
+        if b.get("proof_desk"):                     # karne koşu sonrası hesaplanır: /api/backtest/proof
+            errs.append("Kanıt Masası koşu seçeneği değil: koşu bitince /api/backtest/proof ile karne alınır "
+                        "(yeniden koşu isteyen varyantlar — LATE/SHIFT/ABL/PARAM — henüz bağlanmadı)")
         if errs:
             raise ApiError(400, "; ".join(errs), errors=errs)
         cap = float(b.get("capital") or 5000)
@@ -2117,7 +2140,7 @@ GET_ROUTES = {
     "/api/coordinator": Api.coordinator, "/api/logs": Api.logs, "/api/stats/models": Api.stats_models,
     "/api/binance/status": Api.binance_status, "/api/strategies": Api.strategies,
     "/api/backtest/config": Api.bt_config, "/api/backtest/status": Api.bt_status, "/api/backtest/list": Api.bt_list,
-    "/api/backtest/result": Api.bt_result, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
+    "/api/backtest/result": Api.bt_result, "/api/backtest/proof": Api.bt_proof, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
     "/api/news/summary": Api.news_summary, "/api/news/sources": Api.news_sources, "/api/news/window-perf": Api.news_window_perf,
     "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status, "/api/data/jobs": Api.data_jobs, "/api/control/bot-state": Api.bot_state,

@@ -374,3 +374,35 @@ def test_karar_kaydi_donduruldu_rozeti(env):
     assert "defterden çıkarıldı" in eski and "donduruldu" not in eski
     assert not errs, errs[:3]
     page.close()
+
+
+def test_kanit_masasi_karnesi(env):
+    """Kanıt Masası karnesi sonuç ekranından açılır; ölçülemeyen test UNRATED der, varyantlar 'geçti' sayılmaz."""
+    url, browser, d = env
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(500)
+    assert page.evaluate("typeof nmKanitMasasi") == "function"
+    page.evaluate("""document.body.insertAdjacentHTML('beforeend','<div id="nmProofBox"></div>')""")
+    page.evaluate("""window.fetchJSON = async () => ({
+        islem: 120, ornek_esigi: 100, ornek_yeterli: true,
+        testler: {maliyet_x2:{durum:'OK',taban_net:60,cift_maliyet_net:30,hala_artida:true},
+                  en_iyiler_cik:{durum:'OK',n:5,taban_net:60,kalan_net:-4,hala_artida:false},
+                  monte_carlo:{durum:'OK',dusus_p95:12.5,negatif_bitirme_olasiligi:0.08},
+                  seri_bagimli:{durum:'UNRATED',neden:'seri bağımlılık için en az 30 işlem gerekir (12)'},
+                  dsr:{status:'OK',dsr:0.91,denenen_varyant:12}},
+        varyant_kosulari:{durum:'YOK',neden:'LATE / SHIFT / ABL / PARAM varyantları bağlanmadı; geçti sayılmaz'},
+        not:'karne gösterim içindir'})""")
+    page.evaluate("nmKanitMasasi('X','S20_SUPERTREND')")
+    page.wait_for_function("document.querySelector('#nmProofBox').innerText.includes('KANIT MASASI')", timeout=5000)
+    t = page.inner_text("#nmProofBox")
+    assert "120 işlem / eşik 100" in t
+    assert "hâlâ artıda" in t and "eksiye düşüyor" in t            # iki yönlü sonuç okunabiliyor
+    assert "%8" in t                                              # negatif bitirme olasılığı yüzdeye çevrildi
+    assert "UNRATED" in t and "en az 30 işlem" in t                # ölçülemeyen test gerekçesiyle
+    assert "geçti sayılmaz" in t
+    assert not errs, errs[:3]
+    page.close()

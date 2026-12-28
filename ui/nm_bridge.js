@@ -651,7 +651,7 @@ window.renderBtManuelReal=async function(){
   lock('input[onchange*="slippage_bps"]','N5 kalan (kayma 1 tick sabit)');
   lock('input[onchange*="include_slippage"]','N5 kalan');
   lock('input[onchange*="trailing_compare"]','N5-03');
-  lock('input[onchange*="proof_desk"]','VAL');
+  lock('input[onchange*="proof_desk"]','varyant koşuları (karne: sonuç ekranında Kanıt Masası)');
   if(window.BT_REAL_DRAFT){ Object.assign(BT_REAL_DRAFT,{slippage_bps:0,include_slippage:false,trailing_compare:false,proof_desk:false}); }
 };
 
