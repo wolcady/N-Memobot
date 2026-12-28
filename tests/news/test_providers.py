@@ -171,3 +171,30 @@ def test_user_agent_ve_contact_ascii_olmali():
             save_settings(_P(d), {"contact": "memo@örnek.com"}, "t")
         s = save_settings(_P(d), {"contact": "memo@ornek.com"}, "t")
         assert s["contact"] == "memo@ornek.com"
+
+
+def test_surekli_ayni_hata_sureci_cikartir(monkeypatch, tmp_path):
+    """Aynı hata ardışık tekrarlanırsa haber süreci ÇIKAR; bekçi onu (gerekirse yeni kodla) yeniden başlatır.
+
+    28.12.2026: User-Agent hatası yüzünden süreç 9 saat ayakta kaldı ve tek bir kaynak bile yoklamadı. Hata
+    yakalandığı için ölmedi; ölmediği için de düzeltilmiş kod yüklenemedi ("_ensure_side" ayakta olana dokunmaz).
+    """
+    from nmemobot.news import actor as A
+
+    turlar = {"n": 0}
+
+    class _Patlak(A.NewsActor):
+        def tick(self):
+            turlar["n"] += 1
+            raise RuntimeError("hep ayni hata")
+
+        def persist(self):
+            pass
+
+    monkeypatch.setattr(A, "NewsActor", _Patlak)
+    monkeypatch.setattr(A.time, "sleep", lambda s: None)
+    monkeypatch.setattr(A, "read_settings", lambda d: (dict(A.DEFAULT, enabled=True), None))
+
+    kod = A.main(str(tmp_path))
+    assert kod == 1                                  # sıfır değil: bekçi yeniden başlatsın diye hata koduyla çıkar
+    assert 300 <= turlar["n"] <= 320, turlar         # eşiğe kadar denedi, sonra bıraktı (sonsuz değil)

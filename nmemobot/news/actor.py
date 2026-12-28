@@ -333,6 +333,10 @@ def main(data_dir) -> int:
         a.next_due[s.id] = time.time() + random.uniform(0, 5)
     last_cfg = last_write = 0.0
     son_hata, son_hata_n = None, 0                        # aynı hatanın günlüğü şişirmesini önler
+    # Aynı hata ardışık bu kadar tekrarlarsa süreç ÇIKAR; bekçi onu (gerekiyorsa yeni kodla) yeniden başlatır.
+    # 28.12.2026 dersi: User-Agent hatası yüzünden süreç 9 saat ayakta kaldı ve tek bir kaynak bile yoklamadı;
+    # hata yakalandığı için ölmedi, ölmediği için de düzeltilmiş kod yüklenemedi. ~2 sn aralıkla 300 tur = ~10 dk.
+    HATA_CIKIS = 300
     while True:
         try:
             if time.time() - last_cfg >= 30:
@@ -356,4 +360,9 @@ def main(data_dir) -> int:
                 son_hata_n += 1
                 if son_hata_n in (10, 100) or son_hata_n % 1000 == 0:
                     print(f"[haber] hata ({son_hata_n} kez, ayn\u0131): {imza}", flush=True)
+                if son_hata_n >= HATA_CIKIS:
+                    print(f"[haber] ayn\u0131 hata {son_hata_n} kez: hi\u00e7bir kaynak yoklanam\u0131yor, "
+                          f"s\u00fcre\u00e7 \u00e7\u0131k\u0131yor (bek\u00e7i yeniden ba\u015flatacak): {imza}",
+                          flush=True)
+                    return 1
         time.sleep(2)
