@@ -4191,6 +4191,8 @@ async function renderStratListReal(group){
       '<div id="stratListMsg_'+group+'" style="margin-top:8px"></div>'+
     '</div>'+
     stratAllowedHtml(roster,group)+
+    '<div class="panel" style="margin-bottom:14px" id="nmMcPanel_'+group+'"><h3>FUNDING / OI BAĞLAMI</h3>'+
+      '<p class="mut" style="font-size:11.5px">Yükleniyor…</p></div>'+
     '<div class="grid3" id="stratGrid_'+group+'">'+items.map(it=>{
       const settings=it.settings||{};
       const avail=it.available!==false;
@@ -4207,6 +4209,7 @@ async function renderStratListReal(group){
       '</div>';
     }).join('')+'</div>';
   list.innerHTML=html;
+  nmMcLoad(group);                       // funding/OI bağlamı paneli (kendi ucundan okur)
 }
 function stratDiagStageLbl(n){
   return {enabled:'Etkin',data:'Veri',warmup:'Isınma',raw_signal:'Ham sinyal',opt_filter:'Opsiyonel filtre',orchestrator:'Orkestratör',risk:'Risk',execution:'Yürütme'}[n]||n;
@@ -5053,6 +5056,55 @@ function nmFundingSliceHtml(fs){
      :'<p class="mut" style="font-size:11.5px;margin-top:6px">'+nmEsc((fs.esik_notu||{}).karar||'')+'</p>')+
     '</div>';
 }
+// Funding/OI bağlamı: hangi stratejiler funding ve açık pozisyon verisi alsın. Sembol başına yenileme 5 herkese
+// açık REST isteği tutar, bu yüzden tavan vardır. Bağımlı strateji kapsam dışında kalırsa sinyal ÜRETMEZ.
+window.nmMcLoad=async(group)=>{
+  const el=document.getElementById('nmMcPanel_'+group); if(!el) return;
+  const r=await fetch('/api/strategies/market-context').then(x=>x.json()).catch(()=>null);
+  if(!r){ el.innerHTML='<h3>FUNDING / OI BAĞLAMI</h3><p class="mut" style="font-size:12px">okunamadı</p>'; return; }
+  window.NM_MC=r;
+  const kapsamli = r.strategies===null
+    ? ((r.izin_listesi===null? r.tum_stratejiler : r.izin_listesi)||[]).concat(r.bagimli||[])
+    : r.strategies;
+  const kset=new Set(kapsamli);
+  const satir=(r.tum_stratejiler||[]).map(sid=>{
+    const bagimli=(r.bagimli||[]).includes(sid);
+    return '<label class="togglerow" style="cursor:pointer"><span>'+nmEsc(sid)+
+      (bagimli?' <span class="pill warn" style="font-size:10px">bağımlı</span>':'')+'</span>'+
+      '<input type="checkbox" class="nmMcChk_'+group+'" value="'+nmEsc(sid)+'"'+(kset.has(sid)?' checked':'')+'></label>';
+  }).join('');
+  el.innerHTML='<h3>FUNDING / OI BAĞLAMI <span class="pill '+(r.enabled?'on':'off')+'">'+(r.enabled?'AÇIK':'KAPALI')+
+      '</span> <span class="mut" style="font-size:11px">kaynak: '+nmEsc(r.kaynak||'—')+'</span></h3>'+
+    '<p class="mut" style="font-size:11.5px">Seçili stratejiler funding ve açık pozisyon verisi alır. Sembol başına '+
+      'yenileme 5 herkese açık REST isteği tutar ve 15 dakikada bir tekrarlanır, bu yüzden sembol tavanı vardır. '+
+      '<b>Bağımlı</b> işaretli strateji bu veri olmadan sinyal üretmez; kapatabilirsin ama uyarı alırsın.</p>'+
+    ((r.uyarilar||[]).length?'<div class="callout" style="color:var(--bad);border-color:var(--bad)">'+
+      (r.uyarilar||[]).map(u=>nmEsc(u)).join('<br>')+'</div>':'')+
+    '<div class="togglerow"><span>Bağlam toplansın</span>'+
+      '<input type="checkbox" id="nmMcEnabled_'+group+'"'+(r.enabled?' checked':'')+'></div>'+
+    '<div class="togglerow"><span>En çok sembol <span class="mut" style="font-size:11px">(1-300)</span></span>'+
+      '<input type="number" id="nmMcMax_'+group+'" min="1" max="300" value="'+(r.max_symbols||60)+'" style="width:90px"></div>'+
+    '<div style="max-height:260px;overflow:auto;margin:8px 0;border:1px solid var(--border);border-radius:8px;padding:6px">'+satir+'</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+      '<button class="btn" onclick="nmMcSave(\''+group+'\',false)">Seçtiklerimi kaydet</button>'+
+      '<button class="btn ghost" onclick="nmMcSave(\''+group+'\',true)">Varsayılana dön (izin listesi + bağımlılar)</button>'+
+    '</div><div id="nmMcMsg_'+group+'" style="margin-top:8px"></div>';
+};
+window.nmMcSave=async(group,varsayilan)=>{
+  const m=document.getElementById('nmMcMsg_'+group);
+  const en=document.getElementById('nmMcEnabled_'+group), mx=document.getElementById('nmMcMax_'+group);
+  const secili=[...document.querySelectorAll('.nmMcChk_'+group)].filter(x=>x.checked).map(x=>x.value);
+  const bagimli=((window.NM_MC||{}).bagimli)||[];
+  const disarida=bagimli.filter(b=>!varsayilan&&!secili.includes(b));
+  if(disarida.length&&!confirm('DİKKAT: '+disarida.join(', ')+' funding/OI verisine bağımlı. Kapsam dışında '+
+      'bırakırsan bu strateji(ler) sinyal ÜRETMEZ.\n\nYine de kaydedilsin mi?')) return;
+  const body={confirm:true, enabled:en?en.checked:true, max_symbols:mx?parseInt(mx.value,10)||60:60,
+              strategies: varsayilan? null : secili};
+  const r=await postJSON('/api/strategies/market-context', body);
+  if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">Kaydedildi — bot 10 sn içinde uygular.</div>'
+                        :'<div class="callout" style="color:var(--bad)">'+nmEsc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>';
+  if(r.ok) nmMcLoad(group);
+};
 async function nmKanitMasasi(jid,sid){
   const box=document.getElementById('nmProofBox'); if(!box) return;
   box.innerHTML='<p class="mut" style="margin-top:10px">Kanıt Masası hesaplanıyor…</p>';

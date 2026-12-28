@@ -906,6 +906,55 @@ class Api:
         cfg = self.cfg.get("strategies_allowed")
         return read_allowed(self.d, tuple(cfg) if cfg is not None else None)
 
+    def market_ctx_get(self, q=None):
+        """Funding/OI bağlamı ayarı + hangi stratejiler bağımlı + mevcut uyarılar (salt okuma)."""
+        read_market_ctx = _lazy("nmemobot.strategies.host", "read_market_ctx")
+        bagimli = _lazy("nmemobot.strategies.host", "MARKET_CTX_BAGIMLI")
+        ALL_SIDS = _lazy("nmemobot.strategies.host", "ALL_SIDS")
+        allowed, allow_src = self._allowed()
+        mc = read_market_ctx(self.d, allowed)
+        return {**mc, "strategies": list(mc["strategies"]) if mc["strategies"] is not None else None,
+                "bagimli": list(bagimli), "tum_stratejiler": list(ALL_SIDS),
+                "izin_listesi": list(allowed) if allowed is not None else None, "izin_kaynagi": allow_src,
+                "not": "strategies null = izin listesindekiler + bağımlılar. Bağımlı strateji kapsam dışında "
+                       "kalırsa sinyal üretmez (eksik veri sıfır sayılmaz) — kapatılabilir ama uyarı verilir."}
+
+    def market_ctx_save(self, b, local):
+        """Funding/OI bağlamı ayarını kaydeder (GERÇEK ayar). Yalnız yerelden; onay şart; kayda geçer.
+
+        Bağımlı stratejiyi kapsam dışında bırakmak SERBESTTİR (karar kullanıcının) ama yanıtta ve günlükte uyarı
+        döner: o strateji funding/OI eksik koduyla sinyal üretmez.
+        """
+        if not local:
+            raise ApiError(403, "funding/OI bağlamı yalnız bu bilgisayardan (127.0.0.1) değiştirilebilir")
+        if b.get("confirm") is not True:
+            raise ApiError(400, "confirm:true gerekli")
+        ALL_SIDS = _lazy("nmemobot.strategies.host", "ALL_SIDS")
+        st = b.get("strategies")
+        if st is not None:
+            if not isinstance(st, list) or any(not isinstance(x, str) for x in st):
+                raise ApiError(400, "strategies: strateji kodlarının listesi ya da null olmalı")
+            bad = [x for x in st if x not in ALL_SIDS]
+            if bad:
+                raise ApiError(400, f"tanınmayan strateji: {', '.join(sorted(bad))}")
+            st = sorted(set(st))
+        m = b.get("max_symbols", 60)
+        if not isinstance(m, int) or not 1 <= m <= 300:
+            raise ApiError(400, "max_symbols 1-300 arası bir tam sayı olmalı")
+        doc = {"enabled": bool(b.get("enabled", True)), "strategies": st, "max_symbols": m,
+               "by": "KULLANICI:ui", "updated_at_ms": now_ms(),
+               "note": "strategies null = izin listesindekiler + bağımlılar; bot 10 sn içinde uygular"}
+        f = self.d / "settings" / "market_context.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, f)
+        with open(f.parent / "market_context_history.jsonl", "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"at_ms": doc["updated_at_ms"], "by": doc["by"], "new": doc}, ensure_ascii=False) + "\n")
+        self._audit({"action": "market_context", "enabled": doc["enabled"], "strategies": st,
+                     "max_symbols": m, "by": doc["by"], "local": local})
+        return 200, self.market_ctx_get()
+
     def allowed_save(self, b, local):
         """Demo izin listesini kaydeder (GERÇEK ayar).  Yalnız yerelden; onay şart; her değişiklik kayda geçer.
         allowed: null = taşınmış stratejilerin hepsi.  Liste taşınmamış kod içeremez (sessizce çalışmayan izin olmaz)."""
@@ -2243,7 +2292,7 @@ GET_ROUTES = {
     "/api/backtest/result": Api.bt_result, "/api/backtest/proof": Api.bt_proof, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
     "/api/news/summary": Api.news_summary, "/api/news/sources": Api.news_sources, "/api/news/window-perf": Api.news_window_perf, "/api/news/dedup": Api.news_dedup,
-    "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status, "/api/data/jobs": Api.data_jobs, "/api/control/bot-state": Api.bot_state, "/api/protection-latency": Api.protection_latency, "/api/strategies/perf": Api.strategy_perf, "/api/diagnostic": Api.diagnostic,
+    "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status, "/api/data/jobs": Api.data_jobs, "/api/control/bot-state": Api.bot_state, "/api/protection-latency": Api.protection_latency, "/api/strategies/perf": Api.strategy_perf, "/api/diagnostic": Api.diagnostic, "/api/strategies/market-context": Api.market_ctx_get,
     "/api/notify": Api.notify_view, "/api/quant": Api.quant, "/api/drift": Api.drift_view, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item, "/api/reports/chatgpt": Api.report_chatgpt,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }
@@ -2256,7 +2305,8 @@ POST_ROUTES = {
     "/api/strategies/bulk": Api.strategies_bulk, "/api/strategies/allowed": Api.allowed_save,
     "/api/data/jobs/start": Api.data_jobs_start, "/api/data/jobs/stop": Api.data_jobs_stop, "/api/risk/entry-guards": Api.guards_save,
     "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,
-    "/api/news/gate": Api.news_gate_save, "/api/news/sources": Api.news_sources_save, "/api/news/provider-key": Api.news_provider_key, "/api/tuning/run": Api.tuning_run, "/api/tuning/approve": Api.tuning_approve,
+    "/api/news/gate": Api.news_gate_save, "/api/news/sources": Api.news_sources_save, "/api/news/provider-key": Api.news_provider_key,
+                 "/api/strategies/market-context": Api.market_ctx_save, "/api/tuning/run": Api.tuning_run, "/api/tuning/approve": Api.tuning_approve,
     "/api/tuning/reject": Api.tuning_reject, "/api/tuning/rollback": Api.tuning_rollback,
     "/api/cloud/settings": Api.cloud_settings, "/api/cloud/token": Api.cloud_token, "/api/cloud/key": Api.cloud_key,
     "/api/cloud/plan": Api.cloud_plan, "/api/cloud/sync": Api.cloud_sync,

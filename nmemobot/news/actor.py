@@ -34,12 +34,12 @@ from nmemobot.news.engine import NewsEngine
 MAX_BODY = 8 * 1024 * 1024
 RETENTION_DAYS = 30
 CHECKS_KEPT = 60
-# Kapsam ZORUNLU kaynakları. binance_announcements 28.12.2026'da çıkarıldı (kullanıcı kararı): herkese açık duyuru
-# sayfası bot koruması yüzünden HTTP 202 döndürüyor, resmi yol ise API anahtarlı WebSocket (mainnet anahtarı yok,
-# kilitli). Kaynak listede kalır ve denenmeye devam eder — ama 13 sağlıklı kaynağı olan sistemi tek bir kazınamayan
-# sayfa yüzünden DEGRADED göstermez. Duyuru gelmediği için listeleme/delist olayları bu kurulumda ölçülmez.
+# Kapsam ZORUNLU kaynakları. binance_announcements 28.12.2026'da önce çıkarıldı, sonra kullanıcı kararıyla GERİ
+# KONDU: listeleme/delist duyuruları atlanamaz. Herkese açık duyuru sayfası bot koruması yüzünden HTTP 202
+# döndürüyor ve resmi yol API anahtarlı WebSocket (mainnet anahtarı yok, kilitli); yani kapsam bu kaynak yüzünden
+# DEGRADED görünmeye devam edecek. Bu bilinçli: eksikliği saklamaktansa görünür tutmak yeğdir.
 REQ_CORE = ["fed_monetary", "fomc_calendar", "bls_calendar", "bls_cpi", "bls_empsit", "sec_press",
-            "tether_news"]
+            "binance_announcements", "tether_news"]
 DEFAULT = {"enabled": False, "disabled_sources": [], "rss_interval_s": 60, "calendar_interval_s": 21600,
            "page_interval_s": 300, "timeout_s": 15.0, "backoff_initial_s": 30.0, "backoff_max_s": 1800.0,
            "contact": ""}

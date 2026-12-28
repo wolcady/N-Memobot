@@ -42,7 +42,10 @@ GROUP_SIDS = ("S17_COINTEGRATION_PAIRS", "S19_CROSS_SECTIONAL_MOMENTUM")   # Gro
 NODE_SIDS = ("S11_CROSS_CRYPTO_LEAD_LAG",)
 # Funding/OI bağlamının en çok kaç sembol için toplanacağı. Sembol başına yenileme 5 herkese açık REST isteği
 # tutar ve 15 dakikada bir tekrarlanır; sınır olmadan izin listesi genişleyince bot asılıyor (28.12.2026).
-MARKET_CTX_MAX = 60   # StrategyHost'ta değil, düğümde kendi Actor'ü olarak açılır (1m evren)
+MARKET_CTX_MAX = 60                        # varsayılan tavan; arayüzden değiştirilebilir
+# Funding/OI verisi olmadan ÇALIŞAMAYAN stratejiler: bağlam listesinden çıkarılırlarsa sinyal üretmezler (eksik veri
+# sıfır sayılmaz). Kullanıcı yine de çıkarabilir — karar onundur — ama uyarı yazılır.
+MARKET_CTX_BAGIMLI = ("S08_FUNDING_OI",)
 ALL_SIDS = tuple(sorted(set(PORTED) | set(GROUP_SIDS) | set(NODE_SIDS)))   # izin listesine girebilecek her strateji
 TIMEFRAMES = ("15m", "30m", "1h", "2h", "4h")      # hepsi doğrulanmış 15m mumlardan (eski tf.Agg; mum sentezlenmez)
 
@@ -61,6 +64,52 @@ def bar_to_xbar(bar: Bar) -> XBar:
     tbb = getattr(bar, "taker_buy_base_volume", None)
     return XBar(open_ms, IV, float(bar.open), float(bar.high), float(bar.low), float(bar.close), float(bar.volume),
                 None if q is None else float(q), None if tbb is None else float(tbb))
+
+
+def read_market_ctx(data_dir, allowed: tuple | None) -> dict:
+    """Funding/OI bağlamı ayarı: data/settings/market_context.json (arayüzden değiştirilir, bot yeniden başlamadan).
+
+    Dönüş: {"enabled", "strategies" (None = izin listesi + bağımlılar), "max_symbols", "kaynak", "uyarilar"}.
+    Dosya yoksa/bozuksa VARSAYILANA düşülür: bağlam eksikliği emir açtırmaz, yalnız bağımlı stratejileri susturur,
+    bu yüzden burada fail-closed gerekmez (izin listesi kararı ayrıdır ve o fail-closed'dır).
+    """
+    out = {"enabled": True, "strategies": None, "max_symbols": MARKET_CTX_MAX, "kaynak": "varsayılan",
+           "uyarilar": []}
+    f = Path(data_dir) / "settings" / "market_context.json"
+    if f.exists():
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+            if not isinstance(d, dict):
+                raise ValueError("nesne değil")
+            out["enabled"] = bool(d.get("enabled", True))
+            st = d.get("strategies")
+            if st is not None:
+                if not isinstance(st, list) or any(not isinstance(x, str) for x in st):
+                    raise ValueError("strategies listesi geçersiz")
+                bilinmeyen = [x for x in st if x not in ALL_SIDS]
+                if bilinmeyen:
+                    out["uyarilar"].append(f"tanınmayan strateji yok sayıldı: {', '.join(sorted(bilinmeyen))}")
+                out["strategies"] = tuple(x for x in st if x in ALL_SIDS)
+            m = d.get("max_symbols", MARKET_CTX_MAX)
+            if not isinstance(m, int) or not 1 <= m <= 300:
+                raise ValueError("max_symbols 1-300 arası olmalı")
+            out["max_symbols"] = m
+            out["kaynak"] = "dosya (arayüz)"
+        except (OSError, ValueError) as e:
+            return {**out, "enabled": True, "strategies": None, "max_symbols": MARKET_CTX_MAX,
+                    "kaynak": "varsayılan", "uyarilar": [f"ayar okunamadı ({type(e).__name__}: {e}), "
+                                                         f"varsayılan kullanılıyor"]}
+    # Bağımlı strateji kapsam dışında kaldıysa UYARI: o strateji funding/OI eksik koduyla hiç sinyal üretmez.
+    if not out["enabled"]:
+        out["uyarilar"] += [f"funding/OI bağlamı KAPALI: {sid} sinyal üretmez" for sid in MARKET_CTX_BAGIMLI]
+        return out
+    # Varsayılanda kapsam = izin listesi + BAĞIMLILAR (host da böyle hesaplıyor); uyarı yalnız kullanıcı açıkça
+    # bir liste verip bağımlıyı dışarıda bıraktığında ya da bağlamı kapattığında çıkar.
+    kapsam = set(out["strategies"]) if out["strategies"] is not None else (
+        (set(allowed) | set(MARKET_CTX_BAGIMLI)) if allowed is not None else set(ALL_SIDS))
+    out["uyarilar"] += [f"{sid} funding/OI verisine bağımlı ama bağlam kapsamında değil: bu strateji sinyal "
+                        f"ÜRETMEZ (eksik veri sıfır sayılmaz)" for sid in MARKET_CTX_BAGIMLI if sid not in kapsam]
+    return out
 
 
 def read_allowed(data_dir, fallback: tuple | None) -> tuple[tuple[str, ...] | None, str]:
@@ -198,18 +247,31 @@ class StrategyHost(Actor):
         # 320'ye çıktı ve hedef ~150 sembole ulaştı. Sembol başına yenileme 5 REST isteği tutuyor (1 funding +
         # 4 sayfa OI), 15 dakikada bir hepsi baştan çekiliyor: bot 10 dakikada bir HUNG/CRASHED oldu.
         # İzin verilmeyen strateji zaten emir açamaz; bağlamı olmaması kararı değiştirmez.
-        if self.config.market_context and want:
+        mc = read_market_ctx(self.config.data_dir, allowed)
+        if mc != getattr(self, "_mc_last", None):
+            for u in mc["uyarilar"]:
+                self.log.warning(f"[STRATEJİ] funding/OI bağlamı: {u}")
+            self.log.info(f"[STRATEJİ] funding/OI bağlamı: {'AÇIK' if mc['enabled'] else 'KAPALI'} "
+                          f"({mc['kaynak']}), en çok {mc['max_symbols']} sembol, stratejiler: "
+                          f"{'izin listesi + bağımlılar' if mc['strategies'] is None else len(mc['strategies'])}")
+            self._mc_last = mc
+        if self.config.market_context and mc["enabled"] and want:
             # DİKKAT: allowed is None demek "HEPSİ İZİNLİ" (read_allowed sözleşmesi), boş liste demek değil.
             # 28.12.2026: burada `sid in allowed` yazılmıştı ve kullanıcı arayüzden tüm stratejileri açınca
             # (dosyaya allowed: null yazılır) StrategyHost START'ta TypeError ile çöktü, bot hiç açılamadı.
-            hedef = {sym for (sid, sym) in want
-                     if allowed is None or sid in allowed or sid == "S08_FUNDING_OI"}
-            if len(hedef) > MARKET_CTX_MAX:
-                atlanan = sorted(hedef)[MARKET_CTX_MAX:]
-                hedef = set(sorted(hedef)[:MARKET_CTX_MAX])
-                self.log.warning(f"[STRATEJİ] funding/OI bağlamı {MARKET_CTX_MAX} sembolle sınırlandı; "
+            if mc["strategies"] is not None:                 # arayüzden seçilmiş liste
+                kapsam = set(mc["strategies"])
+                hedef = {sym for (sid, sym) in want if sid in kapsam}
+            else:                                            # varsayılan: izin listesi + bağımlı stratejiler
+                hedef = {sym for (sid, sym) in want
+                         if allowed is None or sid in allowed or sid in MARKET_CTX_BAGIMLI}
+            tavan = mc["max_symbols"]
+            if len(hedef) > tavan:
+                atlanan = sorted(hedef)[tavan:]
+                hedef = set(sorted(hedef)[:tavan])
+                self.log.warning(f"[STRATEJİ] funding/OI bağlamı {tavan} sembolle sınırlandı; "
                                  f"{len(atlanan)} sembol dışarıda (ilk atlanan: {atlanan[:3]}). "
-                                 f"Bu semboller için S08 FUNDING/OI eksik kodlarıyla işlem açmaz (sıfır sayılmaz).")
+                                 f"Bu semboller için bağımlı stratejiler sinyal üretmez (sıfır sayılmaz).")
             self.market.start(hedef)
         for key in [k for k in self.runners if k not in want]:
             self.runners.pop(key)

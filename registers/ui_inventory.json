@@ -1,9 +1,9 @@
 {
  "meta": {
-  "generated_utc": "2026-12-28T13:51:49+00:00",
+  "generated_utc": "2026-12-28T19:22:09+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 601
+   "GERÇEK": 617
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -4473,6 +4473,15 @@
    "source": "/api/strategies, POST /api/strategies/*"
   },
   {
+   "id": "strat-teknik/button/Varsayılana dön (izin listesi + bağımlılar)",
+   "screen": "strat-teknik",
+   "kind": "button",
+   "label": "Varsayılana dön (izin listesi + bağımlılar)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
    "id": "strat-teknik/button/detay › Ayarları kaydet (gerçek)",
    "screen": "strat-teknik",
    "kind": "button",
@@ -4518,6 +4527,15 @@
    "source": "/api/strategies, POST /api/strategies/*"
   },
   {
+   "id": "strat-teknik/input/S#_COINTEGRATION_PAIRS",
+   "screen": "strat-teknik",
+   "kind": "input",
+   "label": "S#_COINTEGRATION_PAIRS",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
    "id": "strat-teknik/input/S#_COINTEGRATION_PAIRS ⟳",
    "screen": "strat-teknik",
    "kind": "input",
@@ -4527,10 +4545,28 @@
    "source": "/api/strategies, POST /api/strategies/*"
   },
   {
+   "id": "strat-teknik/input/S#_CROSS_CRYPTO_LEAD_LAG",
+   "screen": "strat-teknik",
+   "kind": "input",
+   "label": "S#_CROSS_CRYPTO_LEAD_LAG",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
    "id": "strat-teknik/input/S#_CROSS_CRYPTO_LEAD_LAG ⟳",
    "screen": "strat-teknik",
    "kind": "input",
    "label": "S#_CROSS_CRYPTO_LEAD_LAG ⟳",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/input/S#_CROSS_SECTIONAL_MOMENTUM",
+   "screen": "strat-teknik",
+   "kind": "input",
+   "label": "S#_CROSS_SECTIONAL_MOMENTUM",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/strategies, POST /api/strategies/*"
@@ -4594,6 +4630,15 @@
    "screen": "strat-teknik",
    "kind": "input",
    "label": "S#_FUNDING_OI",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/input/S#_FUNDING_OI bağımlı",
+   "screen": "strat-teknik",
+   "kind": "input",
+   "label": "S#_FUNDING_OI bağımlı",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/strategies, POST /api/strategies/*"
@@ -4743,10 +4788,37 @@
    "source": "/api/strategies, POST /api/strategies/*"
   },
   {
+   "id": "strat-teknik/input/nmMcEnabled_teknik",
+   "screen": "strat-teknik",
+   "kind": "input",
+   "label": "nmMcEnabled_teknik",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/input/nmMcMax_teknik",
+   "screen": "strat-teknik",
+   "kind": "input",
+   "label": "nmMcMax_teknik",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
    "id": "strat-teknik/panel/DEMO İZİN LİSTESİ",
    "screen": "strat-teknik",
    "kind": "panel",
    "label": "DEMO İZİN LİSTESİ",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/panel/FUNDING / OI BAĞLAMI",
+   "screen": "strat-teknik",
+   "kind": "panel",
+   "label": "FUNDING / OI BAĞLAMI",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/strategies, POST /api/strategies/*"
@@ -4887,6 +4959,15 @@
    "source": "/api/strategies, POST /api/strategies/*"
   },
   {
+   "id": "strat-temel/button/Varsayılana dön (izin listesi + bağımlılar)",
+   "screen": "strat-temel",
+   "kind": "button",
+   "label": "Varsayılana dön (izin listesi + bağımlılar)",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
    "id": "strat-temel/button/⚙",
    "screen": "strat-temel",
    "kind": "button",
@@ -4905,6 +4986,15 @@
    "source": "/api/strategies, POST /api/strategies/*"
   },
   {
+   "id": "strat-temel/input/S#_COINTEGRATION_PAIRS",
+   "screen": "strat-temel",
+   "kind": "input",
+   "label": "S#_COINTEGRATION_PAIRS",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
    "id": "strat-temel/input/S#_COINTEGRATION_PAIRS ⟳",
    "screen": "strat-temel",
    "kind": "input",
@@ -4914,10 +5004,28 @@
    "source": "/api/strategies, POST /api/strategies/*"
   },
   {
+   "id": "strat-temel/input/S#_CROSS_CRYPTO_LEAD_LAG",
+   "screen": "strat-temel",
+   "kind": "input",
+   "label": "S#_CROSS_CRYPTO_LEAD_LAG",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
    "id": "strat-temel/input/S#_CROSS_CRYPTO_LEAD_LAG ⟳",
    "screen": "strat-temel",
    "kind": "input",
    "label": "S#_CROSS_CRYPTO_LEAD_LAG ⟳",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-temel/input/S#_CROSS_SECTIONAL_MOMENTUM",
+   "screen": "strat-temel",
+   "kind": "input",
+   "label": "S#_CROSS_SECTIONAL_MOMENTUM",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/strategies, POST /api/strategies/*"
@@ -4981,6 +5089,15 @@
    "screen": "strat-temel",
    "kind": "input",
    "label": "S#_FUNDING_OI",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-temel/input/S#_FUNDING_OI bağımlı",
+   "screen": "strat-temel",
+   "kind": "input",
+   "label": "S#_FUNDING_OI bağımlı",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/strategies, POST /api/strategies/*"
@@ -5085,10 +5202,37 @@
    "source": "/api/strategies, POST /api/strategies/*"
   },
   {
+   "id": "strat-temel/input/nmMcEnabled_temel",
+   "screen": "strat-temel",
+   "kind": "input",
+   "label": "nmMcEnabled_temel",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-temel/input/nmMcMax_temel",
+   "screen": "strat-temel",
+   "kind": "input",
+   "label": "nmMcMax_temel",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
    "id": "strat-temel/panel/DEMO İZİN LİSTESİ",
    "screen": "strat-temel",
    "kind": "panel",
    "label": "DEMO İZİN LİSTESİ",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-temel/panel/FUNDING / OI BAĞLAMI",
+   "screen": "strat-temel",
+   "kind": "panel",
+   "label": "FUNDING / OI BAĞLAMI",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/strategies, POST /api/strategies/*"

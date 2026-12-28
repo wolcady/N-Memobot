@@ -38,9 +38,11 @@ class Res:
     status: str = "EVALUATED"
     tf: str = "15m"
     bar_open_ms: int | None = None
+    version: str | None = None               # stratejinin kendi sürümü (Base.version); None ise VERSION sözlüğü
 
     def to_dict(self):
-        return {"strategy_id": self.sid, "strategy_version": VERSION.get(self.sid), "status": self.status,
+        return {"strategy_id": self.sid, "strategy_version": self.version or VERSION.get(self.sid),
+                "status": self.status,
                 "timeframe": self.tf, "tf_bar_open_ms": self.bar_open_ms, "result": self.result,
                 "conditions": self.conditions, "reason_codes": self.reason_codes, "plan": self.plan,
                 "exit": self.exit, "stop_update": self.stop_update, "reverse": self.reverse}
@@ -52,6 +54,10 @@ def P(default, label, lo=None, hi=None, step=None, kind="float", choices=None):
 
 class Base:
     sid = ""
+    version = "1.0.0"                        # strateji mantığı değişince BURADA yükselt (karar kayıtlarına yazılır).
+    # 28.12.2026: sürüm yalnız VERSION sözlüğünden geliyordu ve o sözlük CLASSES'tan türetildiği için S11-S21
+    # sürümsüzdü — karar kayıtlarına strategy_version: null yazılıyordu, hangi sürümün işlemi açtığı bilinemiyordu.
+    # Kanıt Masası sürüme göre ayırmak zorunda: kod değişince eski işlemler eski sürümdendir, karıştırılamaz.
     name = ""
     desc = ""
     rules: list[str] = []
@@ -93,7 +99,7 @@ class Base:
         pass
 
     def res(self, b, **kw) -> Res:
-        r = Res(self.sid, tf=self.tf, bar_open_ms=b.open_ms)
+        r = Res(self.sid, tf=self.tf, bar_open_ms=b.open_ms, version=self.version)
         for k, v in kw.items():
             setattr(r, k, v)
         return r
