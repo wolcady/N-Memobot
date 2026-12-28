@@ -158,6 +158,57 @@ def test_do_update_ok_sets_pending_and_self_restart(monkeypatch):
     assert st["pending_verify"]["new"] == "b" * 40 and st["restart_supervisor"] is True
 
 
+def test_guncelleme_yan_surecleri_de_yeniler(monkeypatch, tmp_path):
+    """Güncellemeden sonra haber/bildirim süreçleri de yenilenir.
+
+    28.12.2026: bot ve arayüz yenileniyordu ama yan süreçler yenilenmiyordu (`_ensure_side` PID ayaktayken hiçbir şey
+    yapmaz). User-Agent düzeltmesi yüklendiği halde haber süreci ESKİ kodla koşmaya devam etti ve her istek çökmeye
+    devam etti.
+    """
+    cagrildi = []
+    monkeypatch.setattr(sv, "git", lambda *a, **k: (0, "konu" if a[0] == "log" else ""))
+    monkeypatch.setattr(sv, "ensure_requirements", lambda *a, **k: (True, ""))
+    monkeypatch.setattr(sv, "save_state", lambda st: None)
+    monkeypatch.setattr(sv, "restart_external_ui", lambda: None)
+    monkeypatch.setattr(sv, "restart_side_processes", lambda: cagrildi.append("yan"))
+    assert sv.do_update({}, "x", "b" * 40) is True
+    assert cagrildi == ["yan"], "güncelleme sonrası yan süreçler yenilenmedi"
+
+
+def test_yan_surec_yenileme_pid_dosyasini_siler(monkeypatch, tmp_path):
+    """PID'deki süreç bizimse durdurulur ve PID dosyası silinir; yabancı PID'e dokunulmaz."""
+    haber = tmp_path / "haber.pid"
+    bildirim = tmp_path / "bildirim.pid"
+    haber.write_text("4242", encoding="utf-8")
+    bildirim.write_text("777", encoding="utf-8")
+    monkeypatch.setattr(sv, "NEWS_PID", str(haber))
+    monkeypatch.setattr(sv, "NOTIFY_PID", str(bildirim))
+
+    durdurulan = []
+
+    class _Pr:
+        def __init__(self, pid):
+            self.pid = pid
+
+        def cmdline(self):
+            return ["python", "-m", "nmemobot", "haber"] if self.pid == 4242 else ["baska_program"]
+
+        def terminate(self):
+            durdurulan.append(self.pid)
+
+        def wait(self, timeout=None):
+            return 0
+
+    import sys as _s
+    import types
+    monkeypatch.setitem(_s.modules, "psutil", types.SimpleNamespace(Process=_Pr))
+    sv.restart_side_processes()
+
+    assert durdurulan == [4242]                 # yalnız bizim süreç durduruldu
+    assert not haber.exists()                   # PID dosyası silindi -> _ensure_side yenisini açar
+    assert bildirim.exists()                    # yabancı PID: dokunulmadı
+
+
 def test_remote_ahead_skips_bad_commit_and_non_ff(monkeypatch):
     monkeypatch.undo()
     heads = {"HEAD": "a" * 40, "origin/main": "b" * 40}

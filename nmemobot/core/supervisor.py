@@ -217,6 +217,7 @@ def do_update(st: dict, py: str, target: str) -> bool:
     save_state(st)
     if (ui_err := restart_external_ui()):
         log(f"arayüz servisi yenilenemedi ({ui_err}); ekran eski sürümü gösteriyor olabilir")
+    restart_side_processes()                  # haber/bildirim: yoksa eski kodla koşmaya devam ederler
     log(f"güncellendi {prev[:7]} -> {target[:7]} ({subj}); sağlık kontrolü bekleniyor")
     return True
 
@@ -235,6 +236,39 @@ def restart_external_ui() -> str | None:
         log("arayüz servisi yenilendi (nmemobot-ui)")
         return None
     return (r.stderr or r.stdout or "").strip()[:200] or f"kod {r.returncode}"
+
+
+def restart_side_processes() -> None:
+    """Güncellemeden sonra yan süreçleri (haber, bildirim) yenile.
+
+    28.12.2026 dersi: bot ve arayüz güncellemeden sonra yenileniyordu ama yan süreçler yenilenmiyordu; `_ensure_side`
+    PID ayakta olduğu sürece hiçbir şey yapmaz. Bu yüzden User-Agent düzeltmesi yüklendiği halde haber süreci ESKİ
+    kodla koşmaya devam etti ve her istek çökmeye devam etti. Süreci sonlandırmak yeterli: `_ensure_side` bir sonraki
+    turda yeni kodla başlatır ve durum dosyadan geri yüklenir (kayıp yok).
+    """
+    for ad, pid_path in (("haber", NEWS_PID), ("bildirim", NOTIFY_PID)):
+        try:
+            with open(pid_path, encoding="utf-8") as fh:
+                pid = int(fh.read().strip() or 0)
+        except (OSError, ValueError):
+            continue
+        if not pid:
+            continue
+        try:
+            import psutil
+            pr = psutil.Process(pid)
+            cl = " ".join(pr.cmdline())
+            if "nmemobot" not in cl or ad not in cl:        # PID yeniden kullanılmış: dokunma
+                continue
+            pr.terminate()
+            pr.wait(timeout=10)
+            log(f"{ad} süreci yenilenmek üzere durduruldu (pid {pid}); yeni kodla açılacak")
+        except Exception as e:                              # noqa: BLE001 - yoksa/erişilemiyorsa sorun değil
+            log(f"{ad} süreci durdurulamadı (pid {pid}): {type(e).__name__}")
+        try:
+            os.remove(pid_path)
+        except OSError:
+            pass
 
 
 def rollback(st: dict, py: str, reason: str, tail: str = "") -> None:
