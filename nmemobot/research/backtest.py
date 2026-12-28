@@ -339,5 +339,7 @@ def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
             "net_usdt": round(sum(float(r.get("net") or 0) for r in closed), 4), "end_balance_usdt": end_bal,
             "max_drawdown_pct_closed": round(mdd, 4), "risk_rejections": rej, "trade_window": window, "drawdown_lock_shadow": sh,
             "signal_funnel": huni_c or {"durum": "SAYAC_YOK", "not": "koşu sırasında aşama sayacı yazılmadı"},
+            "funding_slices": __import__("nmemobot.reports.funding_slices", fromlist=["analiz"]).analiz(
+                closed, spec.funding),
             "note": "Sonuçlar geçmiş veriyle simülasyondur; gelecekteki kârın göstergesi değildir. Kayma 1 tick varsayım, "
                     "funding dahil değil (N5 kalan)."}

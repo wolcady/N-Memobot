@@ -190,9 +190,11 @@ class StrategyHost(Actor):
             for sym in cfg.get("symbols") or []:
                 want[(sid, sym)] = (cfg.get("params") or {}, tf)
                 cfgs[(sid, sym)] = cfg
-        s08 = {sym for (sid, sym) in want if sid == "S08_FUNDING_OI"}
-        if s08 and self.config.market_context:
-            self.market.start(s08)
+        # Funding/OI bağlamı TÜM etkin semboller için toplanır (28.12): eskiden yalnız S08'in sembolleri çekiliyordu,
+        # bu yüzden diğer stratejiler market=None görüyordu. Bağlam zaten hepsine veriliyor (bkz. _feed), veri de
+        # artık hepsi için var. Yük: sembol başına 2 herkese açık REST isteği / 15 dk (atlama/birleştirme yok).
+        if self.config.market_context and want:
+            self.market.start({sym for (_, sym) in want})
         for key in [k for k in self.runners if k not in want]:
             self.runners.pop(key)
             self.log.info(f"[STRATEJİ] durdu: {key[0]} {key[1]}")

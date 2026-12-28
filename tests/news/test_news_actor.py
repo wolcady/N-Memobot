@@ -152,6 +152,34 @@ def test_ui_news_sources_endpoints(tmp_path):
     s = api.handle("GET", "/api/news/summary", {}, None, True, False)[1]
     assert s["sources_enabled"] == 14 and isinstance(s["recent_events"], list)
 
+    # Kapı SHADOW: karar etkilenmez, ama "açık olsaydı ne olurdu" bildirilir (tahmin değil, politika değerlendirmesi)
+    assert s["entry"]["durum"] == "ETKISIZ" and "SHADOW" in s["entry"]["neden"]
+    assert isinstance(s["entry"]["engellerdi"], bool)
+
+
+def test_kapi_acikken_kapsam_yoksa_yeni_giris_engelli_gorunur(tmp_path):
+    """ON + kapsam yok -> politika WAIT der; özet bunu ENGELLI olarak bildirir (sıfır işlem sürpriz olmasın)."""
+    import json as _j
+
+    from nmemobot.api.api import Api
+    api = Api(tmp_path)
+    (tmp_path / "settings").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "settings" / "news_gate.json").write_text(
+        _j.dumps({"mode": "ON", "scenario": "EVENT_GATED_V1", "params": {}}), encoding="utf-8")
+
+    s = api.handle("GET", "/api/news/summary", {}, None, True, False)[1]
+    e = s["entry"]
+    assert s["mode"] == "ON"
+    assert e["durum"] == "ENGELLI", e                      # Haber Actor koşmuyor -> kapsam UNKNOWN -> WAIT
+    assert "YENİ GİRİŞ AÇILMIYOR" in e["neden"] and "engellenmez" in e["neden"]
+    assert e["kapsam"] in ("UNKNOWN", "UNAVAILABLE")
+
+    # OFF: kapı hiç değerlendirilmez -> giriş serbest, uyarı yok
+    (tmp_path / "settings" / "news_gate.json").write_text(
+        _j.dumps({"mode": "OFF", "scenario": "EVENT_GATED_V1", "params": {}}), encoding="utf-8")
+    s = api.handle("GET", "/api/news/summary", {}, None, True, False)[1]
+    assert s["entry"]["durum"] == "ETKISIZ" and "OFF" in s["entry"]["neden"]
+
 
 def test_contact_goes_into_user_agent_and_is_validated(tmp_path):
     """Resmi kaynaklar User-Agent'ta iletişim bekler: adres ayardan gelir, doğrulanır, UA'ya eklenir."""

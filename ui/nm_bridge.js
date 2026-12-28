@@ -344,7 +344,21 @@ window.renderNews=async function(){
   const sel='<select id="nmNgMode" style="border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--panel2);color:var(--ink)">'+n.modes.map(m=>'<option'+(m===n.mode?' selected':'')+'>'+m+'</option>').join('')+'</select>';
   const wins=(n.windows||[]).map(w=>'<tr><td>'+esc(w.topic)+'</td><td>'+when(w.event_time_ms)+'</td><td>'+when(w.wait_start_ms)+' → '+when(w.release_at_ms)+(w.end_is_assumed?' (süre varsayım)':'')+'</td><td>'+(w.active?'<span class="pill warn">AKTİF</span>':'—')+'</td><td class="mut">'+esc(w.source)+'</td></tr>').join('');
   const chk=(n.recent_checks||[]).slice(0,15).map(r=>'<tr><td>'+when(r.at_ms)+'</td><td>'+esc(r.s)+' '+esc(r.side)+'</td><td>'+esc(r.src||'')+'</td><td>'+esc(r.policy_mode)+'</td><td>'+(r.block?'<span class="pill '+(r.effective?'bad':'warn')+'">'+esc(r.block)+(r.effective?'':' (gölge)')+'</span>':'—')+'</td><td class="mut">'+esc((r.reasons||[]).join(', '))+'</td></tr>').join('');
+  const en=n.entry||{};
+  const enBox=en.durum==='ENGELLI'
+    ? '<div class="callout" style="color:var(--bad);border-color:var(--bad)"><b>KAPI AÇIK — YENİ GİRİŞ AÇILMIYOR.</b> '+
+      esc(en.neden||'')+'<br><span class="mut" style="font-size:11.5px">Kapsam: '+esc(en.kapsam||'—')+
+      ' · politika: '+esc(en.policy_mode||'—')+(((en.gerekceler||[]).length)?' · gerekçe: '+esc(en.gerekceler.join(', ')):'')+
+      '<br>Haber süreci koşmuyorsa ya da zorunlu kaynaklar bayatsa kapsam bilinmez; kapı bunu "haber yok" saymaz ve '+
+      'yeni girişi bekletir. Çözüm: haber sürecini çalıştırın ve kaynaklar HEALTHY olsun, ya da modu SHADOW yapın.'+
+      '</span></div>'
+    : en.durum==='ACIK'
+      ? '<div class="callout" style="color:var(--good)">Kapı AÇIK · yeni giriş serbest <span class="mut" style="font-size:11.5px">(kapsam: '+esc(en.kapsam||'—')+')</span></div>'
+      : en.durum==='ETKISIZ'
+        ? '<div class="callout"><span class="mut">'+esc(en.neden||'')+(en.engellerdi?' · <b>şu an açık olsaydı yeni giriş durmuş olurdu</b> (kapsam: '+esc(en.kapsam||'—')+')':' · şu an engel yok')+'</span></div>'
+        : (en.neden?'<div class="callout"><span class="mut">Giriş durumu bilinmiyor: '+esc(en.neden)+'</span></div>':'');
   cal.innerHTML='<h3>Haber Kapısı · EVENT_GATED_V1 <span class="livetag">CANLI</span></h3>'+
+    enBox+
     '<p class="mut" style="font-size:12px">'+esc(n.note)+'</p>'+
     '<div class="togglerow"><span>Mod</span><span>'+sel+' <button class="btn" onclick="nmNgSave()">Kaydet</button></span></div>'+
     '<div class="togglerow"><span>Kaynak kesilirse takvim önbelleğiyle devam</span><span>'+
@@ -372,7 +386,15 @@ async function ngPost(body,what){
   await renderNews(); const m=document.getElementById('nmNgMsg');
   if(m) m.innerHTML=r.ok?'<div class="callout" style="color:var(--good)">'+what+' kaydedildi.</div>':'<div class="callout" style="color:var(--bad)">'+esc((r.data&&r.data.error)||('HTTP '+r.status))+'</div>';
 }
-window.nmNgSave=()=>{ const m=document.getElementById('nmNgMode').value; ngPost({mode:m},'Haber kapısı modu ('+m+')'); };
+window.nmNgSave=()=>{ const m=document.getElementById('nmNgMode').value;
+  const en=(window.NM_NEWS||{}).entry||{};
+  // ON'a alırken kapsam zaten bozuksa: kaydetmeden önce sonucu açıkça söyle (sıfır işlem sürpriz olmasın).
+  if(m==='ON'&&(en.engellerdi||en.durum==='ENGELLI')){
+    if(!confirm('DİKKAT: haber kapsamı şu an eksik/bayat. Kapıyı ON yaparsan YENİ GİRİŞ AÇILMAZ '+
+      '(stop, çıkış ve kapanış engellenmez). Önce haber sürecinin çalıştığından ve kaynakların HEALTHY '+
+      'olduğundan emin olmak istemez misin?\n\nYine de ON yapılsın mı?')) return;
+  }
+  ngPost({mode:m},'Haber kapısı modu ('+m+')'); };
 window.nmNgFallback=()=>{ const n=window.NM_NEWS||{}; const p=JSON.parse(JSON.stringify(n.params||{}));
   const h=parseInt(document.getElementById('nmNgAge').value,10);
   if(!(h>0)){ alert('Takvim önbelleği yaşı saat olarak pozitif bir sayı olmalı'); return; }

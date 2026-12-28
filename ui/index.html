@@ -5022,6 +5022,37 @@ function btMetricRows(m){
   '<div class="mut" style="font-size:11.5px;margin-top:8px">Ücret '+btFmtUsd2(-(m.fees_usdt||0))+' · Funding '+(m.funding_complete?btFmtUsd2(m.funding_usdt):'eksik/dahil değil')+' · Kayma etkisi '+btFmtUsd2(m.slippage_effect_usdt)+'</div>';
 }
 /* Kanıt Masası: koşmuş raporun KENDİ işlemlerine saldırı; koşu tekrarlanmaz, ayar değişmez. */
+function nmFundingSliceHtml(fs){
+  // Funding dilimleri: "funding şu aralıktayken açılan işlemler nasıl bitti" — eşik buradan ÇIKARILIR, önerilmez.
+  if(!fs) return '';
+  if(fs.durum!=='OK'){
+    return '<div class="panel" style="margin-bottom:14px"><h3>FUNDING DİLİMLERİ</h3>'+
+      '<p class="mut" style="font-size:12px">Ölçülemedi: '+nmEsc(fs.neden||'—')+'. '+nmEsc(fs.not||'')+'</p></div>';
+  }
+  const hucre=o=>o.islem?('<span class="'+((o.net_usdt||0)>=0?'good':'bad')+'">'+o.net_usdt+'</span> '+
+    '<span class="mut" style="font-size:10.5px">'+o.islem+' işlem'+(o.profit_factor!=null?' · PF '+o.profit_factor:'')+
+    (o.durum==='UNRATED'?' · <b>UNRATED</b>':'')+'</span>'):'<span class="mut">—</span>';
+  const sat=Object.keys(fs.dilimler||{}).map(d=>{ const v=fs.dilimler[d];
+    return '<tr><td>'+nmEsc(d)+'</td><td>'+hucre(v)+'</td><td>'+hucre(v.yon.LONG)+'</td><td>'+hucre(v.yon.SHORT)+'</td></tr>';
+  }).join('');
+  const ad=(fs.esik_notu||{}).zararli_rated_dilimler||[];
+  const o=fs.olculen_oran;
+  return '<div class="panel" style="margin-bottom:14px"><h3>FUNDING DİLİMLERİ</h3>'+
+    '<p class="mut" style="font-size:11.5px">Açılış anındaki funding oranına göre kırılım. Yön ayrımı şart: pozitif '+
+      'funding\'de LONG öder, SHORT alır — birleşik sayı iki zıt etkiyi gizler.'+
+      (o?' Görülen aralık: '+o.en_dusuk_bps+' … '+o.en_yuksek_bps+' bps (ort. '+o.ortalama_bps+').':'')+'</p>'+
+    '<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Dilim</th>'+
+      '<th>Net (tümü)</th><th>LONG</th><th>SHORT</th></tr></thead><tbody>'+sat+'</tbody></table></div>'+
+    (fs.funding_bilinmiyor&&fs.funding_bilinmiyor.islem?
+      '<p class="mut" style="font-size:11px;margin-top:6px">Funding kaydı olmayan '+fs.funding_bilinmiyor.islem+
+      ' işlem dilimlere KARIŞMADI (eksik veri sıfır sayılmaz).</p>':'')+
+    (ad.length?'<div class="callout" style="margin-top:8px"><b>Eşik adayı (kural yazılmadı):</b><br>'+
+      ad.map(a=>'<span class="mut" style="font-size:11.5px">'+nmEsc(a.dilim)+' · '+nmEsc(a.yon)+' → net '+a.net_usdt+
+        ' ('+a.islem+' işlem'+(a.profit_factor!=null?', PF '+a.profit_factor:'')+')</span>').join('<br>')+
+      '<br><span class="mut" style="font-size:11px">'+nmEsc((fs.esik_notu||{}).uyari||'')+'</span></div>'
+     :'<p class="mut" style="font-size:11.5px;margin-top:6px">'+nmEsc((fs.esik_notu||{}).karar||'')+'</p>')+
+    '</div>';
+}
 async function nmKanitMasasi(jid,sid){
   const box=document.getElementById('nmProofBox'); if(!box) return;
   box.innerHTML='<p class="mut" style="margin-top:10px">Kanıt Masası hesaplanıyor…</p>';
@@ -5073,6 +5104,7 @@ async function openBtDetailReal(jid){
           '<td><button class="btn ghost" style="padding:3px 8px;font-size:11px" onclick="nmKanitMasasi(\''+r.id+'\',\''+sid+'\')">Kanıt Masası</button></td></tr>';
       }).join('')+'</tbody></table></div><div id="nmProofBox"></div></div>';
   }
+  html += nmFundingSliceHtml(r.funding_slices);
   const bad=((r.portfolio||{}).integrity||[]).filter(c=>!c.ok);
   if(bad.length){
     html += '<div class="panel" style="margin-bottom:14px"><h3>Bütünlük Uyarıları</h3>'+bad.map(c=>'<div class="mut" style="font-size:12px">⚠ '+c.detail+'</div>').join('')+'</div>';

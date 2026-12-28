@@ -1115,7 +1115,8 @@ class Api:
         return {**s, "singles": singles, "strategy_names": {}, "disclaimer": r.get("note"),
                 "assumptions": {"risk_rejections": r.get("risk_rejections"), "end_balance_usdt": r.get("end_balance_usdt")},
                 "not_included": ["kayma bps (1 tick sabit)", "trailing karşılaştırması (N5-03)", "Kanıt Masası (VAL)"],
-                "scores": r.get("scores")}
+                "scores": r.get("scores"), "funding_slices": r.get("funding_slices"),
+                "signal_funnel": r.get("signal_funnel")}
 
     # ---- ayarlar (okuma)
     def _guards_view(self):
@@ -1825,7 +1826,26 @@ class Api:
         ng = G.NewsGate(self.d)
         wins, unknown = ng.policy.scheduled(G.NewsStore.load(ng.state_path), "BTCUSDT", now_ms())
         ns = self.news_sources({})
-        return {"mode": cfg["mode"], "scenario": cfg["scenario"], "settings_error": err,
+        # "Kapı açık ama yeni giriş açılmıyor" durumunu TAHMİN ETMEDEN göster: politikayı şimdi değerlendir.
+        # Kapsam yoksa/bozuksa politika WAIT der ve ON'da bu Risk'e NEWS_WAIT olarak gider (yeni giriş yok).
+        giris = {"durum": "BILINMIYOR", "neden": None}
+        try:
+            snap = ng.policy.evaluate("BTCUSDT", now_ms(), news=G.NewsStore.load(ng.state_path))
+            kapsam = (snap.get("coverage") or {}).get("status")
+            engel = "LONG" not in snap["allowed_directions"] and "SHORT" not in snap["allowed_directions"]
+            if cfg["mode"] != "ON":
+                giris = {"durum": "ETKISIZ", "neden": f"kapı {cfg['mode']}: engel kaydedilir, karar etkilenmez",
+                         "kapsam": kapsam, "engellerdi": engel}
+            elif engel:
+                giris = {"durum": "ENGELLI", "kapsam": kapsam, "policy_mode": snap["mode"],
+                         "neden": "kapı AÇIK ve politika yeni girişi bekletiyor: YENİ GİRİŞ AÇILMIYOR "
+                                  "(stop/çıkış/kapanış engellenmez)",
+                         "gerekceler": snap.get("reason_codes") or []}
+            else:
+                giris = {"durum": "ACIK", "kapsam": kapsam, "izin": snap["allowed_directions"]}
+        except Exception as e:                      # noqa: BLE001 — özet paneli kapı yüzünden düşmesin
+            giris = {"durum": "BILINMIYOR", "neden": f"politika değerlendirilemedi: {type(e).__name__}"}
+        return {"mode": cfg["mode"], "scenario": cfg["scenario"], "settings_error": err, "entry": giris,
                 **{k: ns.get(k) for k in ("sources_enabled", "sources_checked", "sources_healthy", "sources_failing",
                                           "last_successful_check_ms", "events_day", "quality")},
                 "recent_events": (ns.get("recent") or [])[:20], "actor_enabled": ns.get("enabled"),
