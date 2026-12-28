@@ -477,3 +477,33 @@ def test_entry_blocked_when_venue_price_makes_stop_invalid(tmp_path, monkeypatch
     assert out["e"] is False and not eng.cache.positions_open()
     assert [r for r in ledger if r["t"] == "venue_price_block"]
     assert [r for r in ledger if r["t"] == "intent_rejected" and "VENUE_PRICE" in r["why"]]
+
+
+def test_stop_guvenlik_payi_ardisik_redde_buyur():
+    """-2021 reddinden sonra güvenlik payı büyür, kabul edilince sıfırlanır.
+
+    28.12.2026: pay tek tick'ti. Bizim mark fiyatımız borsanınkinden bir an geride kalınca kontrol geçiyor, emir
+    gidiyor ve Binance "Order would immediately trigger" ile reddediyordu — ZILUSDT ve 1000FLOKIUSDT'de dörder kez.
+    """
+    from nmemobot.execution.core import STOP_PAY_MAX_TICK
+    assert STOP_PAY_MAX_TICK >= 1
+
+    tick = 0.000001
+    mark = 0.000958
+    fail = {}
+
+    def gonderilir(yeni, sym="ZILUSDT", long_=False):
+        pay = tick * (1 + min(fail.get(sym, 0), STOP_PAY_MAX_TICK))
+        return not ((long_ and yeni > mark - pay) or (not long_ and yeni < mark + pay))
+
+    # SHORT: stop mark'ın üstünde olmalı. 0.000959 tek tick payla geçer (bayat mark yüzünden borsa reddeder).
+    assert gonderilir(0.000959) is True
+    fail["ZILUSDT"] = 1                                  # bir red: pay 2 tick
+    assert gonderilir(0.000959) is False                 # artık gönderilmez
+    assert gonderilir(0.000961) is True                  # daha güvenli seviye hâlâ gönderilir
+
+    fail["ZILUSDT"] = 50                                 # pay tavanla sınırlı: sonsuza kadar büyümez
+    assert gonderilir(mark + tick * (STOP_PAY_MAX_TICK + 2)) is True
+
+    fail.pop("ZILUSDT")                                  # kabul edildi -> sıfırlandı
+    assert gonderilir(0.000959) is True

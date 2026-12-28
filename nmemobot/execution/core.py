@@ -39,6 +39,7 @@ APPROVE_DIR = "approve"
 STOP_STEP_PCT = 0.05            # takip stopu: en az %0,05 iyileşme (başabaş hariç)
 STOP_MIN_INTERVAL_S = 5         # sembol başına en sık 5 sn'de bir değiştirme
 STOP_FAIL_BACKOFF_S = 60        # reddedilen stop sonrası o sembolde bekleme (Binance -2021 sağanağı olmasın)
+STOP_PAY_MAX_TICK = 8           # -2021 sonrası güvenlik payı tavanı (tick): mark bayatlığına karşı uyarlamalı pay
 PROTECT_GRACE_S = 30           # N2-04: kendi pozisyonumuz bu süreden uzun korumasız kalırsa kapatılır
 # Kapatma emri reddedilirse (ör. borsada pozisyon yok: -2022 ReduceOnly) eskiden sonsuz denenirdi: 28.12.2026'da
 # ZILUSDT'de çift kayıt (BOTH + EXTERNAL, zıt yön, net sıfır) yüzünden 7,5 saatte ~900 reddedilen emir oluştu.
@@ -287,6 +288,7 @@ class ExecutionCore(GroupMixin, Strategy):
         self._venue_px: dict[str, tuple[float, Decimal, Decimal]] = {}   # sembol -> (zaman, bid, ask) emir borsası
         self._venue_check = bool(config.venue_price_check)
         self._stop_fail_until: dict[str, int] = {}      # reddedilen stop sonrası sembol başına bekleme
+        self._stop_fail_n: dict[str, int] = {}         # ardışık -2021 reddi: güvenlik payı büyütülür
         self._aligned: dict[str, tuple] = {}         # sembol -> (marjin türü, kaldıraç) bu oturumda doğrulandı
         self._external_seen: set[str] = set()
         self._dup_pos_seen: set[str] = set()        # aynı sembolde birden çok pozisyon kaydı (mutabakat anomalisi)
@@ -707,10 +709,14 @@ class ExecutionCore(GroupMixin, Strategy):
             return False                                          # gevşetme yok
         # Binance -2021 "Order would immediately trigger": piyasanın yanlış tarafına stop konulmaz.  Fiyat başabaş
         # seviyesine geri döndüğünde takip stopu bunu saniyede bir deniyor ve her seferinde reddediliyordu.
+        # Pay UYARLAMALI: tek tick'lik pay, bizim mark fiyatımız borsanınkinden bir an geride kaldığında yetmiyor
+        # ve emir -2021 ile reddediliyor (28.12.2026: ZILUSDT ve 1000FLOKIUSDT'de dörder kez). Her ardışık reddde
+        # pay bir tick büyür; emir kabul edilince sıfırlanır. Mark yoksa kontrol atlanır (fiyat uydurulmaz).
         mark = self._mark.get(symbol)
         if mark is not None:
             tick = inst.price_increment.as_decimal()
-            if (long_ and new > mark - tick) or (not long_ and new < mark + tick):
+            pay = tick * (1 + min(self._stop_fail_n.get(symbol, 0), STOP_PAY_MAX_TICK))
+            if (long_ and new > mark - pay) or (not long_ and new < mark + pay):
                 return False
         if self.clock.timestamp_ns() < self._stop_fail_until.get(symbol, 0):
             return False                                          # son deneme reddedildi: bekle (istek sağanağı yok)
@@ -776,6 +782,7 @@ class ExecutionCore(GroupMixin, Strategy):
             self._stop_replacing.pop(sym)
             if accepted:
                 self._stop_fail_until.pop(sym, None)
+                self._stop_fail_n.pop(sym, None)       # kabul edildi: güvenlik payı sıfırlanır
                 o = self.cache.order(ClientOrderId(new_id))
                 if o is not None:                          # yeni stop dışındaki tüm stoplar iptal (tek stop kalır)
                     for x in self.cache.orders_open(instrument_id=o.instrument_id):
@@ -784,8 +791,9 @@ class ExecutionCore(GroupMixin, Strategy):
                             self.cancel_order(x)
             else:
                 self._stop_fail_until[sym] = self.clock.timestamp_ns() + STOP_FAIL_BACKOFF_S * 1_000_000_000
+                self._stop_fail_n[sym] = self._stop_fail_n.get(sym, 0) + 1
                 self._ledger({"t": "stop_update_failed", "s": sym, "order": new_id,
-                              "bekleme_s": STOP_FAIL_BACKOFF_S})
+                              "bekleme_s": STOP_FAIL_BACKOFF_S, "ardisik_red": self._stop_fail_n.get(sym)})
             return
 
     def on_order_accepted(self, event) -> None:
