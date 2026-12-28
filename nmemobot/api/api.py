@@ -306,6 +306,16 @@ class Api:
         t = next((x for x in self.closed_trades() if x["trade_id"] == tid), None)
         if t is None:
             return {"available": False, "summary": "İşlem defterinde bu işlem yok."}
+        try:                                        # karar anında dondurulmuş kayıt varsa o geçerlidir
+            from nmemobot.reports.decision_snapshot import ozet, read, verify
+            snap = read(self.d, symbol=t["symbol"], entry_ms=int(t["entry_ms"] or 0)) if t.get("entry_ms") else None
+        except Exception:                           # noqa: BLE001
+            snap = None
+        if snap:
+            s = ozet(snap) + f" Kapanış: {t.get('exit_reason') or '—'}."
+            return {"available": True, "summary": s, "probability": None, "frozen": True,
+                    "snapshot": snap, "hash_ok": verify(snap),
+                    "source": "data/decisions/kararlar_*.jsonl (karar anında donduruldu)"}
         recs = self.ledger()
         rd = None
         for r in recs:
@@ -332,7 +342,8 @@ class Api:
         if rd.get("reasons"):
             s += f" Risk notları: {', '.join(map(str, rd['reasons']))}."
         s += f" Kapanış: {t.get('exit_reason') or '—'}."
-        return {"available": True, "summary": s, "probability": None, "source": "data/ledger (risk_decision)"}
+        return {"available": True, "summary": s, "probability": None, "frozen": False,
+                "source": "data/ledger (risk_decision) — karar anı kaydı yok, defterden çıkarıldı"}
 
     IV_MS = {"1m": 60_000, "5m": 300_000, "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
 

@@ -2,18 +2,18 @@
  "amac": "N8-04/N9-07: eski repo arşivlenmeden önce taşınan dosyaların kaynak dökümü",
  "kural": "Eski repo yalnız okunur kaynaktır ve SİLİNMEZ; wolcady/Memobot-Hisse'ye dokunulmaz.",
  "uretim": "python tools/kaynak_dokumu.py (elle düzenlenmez)",
- "n_memobot_head": "5a09f53",
+ "n_memobot_head": "29e5389",
  "ozet": {
-  "dosya": 50,
+  "dosya": 51,
   "repolar": {
-   "wolcady/Memobot": 50
+   "wolcady/Memobot": 51
   },
   "kaynak_commitler": {
-   "4513deb": 49,
+   "4513deb": 50,
    "4513deb0816474dc1f30ed6af21dc878b85a32be": 1
   },
   "turler": {
-   "SADELEŞTİRİLDİ": 1,
+   "SADELEŞTİRİLDİ": 2,
    "TAŞI": 47,
    "UYARLANDI": 1,
    "YENİ": 1
@@ -96,6 +96,13 @@
    "commit": "4513deb",
    "tur": "TAŞI",
    "not": "TAŞI; sendPhoto/multipart çıkarıldı - grafik N7 sonrası"
+  },
+  "nmemobot/reports/decision_snapshot.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "orchestrator/decision_snapshot.py + memobot/decision.py",
+   "commit": "4513deb",
+   "tur": "SADELEŞTİRİLDİ",
+   "not": null
   },
   "nmemobot/reports/report_n1.py": {
    "repo": "wolcady/Memobot",

@@ -349,3 +349,28 @@ def test_asama_hunisi_strateji_kartinda(env):
     assert "ÖRNEK" not in govde
     assert not errs, errs[:3]
     page.close()
+
+
+def test_karar_kaydi_donduruldu_rozeti(env):
+    """İşlem detayındaki Karar Kaydı: donmuş kayıt varsa rozet, yoksa 'defterden çıkarıldı' der (28.12)."""
+    url, browser, d = env
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(500)
+    assert page.evaluate("typeof nmKararDetay") == "function"
+    # donmuş kayıt: rozet + rakip tablosu; imza tutmuyorsa uyarı
+    html = page.evaluate("""nmKararDetay({frozen:true, hash_ok:true, source:'test',
+        snapshot:{rakip_stratejiler:{S02_EMA_TREND:{result:'LONG',timeframe:'15m',reason_codes:['EMA_CROSS']}},
+                  strateji_sonucu:{conditions:['supertrend flip']},
+                  olasilik:{durum:'NOT_CALIBRATED', not:'yüzde üretilmez'}}})""")
+    assert "karar anında donduruldu" in html and "S02_EMA_TREND" in html
+    assert "supertrend flip" in html and "yüzde üretilmez" in html
+    bozuk = page.evaluate("nmKararDetay({frozen:true, hash_ok:false, snapshot:{}})")
+    assert "içerik imzası tutmuyor" in bozuk
+    eski = page.evaluate("nmKararDetay({frozen:false, snapshot:{}})")
+    assert "defterden çıkarıldı" in eski and "donduruldu" not in eski
+    assert not errs, errs[:3]
+    page.close()

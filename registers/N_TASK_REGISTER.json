@@ -64,7 +64,7 @@
    "tarih": "2026-12-28",
    "karar": "Eski repoda taşınmamış 9 işlev belirlendi; sırayla taşınıyor (kullanıcı: 'geçmişten bir şey kalmasın').",
    "kapsam": "Nautilus'un devraldığı eski mimari (data_agent, execution_agent, orchestrator, binance_link) taşınmaz.",
-   "durum": "1/9 tamam: signal_funnel (neden işlem açmadı). Sıradaki: karar açıklaması, Kanıt Masası."
+   "durum": "2/9 tamam: signal_funnel (neden işlem açmadı), decision_snapshot (karar anı dondurma). Sıradaki: Kanıt Masası (backtest/proof.py)."
   }
  },
  "phases": {

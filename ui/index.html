@@ -2287,6 +2287,32 @@ function botNote(t){
   return s+' <span class="mut">(örnek metin — gerçek karar gerekçesi ajan kayıtlarından üretilecek)</span>';
 }
 
+/* Karar kaydının ayrıntısı: rakip stratejiler ve strateji koşulları karar anında dondurulur, sonradan kurtarılamaz. */
+function nmKararDetay(d){
+  const rozet = d.frozen
+    ? '<span class="pill ok" title="pozisyon açılırken yazıldı, sonradan değişmez">karar anında donduruldu</span>'
+    : '<span class="pill warn" title="karar anı kaydı yok; işlem defterinden çıkarıldı">defterden çıkarıldı</span>';
+  const uyari = (d.frozen && d.hash_ok===false)
+    ? '<div class="callout" style="color:var(--bad);margin-top:8px">Karar kaydının içerik imzası tutmuyor: dosya yazıldıktan sonra değişmiş olabilir.</div>' : '';
+  const sn=d.snapshot||{};
+  const rak=sn.rakip_stratejiler||{}, sr=sn.strateji_sonucu||{};
+  let ek='';
+  if(Object.keys(rak).length){
+    ek+='<table class="newstable" style="font-size:11.5px;margin-top:8px"><thead><tr><th>Aynı barda sinyal üreten rakip</th><th>Yön</th><th>Zaman dilimi</th><th>Gerekçe</th></tr></thead><tbody>'+
+      Object.keys(rak).sort().map(k=>'<tr><td>'+nmEsc(k)+'</td><td>'+nmEsc(rak[k].result||'—')+'</td><td>'+nmEsc(rak[k].timeframe||'—')+'</td><td>'+nmEsc((rak[k].reason_codes||[]).join(', ')||'—')+'</td></tr>').join('')+
+      '</tbody></table>';
+  } else if(d.frozen && sn.rakip_not){
+    ek+='<p class="mut" style="font-size:11.5px;margin-top:8px">'+nmEsc(sn.rakip_not)+'</p>';
+  }
+  if(sr.conditions && sr.conditions.length)
+    ek+='<p class="mut" style="font-size:11.5px;margin-top:6px">Strateji koşulları: '+nmEsc(sr.conditions.join(' · '))+'</p>';
+  if(sr.durum==='KAYIT_YOK')
+    ek+='<p class="mut" style="font-size:11.5px;margin-top:6px">'+nmEsc(sr.neden||'strateji kaydı yok')+'</p>';
+  if((sn.olasilik||{}).durum==='NOT_CALIBRATED')
+    ek+='<p class="mut" style="font-size:11px;margin-top:6px">'+nmEsc(sn.olasilik.not)+'</p>';
+  return '<p style="margin:8px 0 0">'+rozet+' <span class="mut" style="font-size:11px">'+nmEsc(d.source||'')+'</span></p>'+uyari+ek;
+}
+
 /* ---- işlem detay modalı ---- */
 const SORTED_TRADES=[...TRADES].sort((a,b)=>(a.date+a.tin).localeCompare(b.date+b.tin));
 function openTrade(id){
@@ -2541,8 +2567,9 @@ async function renderTradeModalReal(){
   if(myId!==REAL_TRADE_ID) return;              // kullanıcı bu sırada başka işleme geçti
   let noteHtml;
   if(decisionD && decisionD.available){
-    noteHtml='<p style="font-size:13px;line-height:1.6;margin:0">'+decisionD.summary+'</p>'+
-      (decisionD.probability?'<p class="mut" style="font-size:11.5px;margin-top:8px">'+decisionD.probability.text+'</p>':'');
+    noteHtml='<p style="font-size:13px;line-height:1.6;margin:0">'+nmEsc(decisionD.summary)+'</p>'+
+      nmKararDetay(decisionD)+
+      (decisionD.probability?'<p class="mut" style="font-size:11.5px;margin-top:8px">'+nmEsc(decisionD.probability.text)+'</p>':'');
   } else if(decisionD){
     noteHtml='<p class="mut" style="font-size:13px">'+(decisionD.message||'Karar kaydı yok')+'</p>';
   } else {

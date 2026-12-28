@@ -269,6 +269,7 @@ class ExecutionCore(GroupMixin, Strategy):
                                     costs=None)
         self.trail_state: dict[str, dict] = {}        # sembol -> takip durumu (ortak takip stopu, N3-04)
         self._entry_meta: dict[str, tuple[str, str]] = {}   # sembol -> (kaynak strateji, mum aralığı)
+        self._karar_baglam: dict[str, dict] = {}    # sembol -> karar anı bağlamı (pozisyon açılınca dondurulur)
         self.rejected: list[tuple[EntryIntent, str]] = []
         self.roundtrip: dict | None = None          # {"s", "phase": WAIT_PRICE|OPEN|HOLD|CLOSING, "t"}
         self.modes = dict(DEFAULT_MODES)
@@ -1007,6 +1008,18 @@ class ExecutionCore(GroupMixin, Strategy):
                       entry_tags=[f"src:{it.source}"], ref_price=it.ref_price)
             self._planned_risk[it.symbol] = (float(dec.detail.get("planned_risk_usdt") or 0), it.source)
             self._entry_meta[it.symbol] = (it.source, it.timeframe)
+            # Karar Açıklaması için bağlam: pozisyon açılınca dondurulur (burada dosya OKUNMAZ, gecikme etkilenmesin).
+            self._karar_baglam[it.symbol] = {
+                "side": it.side, "source": it.source, "at_ms": now_ms, "bar_open_ms": getattr(it, "bar_open_ms", None),
+                "plan": {"ref_price": float(it.ref_price), "stop": float(it.stop_price),
+                         "target": float(it.take_profit) if it.take_profit is not None else None,
+                         "qty": float(qty), "max_qty": float(it.max_qty) if it.max_qty is not None else None,
+                         "timeframe": it.timeframe},
+                "risk": {"decision": dec.decision, "reasons": list(dec.reasons), "qty": dec.quantity,
+                         "binding": dec.detail.get("binding"), "equity": dec.detail.get("equity"),
+                         "planned_risk_usdt": dec.detail.get("planned_risk_usdt")},
+                "news": {k: ng.get(k) for k in ("gate", "policy_mode", "block", "effective")},
+                "guard": gb}
             if tp is not None:
                 kw.update(tp_trigger_price=inst.make_price(tp))
             entry, spec = entry_and_protection(self.order_factory, kw)
@@ -1121,7 +1134,24 @@ class ExecutionCore(GroupMixin, Strategy):
                  and f"parent:{event.opening_order_id}" in (o.tags or [])] or \
                 [o for o in self.cache.orders_open(instrument_id=iid) if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET]
         init_stop = float(stops[0].trigger_price) if stops else None
+        self._karar_yaz(sym, event, init_stop)
         self._start_trail(sym, iid, self._trail_pos(event), init_stop)
+
+    def _karar_yaz(self, sym: str, event, init_stop) -> None:
+        """İşlem Karar Açıklaması: karar anını BİR KEZ dondurur. Gösterim içindir; yazılamazsa akış etkilenmez."""
+        ctx = self._karar_baglam.pop(sym, None)
+        if ctx is None:
+            return                                   # sahiplenilen/elle açılan pozisyon: dondurulacak karar yok
+        try:
+            from nmemobot.reports.decision_snapshot import build, write
+            kayit = build(self.config.data_dir, symbol=sym, side=ctx["side"], source=ctx["source"],
+                          at_ms=ctx["at_ms"], plan=ctx["plan"], risk=ctx["risk"], news=ctx["news"],
+                          guard=ctx["guard"], bar_open_ms=ctx.get("bar_open_ms"),
+                          execution={"order_id": str(event.opening_order_id), "qty": str(event.quantity),
+                                     "initial_stop": init_stop})
+            write(self.config.data_dir, kayit)
+        except Exception as e:                       # noqa: BLE001 — karar kaydı emri ya da takip stopunu düşüremez
+            self.log.warning(f"[KARAR] {sym} karar kaydı yazılamadı: {type(e).__name__}: {e}")
 
     def _adopt_positions(self) -> None:
         """Yeniden başlatma: uzlaştırmada sahiplenilen (defterimize göre bizim) açık pozisyonlar için kaynak strateji
