@@ -198,3 +198,17 @@ def test_surekli_ayni_hata_sureci_cikartir(monkeypatch, tmp_path):
     kod = A.main(str(tmp_path))
     assert kod == 1                                  # sıfır değil: bekçi yeniden başlatsın diye hata koduyla çıkar
     assert 300 <= turlar["n"] <= 320, turlar         # eşiğe kadar denedi, sonra bıraktı (sonsuz değil)
+
+
+def test_binance_duyurusu_zorunlu_degil():
+    """binance_announcements kapsam ZORUNLUSU değil (28.12.2026 kullanıcı kararı).
+
+    Herkese açık duyuru sayfası bot koruması yüzünden HTTP 202 döndürüyor; resmi yol API anahtarlı WebSocket ve
+    mainnet anahtarı yok/kilitli. Kaynak listede kalır ve denenmeye devam eder, ama 13 sağlıklı kaynağı olan
+    sistemi tek başına DEGRADED göstermemeli.
+    """
+    from nmemobot.news.actor import REQ_CORE
+    from nmemobot.news.sources import BY_ID
+    assert "binance_announcements" not in REQ_CORE
+    assert "binance_announcements" in BY_ID            # kaynak silinmedi: denenmeye devam eder
+    assert "tether_news" in REQ_CORE and "fed_monetary" in REQ_CORE

@@ -88,6 +88,12 @@
         "UA'da Türkçe 'ı' -> latin-1 HTTP başlığı çöküyordu",
         "900 hata olayı için tek bildirim gitmemişti"
       ]
+    },
+    "BINANCE_DUYURU_ZORUNLU_DEGIL": {
+      "tarih": "2026-12-28",
+      "karar": "binance_announcements kapsam zorunlularından (REQ_CORE) çıkarıldı. Kaynak listede kalır ve denenmeye devam eder; kapsam hesabını bozmaz.",
+      "gerekce": "Herkese açık duyuru sayfası bot koruması yüzünden HTTP 202 döndürüyor (hiç başarılı çekim yok). Resmi yol API anahtarlı WebSocket (com_announcement_en) ve mainnet anahtarı yok/kilitli. Binance'in kendi forumu bapi uçlarının herkese açık olmadığını söylüyor. 13 sağlıklı kaynağı olan sistemi tek bir kazınamayan sayfa yüzünden DEGRADED göstermemek için.",
+      "sonuc": "Listeleme/delist duyuru olayları bu kurulumda ölçülmez; makro kaynaklar (Fed/BLS/SEC) etkilenmez."
     }
   },
   "phases": {
