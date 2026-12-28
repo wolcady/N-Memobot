@@ -42,6 +42,8 @@ HEALTH_S = 600               # yeni sürüm bu sürede sağlıklı açılmalı
 HANG_S = 900                 # hazır olduktan sonra feed.json bu kadar yazılmazsa asılı say
 STOP_WAIT_S = 60             # temiz kapanış beklemesi
 BACKOFF = (5, 15, 30, 60, 120, 300, 600, 900)   # art arda açılamama: giderek seyrelt (istek yağmuru olmasın)
+BAN_PAY_S = 30               # yasak bittikten sonra bu kadar bekle (saat kayması ve son isteklerin tahsili için)
+BAN_AZAMI_S = 4 * 3600       # yasak dosyası bundan uzun bir süre bildirirse güvenme (bozuk/eski kayıt)
 BACKUP_EVERY_S = 24 * 3600   # günlük yedeği (N0-07): açılışta ve günde bir
 SELF_FILES = ("nmemobot/core/supervisor.py", "nmemobot/core/bekci.py")   # bu dosyalar değişirse bekçi kendini yeniler
 
@@ -455,6 +457,32 @@ class BotGroup:
         return m is not None and m >= self.started
 
 
+def ban_kalan_s(clock=time.time) -> float:
+    """Binance IP yasağının bitişine kaç saniye kaldı (yoksa/bittiyse 0).
+
+    28.12.2026: yasak sürerken bot hazır olamıyor (evren taranamıyor → veri havuzu boş), bekçi de bunu bilmediği
+    için 5-900 sn'de bir yeniden başlatıyordu. Her deneme boşuna: istek zaten gönderilmiyor (binance_rest ban
+    kontrolü), ama süreç açılıp kapanıyor, günlük şişiyor ve gerçek bir arıza bu gürültünün içinde kayboluyor.
+    Bekçi artık yasağın bitişini bekler.
+    """
+    f = os.path.join(CONTROL, "binance_ban.json")
+    try:
+        with open(f, encoding="utf-8") as fh:
+            d = json.load(fh)
+        until_ms = d.get("until_ms")
+        if not isinstance(until_ms, (int, float)):
+            return 0.0
+        kalan = until_ms / 1000.0 - clock()
+    except (OSError, ValueError, AttributeError):
+        return 0.0                                   # dosya yok/bozuk: yasak varsayma, normal akış sürsün
+    if kalan <= 0:
+        return 0.0
+    if kalan > BAN_AZAMI_S:
+        log(f"yasak dosyası {int(kalan)} sn bildiriyor ({BAN_AZAMI_S} sn üstü): güvenilmedi, normal akış")
+        return 0.0
+    return kalan + BAN_PAY_S
+
+
 def supervise_once(bot: Bot, st: dict, py: str, *, verifying: bool, poll_s=POLL_S, health_s=HEALTH_S,
                    hang_s=HANG_S, tick=5.0, clock=time.time, sleep=time.sleep,
                    kw_backup=None) -> tuple[str, int | None]:
@@ -586,6 +614,15 @@ def run(py: str | None = None, cmd=None, sleep=time.sleep, max_cycles=None, bot_
         calisti = getattr(bot, "oldu_hazir", False) and up >= 600
         crashes = 1 if calisti else crashes + 1
         wait_s = BACKOFF[min(crashes - 1, len(BACKOFF) - 1)]
+        # IP yasağı sürüyorsa yeniden denemenin anlamı yok: bitişini bekle. Geri çekilme sayacı DOKUNULMAZ —
+        # yasak bittikten sonra hâlâ açılamıyorsa seyreltme kaldığı yerden sürsün.
+        ban_s = ban_kalan_s()
+        if ban_s > wait_s:
+            wait_s = ban_s
+            event(st, "BAN_BEKLEME", wait_s=int(ban_s),
+                  reason="Binance IP yasağı sürüyor: bot hazır olamaz (evren taranamıyor), yeniden başlatma ertelendi")
+            log(f"Binance IP yasağı: {int(ban_s // 60)} dk {int(ban_s % 60)} sn bekleniyor "
+                f"(yeniden başlatma ertelendi; istek zaten gönderilmiyor)")
         event(st, "CRASHED" if why == "EXITED" else why, code=rc, restart_in_s=wait_s, tail="".join(bot.tail)[-1500:])
         sleep(wait_s)
     return 0

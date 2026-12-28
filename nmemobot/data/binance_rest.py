@@ -8,15 +8,22 @@ Hata durumunda istisna fırlatır; çağıran 'veri yok' olarak işler (uydurma 
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 BASE = {"MAINNET": "https://fapi.binance.com", "DEMO": "https://demo-fapi.binance.com"}
 WEIGHT_LIMIT_1M = 2400
 WEIGHT_SOFT = int(WEIGHT_LIMIT_1M * 0.7)
+WEIGHT_YAZ_S = 10                                            # ağırlık dosyası en çok bu sıklıkta yazılır
+# Yasak bittikten sonra bu kadar süre daha istek atılmaz. 28.12.2026: yasağın bitmesi beklendi (22:52), bot
+# açıldı ve ilk isteğini attı — Binance yasağı 2 dakikadan 6557 saniyeye (1 sa 49 dk) UZATTI. Bitiş anı kesin
+# değil (saat farkı, son isteklerin tahsili), bu yüzden kenarda beklenir: tek erken istek saatlere mal oluyor.
+BAN_SONRASI_PAY_S = 60
 CLOCK_MAX_OFFSET_MS = 1000      # imzalı istek: sapma bunu aşarsa gönderilmez (Binance recvWindow 10 sn)
 CLOCK_CHECK_EVERY_S = 60
 
@@ -37,8 +44,6 @@ class BinanceRest:
         self._clock, self._sleep = clock, sleep
         self.data_dir = data_dir                 # 418/429 yasak durumunu parçalar arasında paylaşmak için (ops.)
         self._lock = threading.Lock()
-        self.used_weight = 0
-        self._weight_at = 0.0
         self._offset_ms: float | None = None     # sunucu - yerel saat; WSL2'de uyku/kayma sonrası imzalı istek bozulur
         self._offset_at = 0.0
 
@@ -80,9 +85,16 @@ class BinanceRest:
     # ele alınmıyordu: hata "HTTP 418" olarak dönüyor, çağıran taraf tekrar deniyordu ve bot kendi banını uzatıyordu.
     # Ban süresi dosyaya da yazılır, çünkü parçalar ayrı süreçlerdir ve her biri aynı IP'yi kullanır.
     _ban_until: float = 0.0
+    # Ağırlık SINIF düzeyinde, taban adresi (ortam) başına: {base: (ağırlık, okunma_anı)}.
+    # 28.12.2026: örnek değişkeniydi ve BinanceRest 10 ayrı yerde ayrı örnek olarak kuruluyor (market_ctx,
+    # market_data, execution, api, backtest...). Binance aynı IP'ye aynı toplamı döndürür, ama her örnek yalnız
+    # KENDİ son isteğinden sonra güncelleniyordu: biri ağırlığı 2000'e çıkardığında diğeri hâlâ eski düşük değeri
+    # biliyor ve beklemeden istek atıyordu. Sonuç: 429 → 418 → IP yasağı (o gün 22:52'ye kadar).
+    _weight: dict = {}
+    _weight_lock = threading.Lock()
+    _weight_yaz_at: float = 0.0
 
     def _ban_dosyasi(self):
-        from pathlib import Path
         d = getattr(self, "data_dir", None)
         return (Path(d) / "control" / "binance_ban.json") if d else None
 
@@ -117,9 +129,13 @@ class BinanceRest:
                                             json.loads(f.read_text(encoding="utf-8")).get("until_ms", 0) / 1000)
             except (OSError, ValueError, TypeError, AttributeError):
                 pass
-        kalan = type(self)._ban_until - self._clock()
+        kalan = type(self)._ban_until + BAN_SONRASI_PAY_S - self._clock()
         if kalan > 0:
-            raise RestError(f"{path}: Binance IP yasağı sürüyor ({int(kalan)} sn kaldı); istek gönderilmedi")
+            yasak = type(self)._ban_until - self._clock()
+            if yasak > 0:
+                raise RestError(f"{path}: Binance IP yasağı sürüyor ({int(yasak)} sn kaldı); istek gönderilmedi")
+            raise RestError(f"{path}: Binance IP yasağı yeni bitti, {int(kalan)} sn daha beklenecek "
+                            f"(erken istek yasağı uzatıyor); istek gönderilmedi")
 
     def _check_clock(self) -> None:
         """İmzalı istekten önce saat sapması: ölçülebiliyorsa ve sınırı aşıyorsa istek gönderilmez (uydurma yok).
@@ -134,11 +150,31 @@ class BinanceRest:
         if self._offset_ms is not None and abs(self._offset_ms) > CLOCK_MAX_OFFSET_MS:
             raise RestError(f"saat sapması {self._offset_ms:.0f} ms (>{CLOCK_MAX_OFFSET_MS}): imzalı istek gönderilmedi")
 
+    @property
+    def used_weight(self) -> int:
+        """Bu ortam için Binance'in bildirdiği son 1 dakikalık ağırlık (60 sn'den eskiyse 0)."""
+        w, at = type(self)._weight.get(self.base, (0, 0.0))
+        return w if self._clock() - at < 60 else 0
+
+    def weight_state(self) -> dict:
+        """Panel/rapor için: ağırlık, sınır, oran, okunma yaşı. Hiç okunmadıysa UNRATED — sıfır sayılmaz."""
+        w, at = type(self)._weight.get(self.base, (None, 0.0))
+        if w is None:
+            return {"durum": "UNRATED", "neden": "ağırlık başlığı henüz okunmadı", "limit": WEIGHT_LIMIT_1M,
+                    "soft": WEIGHT_SOFT, "base": self.base}
+        yas = self._clock() - at
+        return {"durum": "RATED", "weight": w, "limit": WEIGHT_LIMIT_1M, "soft": WEIGHT_SOFT,
+                "oran": round(w / WEIGHT_LIMIT_1M, 3), "yas_s": round(yas, 1),
+                "gecerli": yas < 60, "base": self.base}
+
     def get(self, path: str, params: dict | None = None):
         self._ban_kontrol(path)                              # 418/429: ban bitene kadar İSTEK ATILMAZ
-        with self._lock:
-            if self.used_weight >= WEIGHT_SOFT and self._clock() - self._weight_at < 60:
-                self._sleep(max(0.0, 61 - (self._clock() - self._weight_at)))
+        with type(self)._weight_lock:
+            w, at = type(self)._weight.get(self.base, (0, 0.0))
+            gecen = self._clock() - at
+            bekle = max(0.0, 61 - gecen) if (w >= WEIGHT_SOFT and gecen < 60) else 0.0
+        if bekle:                                            # kilit DIŞINDA uyu: diğer parçalar da okuyabilsin
+            self._sleep(bekle)
         url = self.base + path + ("?" + urllib.parse.urlencode(params) if params else "")
         req = urllib.request.Request(url, headers={"User-Agent": "N-Memobot/0 (+public data)"})
         try:
@@ -152,15 +188,39 @@ class BinanceRest:
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise RestError(f"{path}: {type(e).__name__}: {e}") from e
         if w is not None:
-            with self._lock:
-                try:
-                    self.used_weight, self._weight_at = int(w), self._clock()
-                except ValueError:
-                    pass
+            try:
+                wi = int(w)
+            except ValueError:
+                wi = None
+            if wi is not None:
+                with type(self)._weight_lock:
+                    type(self)._weight[self.base] = (wi, self._clock())
+                self._weight_yaz(wi)
         try:
             return json.loads(body)
         except ValueError as e:
             raise RestError(f"{path}: JSON değil") from e
+
+    def _weight_yaz(self, w: int) -> None:
+        """Ağırlığı data/control/binance_weight.json'a yazar (en çok WEIGHT_YAZ_S'de bir; data_dir yoksa atlanır).
+
+        Panel bunu okur: 28.12.2026'ya kadar ağırlık hiçbir yerde görünmüyordu, bu yüzden aynı duvara toslandı.
+        """
+        if self.data_dir is None:
+            return
+        if self._clock() - type(self)._weight_yaz_at < WEIGHT_YAZ_S and w < WEIGHT_SOFT:
+            return                                           # eşiği aşınca yaş bakılmaz: hemen yaz
+        type(self)._weight_yaz_at = self._clock()
+        try:
+            d = Path(self.data_dir) / "control"
+            d.mkdir(parents=True, exist_ok=True)
+            tmp = d / "binance_weight.tmp"
+            tmp.write_text(json.dumps({"base": self.base, "weight": w, "limit": WEIGHT_LIMIT_1M,
+                                       "soft": WEIGHT_SOFT, "oran": round(w / WEIGHT_LIMIT_1M, 3),
+                                       "at_ms": int(time.time() * 1000)}, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, d / "binance_weight.json")
+        except OSError:
+            pass                                             # ağırlık yazamamak isteği engellemez
 
     # ------------------------------------------------------------------ uçlar
     def exchange_info(self) -> dict:

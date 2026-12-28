@@ -5962,9 +5962,26 @@ function kontrolRealEval(id,d){
     }
     case 'haber-ajan':{
       const n=d.news; if(!n) return {state:'UNKNOWN',rows:[row('Durum','/api/news/summary ulaşılamadı')]};
-      return {state:(n.sources_failing||[]).length?'WARN':'OK',rows:[row('Etkin kaynak',n.sources_enabled+' / kontrol '+n.sources_checked),
-        row('Sağlıklı kaynak',n.sources_healthy),row('Başarısız kaynaklar',(n.sources_failing||[]).join(', ')||'yok'),
-        row('Son başarılı kontrol',n.last_successful_check_ms?istDate(n.last_successful_check_ms).date+' '+istDate(n.last_successful_check_ms).hm:'—')]};
+      const bas=(n.sources_failing||[]).join(', ')||'yok';
+      const sonMs=n.last_successful_check_ms;
+      const yasDk=sonMs?Math.round((Date.now()-sonMs)/60000):null;
+      const satir=[row('Kapsam durumu',(n.quality&&n.quality.state)||'—'),
+        row('Sağlıklı kaynak',(n.sources_healthy==null?'—':n.sources_healthy)+' / '+(n.sources_checked==null?'—':n.sources_checked)+' kontrol'),
+        row('Başarısız kaynaklar',bas),
+        row('Son başarılı kontrol',sonMs?istDate(sonMs).date+' '+istDate(sonMs).hm+' ('+yasDk+' dk önce)':'—'),
+        row('Gerekçeler',((n.quality&&n.quality.reason_codes)||[]).join(', ')||'yok')];
+      // Actor hiç çalışmadıysa durum BİLİNMİYOR — 'ONLINE' demek sahte iyimserlik (eksik veri sıfır sayılmaz).
+      if(n.actor_enabled===false) return {state:'UNKNOWN',label:'KAPALI',rows:[row('Durum','Haber Actor\'ü kapalı')].concat(satir)};
+      if(n.sources_checked==null||!n.quality) return {state:'UNKNOWN',label:'VERİ YOK',
+        rows:[row('Durum','Haber Actor\'ü henüz durum yazmadı (çalışmıyor ya da yeni açıldı)')].concat(satir)};
+      const q=n.quality.state;
+      // Kaynaklar sağlıklı ama uzun süredir kontrol yoksa GERÇEKTEN gecikme vardır: ayrı etiket.
+      if(yasDk!=null&&yasDk>30) return {state:'WARN',label:'GECİKME',rows:satir};
+      if(q==='INVALID') return {state:'FAIL',label:'HATA',rows:satir};
+      if(q==='STALE') return {state:'FAIL',label:'BAYAT',rows:satir};
+      if(q==='WARMING_UP') return {state:'WARN',label:'ISINMA',rows:satir};
+      if(q==='DEGRADED') return {state:'WARN',label:'KISMİ KAPSAM',rows:satir};
+      return {state:'OK',rows:satir};   // READY: zorunlu kaynakların hepsi taze — kritik olmayan kaynak düşse de ONLINE
     }
     case 'mail-tg':{
       const r=d.reports; if(!r) return {state:'UNKNOWN',rows:[row('Durum','/api/reports ulaşılamadı')]};
@@ -5985,8 +6002,22 @@ function kontrolRealEval(id,d){
     case 'ortak-havuz':{
       const p=d.pipeline; if(!p) return {state:'UNKNOWN',rows:[row('Durum','/api/data/pipeline ulaşılamadı')]};
       const subs=p.subscriptions||{};
-      return {state:(subs.total_streams||0)>0?'OK':'WARN',rows:[row('Toplam akış',subs.total_streams),row('Benzersiz akış',subs.unique_streams),
-        row('Yinelenen',(subs.duplicate_streams||[]).length),row('Bağlantılar',Object.keys(subs.connections||{}).join(', ')||'—')]};
+      const ban=d.scan&&d.scan.limits&&d.scan.limits.ban;
+      const w=d.scan&&d.scan.limits&&d.scan.limits.weight;
+      const satir=[row('Toplam akış',subs.total_streams==null?'—':subs.total_streams),
+        row('Benzersiz akış',subs.unique_streams==null?'—':subs.unique_streams),
+        row('Yinelenen',(subs.duplicate_streams||[]).length),
+        row('Bağlantılar',Object.keys(subs.connections||{}).join(', ')||'—'),
+        row('İstek ağırlığı',w&&w.durum==='RATED'?w.weight+' / '+w.limit+' ('+Math.round((w.oran||0)*100)+'%)':'—')];
+      if(ban) return {state:'FAIL',label:'IP YASAĞI',
+        rows:[row('Durum','Binance IP yasağı: '+Math.floor(ban.kalan_s/60)+' dk '+(ban.kalan_s%60)+' sn kaldı — istek gönderilmiyor, '+
+          'bot hazır olamaz (evren taranamıyor)')].concat(satir)};
+      // null = BİLİNMİYOR, sıfır değil: bot çalışmıyorsa 'gecikme' demek yanlış teşhis (28.12.2026).
+      if(subs.total_streams==null) return {state:'UNKNOWN',label:'VERİ YOK',
+        rows:[row('Durum','bot çalışmıyor ya da güncel durum dosyası yok')].concat(satir)};
+      if(subs.total_streams===0) return {state:'WARN',label:'AKIŞ YOK',
+        rows:[row('Durum','bot çalışıyor ama hiç akış yok — evren taraması sonucuna ve Top-100 panelindeki son hataya bak')].concat(satir)};
+      return {state:'OK',rows:satir};
     }
     case 'istatistik-kut':{
       const s=d.stats; if(!s||s.error) return {state:'UNKNOWN',rows:[row('Durum',(s&&s.error)||'/api/stats/models ulaşılamadı')]};
@@ -6076,13 +6107,13 @@ function kontrolRealEval(id,d){
   }
 }
 function kontrolRealNodeCard(n,d){
-  const ev=kontrolRealEval(n.id,d), cls=hcCls(ev.state), lbl=hcLbl(ev.state);
+  const ev=kontrolRealEval(n.id,d), cls=hcCls(ev.state), lbl=ev.label||hcLbl(ev.state);
   return '<button class="knode '+cls+'" onclick="kontrolOpenNodeReal(\''+n.id+'\')">'+
     '<div class="ktop"><span class="kdot"></span>'+lbl+'</div><div class="ktitle">'+n.lbl+'</div><div class="ksub">'+n.sub+'</div></button>';
 }
 function kontrolOpenNodeReal(id){
   const n=KONTROL_REAL_NODES.find(x=>x.id===id); if(!n||!KONTROL_REAL_DATA) return;
-  const ev=kontrolRealEval(id,KONTROL_REAL_DATA), cls=hcCls(ev.state), lbl=hcLbl(ev.state);
+  const ev=kontrolRealEval(id,KONTROL_REAL_DATA), cls=hcCls(ev.state), lbl=ev.label||hcLbl(ev.state);
   document.getElementById('knodeModalTitle').textContent=n.lbl+' · CANLI';
   document.getElementById('knodeModalBody').innerHTML=
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span class="pill '+(cls==='bad'?'bad':cls==='warn'?'warn':cls==='off'?'off':'ok')+'">'+lbl+'</span><span class="livetag">CANLI</span></div>'+

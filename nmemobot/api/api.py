@@ -642,12 +642,41 @@ class Api:
                                 "cross_environment": de != oe, "label": f"Veri {de} · Emir {oe}",
                                 "order_env_coverage": None}}
 
+    def _rest_limits(self) -> dict:
+        """Binance istek ağırlığı ve IP yasağı — panelde Top-100 tarayıcının yanında görünür.
+
+        28.12.2026: ağırlık okunuyordu ama hiçbir yere yazılmıyordu, yasak da yalnız hata metninde görünüyordu.
+        Sonuç: aynı duvara iki kez toslandı (429 → 418 → 1 sa 49 dk yasak). Görünmeyen sınır, sınır değildir.
+        """
+        out = {"weight": {"durum": "UNRATED", "neden": "ağırlık dosyası yok (bot bu sürümle henüz koşmadı)"},
+               "ban": None}
+        try:
+            d = json.loads((self.d / "control" / "binance_weight.json").read_text(encoding="utf-8"))
+            yas_s = (now_ms() - d.get("at_ms", 0)) / 1000.0
+            out["weight"] = {"durum": "RATED", "weight": d.get("weight"), "limit": d.get("limit"),
+                             "soft": d.get("soft"), "oran": d.get("oran"), "yas_s": round(yas_s, 1),
+                             "gecerli": yas_s < 60,
+                             "uyari": "yumuşak eşiğin üstünde: istekler bekletiliyor"
+                                      if (d.get("soft") and (d.get("weight") or 0) >= d["soft"]) else None}
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+        try:
+            b = json.loads((self.d / "control" / "binance_ban.json").read_text(encoding="utf-8"))
+            kalan = (b.get("until_ms", 0) - now_ms()) / 1000.0
+            if kalan > 0:
+                out["ban"] = {"kalan_s": int(kalan), "until_ms": b.get("until_ms"), "http": b.get("http"),
+                              "varsayilan_mi": b.get("varsayilan_mi"), "path": b.get("path"),
+                              "not": "yasak sürerken istek GÖNDERİLMEZ; bot hazır olamaz (evren taranamıyor)"}
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+        return out
+
     def scan(self, q):
         feeds = [f for f in self.feeds() if not f["_stale"]]
         if not feeds:
             return {"now_ms": now_ms(), "enabled": None, "count": 0, "scanned": [], "core": self.cfg["core_symbols"],
                     "excluded": [], "last_error": "bot çalışmıyor (güncel durum dosyası yok)", "universe": None,
-                    "by_quality": {}}
+                    "by_quality": {}, "limits": self._rest_limits()}
         rows, by_q, excl, errs = [], {}, [], []
         u0 = {}
         for f in feeds:
@@ -666,6 +695,7 @@ class Api:
         return {"now_ms": now_ms(), "enabled": True, "count": len(rows), "scanned": rows, "by_quality": by_q,
                 "core": self.cfg["core_symbols"], "excluded": excl, "connections": len(feeds),
                 "last_apply_ms": u0.get("fetched_ms"), "last_error": "; ".join(errs) or None,
+                "limits": self._rest_limits(),
                 "universe": {"state": u0.get("status"), "count": sum((f.get("universe") or {}).get("subscribed") or 0
                                                                       for f in feeds)}}
 

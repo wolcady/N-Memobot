@@ -1,0 +1,68 @@
+"""Bekçi Binance IP yasağı sürerken yeniden başlatmayı erteler.
+
+28.12.2026 akşamı: yasak sürerken bot hazır olamıyor (evren taranamıyor → veri havuzu boş → feed.json yazılmıyor),
+bekçi bunu bilmediği için 5-900 sn'de bir yeniden başlatıyordu. Her deneme boşuna — binance_rest zaten istek
+göndermiyor — ama süreç açılıp kapanıyor, bekçi günlüğü şişiyor (o gün 2,7 MB) ve gerçek bir arıza gürültüde
+kayboluyor. 23:22'de yasak 6557 sn bildirdiğinde bot elle durdurulmak zorunda kaldı; bu test bunu gereksiz kılar.
+"""
+import json
+import time
+
+import pytest
+
+from nmemobot.core import supervisor as S
+
+
+@pytest.fixture
+def ban_dosyasi(tmp_path, monkeypatch):
+    control = tmp_path / "control"
+    control.mkdir()
+    monkeypatch.setattr(S, "CONTROL", str(control))
+
+    def yaz(doc):
+        (control / "binance_ban.json").write_text(
+            doc if isinstance(doc, str) else json.dumps(doc), encoding="utf-8")
+    return yaz
+
+
+def test_dosya_yoksa_yasak_yok(tmp_path, monkeypatch):
+    monkeypatch.setattr(S, "CONTROL", str(tmp_path))
+    assert S.ban_kalan_s() == 0.0
+
+
+def test_bozuk_dosya_yasak_saymaz(ban_dosyasi):
+    ban_dosyasi("bu json degil {")
+    assert S.ban_kalan_s() == 0.0
+
+
+@pytest.mark.parametrize("doc", [{}, {"until_ms": None}, {"until_ms": "yarin"}, {"until_ms": []}, []])
+def test_gecersiz_alan_yasak_saymaz(ban_dosyasi, doc):
+    ban_dosyasi(doc)
+    assert S.ban_kalan_s() == 0.0
+
+
+def test_gecmis_yasak_sifir(ban_dosyasi):
+    ban_dosyasi({"until_ms": int((time.time() - 300) * 1000)})
+    assert S.ban_kalan_s() == 0.0
+
+
+def test_suren_yasak_kalan_sure_arti_pay(ban_dosyasi):
+    ban_dosyasi({"until_ms": int((time.time() + 600) * 1000)})
+    kalan = S.ban_kalan_s()
+    assert 600 + S.BAN_PAY_S - 5 < kalan <= 600 + S.BAN_PAY_S + 1
+
+
+def test_cok_uzun_yasak_guvenilmez(ban_dosyasi):
+    """Bozuk ya da çok eski bir kayıt botu saatlerce kapalı tutmamalı."""
+    ban_dosyasi({"until_ms": int((time.time() + S.BAN_AZAMI_S + 3600) * 1000)})
+    assert S.ban_kalan_s() == 0.0
+
+
+def test_gercek_vaka_6557_saniye(ban_dosyasi):
+    """28.12.2026 23:22'de görülen değer: 6557 sn (1 sa 49 dk) — sınırın altında, beklenmeli."""
+    ban_dosyasi({"until_ms": int((time.time() + 6557) * 1000)})
+    kalan = S.ban_kalan_s()
+    assert kalan > 6500
+    assert kalan < S.BAN_AZAMI_S + S.BAN_PAY_S
+    # geri çekilmenin en uzun adımından (900 sn) büyük olmalı, yoksa erteleme devreye girmez
+    assert kalan > max(S.BACKOFF)
