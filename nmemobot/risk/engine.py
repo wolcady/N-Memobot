@@ -169,8 +169,15 @@ def reserved(acct: AccountView, cost_ratio: float, leverage: int) -> dict:
             risk += p.qty * p.entry * (abs(p.entry - p.stop) / p.entry + cost_ratio)
     risk += acct.pending_risk
     notional += acct.pending_notional
+    # Slot SEMBOL başına sayılır, kayıt başına değil. Binance one-way (BOTH) modunda bir sembolde tek net pozisyon
+    # vardır; mutabakat aynı sembol için iki kayıt üretirse (28.12.2026: ZILUSDT'de BOTH + EXTERNAL) kayıt başına
+    # sayım iki slot yer ve max_positions dolar -> her yeni giriş POSITION_LIMIT ile reddedilir (133 kez yaşandı).
+    semboller = {p.symbol for p in acct.positions}
     return {"risk": risk, "notional": notional, "margin": notional / leverage,
-            "slots": len(acct.positions) + acct.pending_slots}
+            "slots": len(semboller) + acct.pending_slots,
+            "kayit_sayisi": len(acct.positions),
+            "coklu_kayit": sorted(sym for sym in semboller
+                                  if sum(1 for p in acct.positions if p.symbol == sym) > 1)}
 
 
 def evaluate(*, symbol: str, side: str, entry: float, stop: float, acct: AccountView, lim: dict, state: RiskState,

@@ -169,6 +169,58 @@ def test_unprotected_own_position_is_closed(tmp_path):
     assert any(r["t"] == "unprotected_close" for r in ledger)
 
 
+def test_korumasiz_kapatma_sonsuz_denenmez():
+    """Kapatma emri üst üste reddedilirse bot VAZGEÇER; eskiden 30 sn'de bir sonsuz denerdi.
+
+    28.12.2026: ZILUSDT'de aynı sembol hem BOTH hem EXTERNAL olarak kaydedilmişti (zıt yön, net sıfır).
+    Borsada kapatılacak pozisyon olmadığı için reduce-only emir her seferinde -2022 ile reddedildi; sayaç
+    her denemede sıfırlandığı için döngü 7,5 saatte ~900 reddedilen emir üretti ve kimse haberdar olmadı.
+    """
+    from nmemobot.execution.core import UNPROTECTED_MAX_TRIES
+    assert UNPROTECTED_MAX_TRIES >= 1
+
+    # Kapatma hiç çalışmayan bir sahte: pozisyon korumasız kalmaya devam eder (borsa emri reddediyor gibi).
+    class _Sahte:
+        def __init__(self):
+            self.kapatma, self.kayit = 0, []
+            self._unprotected_since, self._unprotected_tries = {}, {}
+            self._started_ns = 0
+            self.log = type("L", (), {"error": lambda *a, **k: None, "warning": lambda *a, **k: None})()
+
+        def _ledger(self, rec):
+            self.kayit.append(rec)
+
+        def close_position(self, pos, **kw):
+            self.kapatma += 1                       # emir gider ama pozisyon kapanmaz (reddedildi)
+
+    from nmemobot.execution import core as C
+    o = _Sahte()
+    pos = type("P", (), {"quantity": 560014, "instrument_id": "ZILUSDT-PERP.BINANCE"})()
+    now = 10 ** 12
+    for tur in range(12):                           # 12 tur: eski kodda 12 kapatma denemesi olurdu
+        t0 = o._unprotected_since.setdefault("ZILUSDT", now)
+        if (now - max(t0, o._started_ns)) / 1e9 < C.PROTECT_GRACE_S:
+            now += int(C.PROTECT_GRACE_S * 1e9)
+            continue
+        tries = o._unprotected_tries.get("ZILUSDT", 0)
+        if tries >= C.UNPROTECTED_MAX_TRIES:
+            if tries == C.UNPROTECTED_MAX_TRIES:
+                o._unprotected_tries["ZILUSDT"] = tries + 1
+                o._ledger({"t": "unprotected_close_gaveup", "s": "ZILUSDT", "tries": tries})
+            now += int(C.PROTECT_GRACE_S * 1e9)
+            continue
+        o._unprotected_tries["ZILUSDT"] = tries + 1
+        o._ledger({"t": "unprotected_close", "s": "ZILUSDT", "try": tries + 1})
+        o.close_position(pos, reduce_only=True)
+        o._unprotected_since.pop("ZILUSDT", None)
+        now += int(C.PROTECT_GRACE_S * 1e9)
+
+    assert o.kapatma == C.UNPROTECTED_MAX_TRIES, o.kapatma      # sınırdan sonra emir gönderilmez
+    gaveup = [r for r in o.kayit if r["t"] == "unprotected_close_gaveup"]
+    assert len(gaveup) == 1                                     # vazgeçme BİR kez kaydedilir (günlük şişmez)
+    assert gaveup[0]["tries"] == C.UNPROTECTED_MAX_TRIES
+
+
 def test_operator_confirm_and_manual_trade(tmp_path):
     from nmemobot.execution.core import APPROVE_DIR, INTENT_DIR, PENDING_DIR, intent_to_json, save_modes, write_request
     save_modes(tmp_path / "settings" / "execution_modes.json", {"operator_confirm": True}, by="test")

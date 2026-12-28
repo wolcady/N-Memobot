@@ -39,7 +39,9 @@ REQ_CORE = ["fed_monetary", "fomc_calendar", "bls_calendar", "bls_cpi", "bls_emp
 DEFAULT = {"enabled": False, "disabled_sources": [], "rss_interval_s": 60, "calendar_interval_s": 21600,
            "page_interval_s": 300, "timeout_s": 15.0, "backoff_initial_s": 30.0, "backoff_max_s": 1800.0,
            "contact": ""}
-UA = "N-Memobot-news/1.0 (Binance Demo research bot; resmi kaynak yoklaması)"
+# HTTP başlıkları latin-1 ile kodlanır (urllib): UA ve contact SALT ASCII olmalı. Türkçe bir harf ('ı', 'ş', ...)
+# buraya girerse her istek UnicodeEncodeError ile çöker ve haber süreci hiç çalışmaz (28.12.2026'da yaşandı).
+UA = "N-Memobot-news/1.0 (Binance Demo research bot; official source polling)"
 
 
 def now_ms() -> int:
@@ -75,6 +77,8 @@ def save_settings(d: Path, changes: dict, by: str) -> dict:
         c = str(changes["contact"] or "").strip()
         if len(c) > 120 or any(ch in c for ch in "\r\n"):
             raise ValueError("contact en çok 120 karakter, satır sonu içeremez")
+        if not c.isascii():                     # HTTP başlığı latin-1: Türkçe karakter isteği çökertir
+            raise ValueError("contact yalnız ASCII olabilir (Türkçe karakter HTTP başlığını bozar)")
         if c and not (("@" in c and "." in c.split("@")[-1]) or c.startswith(("http://", "https://"))):
             raise ValueError("contact e-posta ya da http(s) adresi olmalı (ör. memo@ornek.com)")
         new["contact"] = c
@@ -106,6 +110,11 @@ def make_cfg(s: dict) -> SimpleNamespace:
 
 
 def http_get(url: str, ua: str, timeout: float, etag=None, last_modified=None) -> dict:
+    if not str(ua).isascii():                   # başlık latin-1'e çevrilir: ASCII dışı karakter isteği çökertir
+        return {"latency_ms": 0, "result": "CHECK_FAILED",
+                "failure": {"stage": "request", "http_status": None,
+                            "detail": "User-Agent ASCII değil (HTTP başlığı latin-1 ile kodlanır); "
+                                      "Ayarlar › Haber Kaynakları › iletişim adresini ASCII yapın"}}
     hdr = {"User-Agent": ua, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, "
                                       "text/calendar, text/html;q=0.8, */*;q=0.5"}
     if etag:
@@ -323,6 +332,7 @@ def main(data_dir) -> int:
     for s in S.SOURCES:                                   # ilk istekleri yay
         a.next_due[s.id] = time.time() + random.uniform(0, 5)
     last_cfg = last_write = 0.0
+    son_hata, son_hata_n = None, 0                        # aynı hatanın günlüğü şişirmesini önler
     while True:
         try:
             if time.time() - last_cfg >= 30:
@@ -337,5 +347,13 @@ def main(data_dir) -> int:
                 last_write = time.time()
                 a.persist()
         except Exception as e:  # noqa: BLE001 - süreç ayakta kalır
-            print(f"[haber] hata: {type(e).__name__}: {e}", flush=True)
+            # Aynı hata tekrarlanıyorsa her turda yazma: 28.12'de tek bir hata günlüğü 2,7 MB şişirdi.
+            imza = f"{type(e).__name__}: {e}"
+            if imza != son_hata:
+                son_hata, son_hata_n = imza, 1
+                print(f"[haber] hata: {imza}", flush=True)
+            else:
+                son_hata_n += 1
+                if son_hata_n in (10, 100) or son_hata_n % 1000 == 0:
+                    print(f"[haber] hata ({son_hata_n} kez, ayn\u0131): {imza}", flush=True)
         time.sleep(2)

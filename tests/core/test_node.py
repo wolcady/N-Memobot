@@ -89,7 +89,10 @@ def test_build_node_halted_and_status_file(settings, monkeypatch):
         actor = n.trader.actors()[0]
         actor.write_status()
         st = json.loads((settings.paths.status_dir / "feed.json").read_text(encoding="utf-8"))
-        assert st["orders"] == "KAPALI" and st["exec_environment"] == "DEMO" and st["phase"] == "N1"
+        # "orders" VERİ sürecinin kendi raporu: o süreç hiç emir göndermez. Gerçek emir durumu execution.json'da;
+        # alan adı yanıltmasın diye metin bunu söylüyor (28.12.2026).
+        assert st["orders"].startswith("KAPALI") and "execution.json" in st["orders"]
+        assert st["exec_environment"] == "DEMO" and st["phase"] == "N1"
         assert st["symbols"] == {} and st["clock_offset_ms"] is None and st["account"] is None   # veri yok: uydurma yok
     finally:
         n.dispose()

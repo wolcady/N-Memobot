@@ -39,7 +39,11 @@ APPROVE_DIR = "approve"
 STOP_STEP_PCT = 0.05            # takip stopu: en az %0,05 iyileşme (başabaş hariç)
 STOP_MIN_INTERVAL_S = 5         # sembol başına en sık 5 sn'de bir değiştirme
 STOP_FAIL_BACKOFF_S = 60        # reddedilen stop sonrası o sembolde bekleme (Binance -2021 sağanağı olmasın)
-PROTECT_GRACE_S = 30           # N2-04: kendi pozisyonumuz bu süreden uzun korumasız kalırsa kapatılır          # ROUND_TRIP: giriş dolduktan sonra bu kadar bekle, sonra elle kapat
+PROTECT_GRACE_S = 30           # N2-04: kendi pozisyonumuz bu süreden uzun korumasız kalırsa kapatılır
+# Kapatma emri reddedilirse (ör. borsada pozisyon yok: -2022 ReduceOnly) eskiden sonsuz denenirdi: 28.12.2026'da
+# ZILUSDT'de çift kayıt (BOTH + EXTERNAL, zıt yön, net sıfır) yüzünden 7,5 saatte ~900 reddedilen emir oluştu.
+# Bu sayıdan sonra denemeyi bırak, durumu yaz ve uyar: emir akışını boşa harcamaktansa kullanıcı karar versin.
+UNPROTECTED_MAX_TRIES = 3          # ROUND_TRIP: giriş dolduktan sonra bu kadar bekle, sonra elle kapat
 
 
 # ------------------------------------------------------------------ saf hesaplar (test edilir)
@@ -275,6 +279,7 @@ class ExecutionCore(GroupMixin, Strategy):
         self.roundtrip: dict | None = None          # {"s", "phase": WAIT_PRICE|OPEN|HOLD|CLOSING, "t"}
         self.modes = dict(DEFAULT_MODES)
         self._unprotected_since: dict[str, int] = {}
+        self._unprotected_tries: dict[str, int] = {}  # sembol -> korumasız kapatma denemesi (sonsuz döngü koruması)
         self._protect: dict[str, dict] = {}           # giriş emri kimliği -> koruma tanımı (giriş dolunca gönderilir)
         self._stop_replacing: dict[str, tuple[str, str]] = {}   # sembol -> (eski stop, yeni stop): iptal-yeniden gönder
         self._stop_last_ns: dict[str, int] = {}
@@ -284,6 +289,7 @@ class ExecutionCore(GroupMixin, Strategy):
         self._stop_fail_until: dict[str, int] = {}      # reddedilen stop sonrası sembol başına bekleme
         self._aligned: dict[str, tuple] = {}         # sembol -> (marjin türü, kaldıraç) bu oturumda doğrulandı
         self._external_seen: set[str] = set()
+        self._dup_pos_seen: set[str] = set()        # aynı sembolde birden çok pozisyon kaydı (mutabakat anomalisi)
         self._started_ns = 0
         from nmemobot.news.gate import NewsGate
         self.news_gate = NewsGate(config.data_dir)        # N4-09: varsayılan GÖLGE (karar etkilenmez)
@@ -819,7 +825,27 @@ class ExecutionCore(GroupMixin, Strategy):
     # ---- N2-04 / N2-05: korumasız ve dış pozisyon bekçisi
     def _watch_positions(self) -> None:
         now = self.clock.timestamp_ns()
-        for pos in list(self.cache.positions_open()):
+        acik = list(self.cache.positions_open())
+        # Mutabakat anomalisi: Binance one-way modunda bir sembolde tek net pozisyon olmalı. İki kayıt çıkarsa
+        # (28.12.2026: ZILUSDT'de BOTH + EXTERNAL, zıt yön, net sıfır) kapatma emirleri -2022 ile reddedilir ve
+        # slotlar boşuna dolar. Bot bunu kendi görüp bir kez bildirir; sessizce sürüklenmez.
+        say: dict[str, list] = {}
+        for p in acik:
+            say.setdefault(p.instrument_id.symbol.value.removesuffix("-PERP"), []).append(p)
+        for sym, ps in say.items():
+            if len(ps) > 1 and sym not in self._dup_pos_seen:
+                self._dup_pos_seen.add(sym)
+                self.log.error(f"[ÇİFT POZİSYON KAYDI] {sym}: {len(ps)} kayıt "
+                               f"({', '.join(str(p.id) for p in ps)}) -> aynı sembolde tek net pozisyon olmalı; "
+                               f"kapatma emirleri reddedilebilir, bot yeniden başlatılmalı")
+                self._ledger({"t": "duplicate_position_records", "s": sym, "n": len(ps),
+                              "ids": [str(p.id) for p in ps],
+                              "sides": [p.side.name for p in ps], "qtys": [str(p.quantity) for p in ps],
+                              "why": "mutabakat aynı sembol için birden çok kayıt üretti (one-way modda tek net "
+                                     "pozisyon beklenir); bot yeniden başlatılınca kayıt borsadan taze okunur"})
+        for sym in [x for x in self._dup_pos_seen if len(say.get(x) or []) <= 1]:
+            self._dup_pos_seen.discard(sym)             # düzeldi: tekrar olursa yeniden bildirilsin
+        for pos in acik:
             sym = pos.instrument_id.symbol.value.removesuffix("-PERP")
             own = pos.strategy_id == self.id
             if not own:
@@ -838,13 +864,28 @@ class ExecutionCore(GroupMixin, Strategy):
             inflight = [o for o in self.cache.orders_inflight(instrument_id=pos.instrument_id) if o.is_reduce_only]
             if stops or inflight:
                 self._unprotected_since.pop(sym, None)
+                self._unprotected_tries.pop(sym, None)              # koruma geldi: deneme sayacı sıfırlanır
                 continue
             t0 = self._unprotected_since.setdefault(sym, now)
-            if (now - max(t0, self._started_ns)) / 1e9 >= PROTECT_GRACE_S:
-                self.log.error(f"[KORUMASIZ] {sym}: {PROTECT_GRACE_S} sn'den uzun stop yok -> kapatılıyor")
-                self._ledger({"t": "unprotected_close", "s": sym, "qty": str(pos.quantity)})
-                self.close_position(pos, reduce_only=True, tags=["close:KORUMASIZ"])
-                self._unprotected_since.pop(sym, None)
+            if (now - max(t0, self._started_ns)) / 1e9 < PROTECT_GRACE_S:
+                continue
+            tries = self._unprotected_tries.get(sym, 0)
+            if tries >= UNPROTECTED_MAX_TRIES:
+                if tries == UNPROTECTED_MAX_TRIES:                  # bir kez yaz, sonra sus (günlük şişmesin)
+                    self._unprotected_tries[sym] = tries + 1
+                    self.log.error(f"[KORUMASIZ] {sym}: {tries} kapatma denemesi de başarısız -> VAZGEÇİLDİ; "
+                                   f"pozisyon kaydı borsayla uyuşmuyor olabilir (bot yeniden başlatılmalı)")
+                    self._ledger({"t": "unprotected_close_gaveup", "s": sym, "qty": str(pos.quantity),
+                                  "tries": tries,
+                                  "why": "kapatma emri üst üste reddedildi; pozisyon kaydı borsayla uyuşmuyor "
+                                         "olabilir (ör. aynı sembolde BOTH + EXTERNAL çift kayıt, net sıfır)"})
+                continue
+            self._unprotected_tries[sym] = tries + 1
+            self.log.error(f"[KORUMASIZ] {sym}: {PROTECT_GRACE_S} sn'den uzun stop yok -> kapatılıyor "
+                           f"({tries + 1}/{UNPROTECTED_MAX_TRIES})")
+            self._ledger({"t": "unprotected_close", "s": sym, "qty": str(pos.quantity), "try": tries + 1})
+            self.close_position(pos, reduce_only=True, tags=["close:KORUMASIZ"])
+            self._unprotected_since.pop(sym, None)
 
     # ---- N2-09: Add Trade (elle işlem) ve Manuel Teyit
     def _process_manual(self) -> None:
@@ -1305,6 +1346,7 @@ class ExecutionCore(GroupMixin, Strategy):
     def on_position_closed(self, event) -> None:
         sym = event.instrument_id.symbol.value.removesuffix("-PERP")
         self._protect_active.pop(sym, None)            # sonraki giriş için koruma gecikmesi yeniden ölçülür
+        self._unprotected_tries.pop(sym, None)         # kapandı: korumasız kapatma denemeleri sıfırlanır
         left = [o for o in self.cache.orders_open(instrument_id=event.instrument_id) if o.is_reduce_only] + \
                [o for o in self.cache.orders_inflight(instrument_id=event.instrument_id) if o.is_reduce_only]
         for o in left:                                 # OUO yerine: kalan koruma emri iptal (yetim kalmaz)

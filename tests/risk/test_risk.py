@@ -140,3 +140,31 @@ def test_drawdown_lock_enabled_by_default_and_countable_when_off(tmp_path):
     bt.save()                                                  # bayrak diske yazılmaz, diskten okunmaz
     assert "dd_lock_enabled" not in json.loads((tmp_path / "bt.json").read_text(encoding="utf-8"))
     assert RiskState(tmp_path / "bt.json").dd_lock_enabled is True
+
+
+def test_slot_sayimi_sembol_basina_cift_kayit_iki_slot_yemez():
+    """Aynı sembolün iki pozisyon kaydı TEK slot sayılır.
+
+    28.12.2026: ZILUSDT mutabakatta hem BOTH hem EXTERNAL olarak kaydedildi (zıt yön, net sıfır). Slot kayıt
+    başına sayıldığı için max_positions=2 doldu ve 133 giriş POSITION_LIMIT ile reddedildi. Binance one-way
+    modunda bir sembolde tek net pozisyon olur; sayım sembol başına olmalı.
+    """
+    from nmemobot.risk.engine import OpenPos, reserved
+
+    class _Acct:
+        pending_risk = pending_notional = 0.0
+        pending_slots = 0
+        positions = [OpenPos(symbol="ZILUSDT", side="LONG", qty=560014, entry=0.00107, stop=None),
+                     OpenPos(symbol="ZILUSDT", side="SHORT", qty=560014, entry=0.001071, stop=None)]
+
+    r = reserved(_Acct(), 0.0, 3)
+    assert r["slots"] == 1, r                      # tek sembol = tek slot
+    assert r["kayit_sayisi"] == 2                  # ama kayıt sayısı ayrıca bildirilir
+    assert r["coklu_kayit"] == ["ZILUSDT"]         # anomali görünür kalır
+
+    class _Iki(_Acct):
+        positions = [OpenPos(symbol="ZILUSDT", side="LONG", qty=1, entry=1.0, stop=None),
+                     OpenPos(symbol="BTCUSDT", side="LONG", qty=1, entry=1.0, stop=None)]
+
+    r2 = reserved(_Iki(), 0.0, 3)
+    assert r2["slots"] == 2 and r2["coklu_kayit"] == []    # farklı semboller normal sayılır

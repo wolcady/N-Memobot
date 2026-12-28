@@ -26,7 +26,8 @@ from nmemobot.reports.redact import redact
 
 OLCULMEDI = "ölçülmedi"
 SON_HATA = 25
-HATA_OLAYLARI = ("order_rejected", "order_denied", "unprotected_close", "external_position", "stop_update_failed",
+HATA_OLAYLARI = ("order_rejected", "order_denied", "unprotected_close", "unprotected_close_gaveup",
+                 "external_position", "stop_update_failed",
                  "manual_error", "news_gate_error", "strategy_msg_error", "limits_error", "venue_price_block")
 
 

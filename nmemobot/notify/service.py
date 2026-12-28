@@ -65,6 +65,13 @@ def ledger_message(r: dict) -> tuple[str, str] | None:
         return "risk", f"Düşüş kilidi elle sıfırlandı ({r.get('by')})"
     if t == "unprotected_close":
         return "health", f"🚨 KORUMASIZ POZİSYON KAPATILDI {s} (30 sn'den uzun stop yoktu)"
+    if t == "duplicate_position_records":               # mutabakat anomalisi: slotlar boşuna dolar
+        return "health", (f"🚨 {s}: AYNI SEMBOLDE {r.get('n')} POZİSYON KAYDI ({', '.join(r.get('sides') or [])}). "
+                          f"Kapatma emirleri reddedilebilir ve pozisyon slotları boşuna dolar; "
+                          f"botun yeniden başlatılması gerekiyor.")
+    if t == "unprotected_close_gaveup":                 # kapatma üst üste reddedildi: bot kendi başına çözemez
+        return "health", (f"🚨 {s}: KORUMASIZ POZİSYON KAPATILAMIYOR ({r.get('tries')} deneme reddedildi). "
+                          f"Pozisyon kaydı borsayla uyuşmuyor olabilir; botun yeniden başlatılması gerekebilir.")
     if t == "external_position":
         return "health", f"⚠️ Bot dışı pozisyon {s} {r.get('side')} {r.get('qty')} · politika {r.get('policy')}"
     if t == "limits_error":

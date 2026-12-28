@@ -16,7 +16,9 @@ from pathlib import Path
 PASS, FAIL, WARN, INFO, MANUAL, NODATA = "GEÇTİ", "KALDI", "UYARI", "BİLGİ", "KULLANICI", "VERİ YOK"
 STALE_S = 120
 # mutabakat/yürütme hatası sayılan defter olayları (her biri incelenmeli)
-ERROR_EVENTS = ("external_position", "unprotected_close", "order_rejected", "order_denied", "manual_error",
+ERROR_EVENTS = ("external_position", "duplicate_position_records", "unprotected_close",
+                "unprotected_close_gaveup", "order_rejected",
+                "order_denied", "manual_error",
                 "strategy_msg_error", "limits_error", "group_leg_failed")
 
 

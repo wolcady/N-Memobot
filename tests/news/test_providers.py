@@ -148,3 +148,26 @@ def test_bozuk_kayit_anahtar_yok_sayilir(tmp_path):
     (tmp_path / "news_cryptopanic.cred").write_bytes(b"bozuk")
     assert P.anahtar_oku("cryptopanic", env={}, secrets_dir=tmp_path, backend=_B()) == ""
     assert P.anahtar_var("cryptopanic", env={}, secrets_dir=tmp_path, backend=_B()) is False
+
+
+def test_user_agent_ve_contact_ascii_olmali():
+    """HTTP başlıkları latin-1 ile kodlanır: UA'daki tek bir Türkçe harf haber sürecini tamamen durdurur.
+
+    28.12.2026: UA'da 'yoklaması' vardı; her istek UnicodeEncodeError ile çöktü, haber hiç çalışmadı ve
+    kaynaklar 'bayat' göründü. Bu test o hatanın geri gelmesini engeller.
+    """
+    from nmemobot.news.actor import UA, http_get, save_settings
+    assert UA.isascii(), UA
+    UA.encode("latin-1")                                   # başlık kurulurken yapılan işlem: çökmemeli
+
+    r = http_get("https://example.com", "N-Memobot yoklaması", 1.0)
+    assert r["result"] == "CHECK_FAILED" and r["failure"]["stage"] == "request"
+    assert "ASCII" in r["failure"]["detail"]                # sessiz döngü değil, sebebi yazılı
+
+    import tempfile
+    from pathlib import Path as _P
+    with tempfile.TemporaryDirectory() as d:
+        with pytest.raises(ValueError, match="ASCII"):
+            save_settings(_P(d), {"contact": "memo@örnek.com"}, "t")
+        s = save_settings(_P(d), {"contact": "memo@ornek.com"}, "t")
+        assert s["contact"] == "memo@ornek.com"

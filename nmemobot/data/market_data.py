@@ -703,7 +703,10 @@ class MarketData(Actor):
             "phase": "N1", "written_at": _iso(now),
             "uptime_s": round((now - self._started_ns) / NS, 1) if self._started_ns else None,
             "data_environment": self.config.data_environment, "exec_environment": self.config.exec_environment,
-            "orders": "KAPALI", "account": account,
+            # Bu VERİ sürecinin raporu: veri süreci hiçbir zaman emir göndermez. Gerçek emir durumu
+            # status/execution.json'dadır (trading_state / kill_switch); alan adı yanıltmasın diye açıkça yazılır.
+            "orders": "KAPALI (veri süreci emir göndermez; emir durumu: status/execution.json)",
+            "account": account,
             "universe": {**self.universe_state, "members": len(self.members), "subscribed": len(self.syms),
                          "sub_queue": len(self._sub_q), "warmup_queue": len(self._warm_q)},
             "clock_offset_ms": self.offset_ms, "loop_lag_last_ms": round(self._last_loop_lag_ms, 1),
