@@ -449,7 +449,9 @@ def test_performans_ayar_surumlerine_gore(env):
     page.evaluate("""window.fetchJSON = async () => ({min_orneklem:20, stratejiler:{S20:{
         islem:52, puanlanabilir:50, disarida_birakilan:2, disarida_neden:'riski bilinmeyen işlem: ortalamaya girmez',
         surum_sayisi:2,
-        surumler:{v1:{n:25,hit_pct:12.0,net_usdt:-125.0,pf:0.3,avg_r:-0.5,hazir:true,gereken_islem:0,not:null},
+        surumler:{v1:{n:25,hit_pct:12.0,net_usdt:-125.0,pf:0.3,avg_r:-0.5,hazir:true,gereken_islem:0,not:null,
+                      koken:{DONDURULMUS:20,KURTARILDI:5}, takip_stopu:'KARISIK',
+                      takip_stopu_not:'bu grupta 2 farklı takip stopu ayarı kullanılmış: sonuçlar tek bir ayarın sonucu değildir'},
                   bilinmiyor:{n:7,hit_pct:57.1,net_usdt:14.0,pf:1.8,avg_r:0.2,hazir:false,gereken_islem:13,
                               not:'ayar sürümü kayıtlı değil'}},
         toplam:{n:50,net_usdt:-111.0},
@@ -462,5 +464,6 @@ def test_performans_ayar_surumlerine_gore(env):
     assert "hazır" in t and "13 işlem daha" in t                 # örneklem altı: hazır denmiyor
     assert "ortalamaya girmez" in t                              # dışarıda bırakılan işlemler
     assert "olasılığı DEĞİL" in t
+    assert "takip stopu karışık" in t and "köken: DONDURULMUS×20" in t   # kohort: köken ve karışıklık görünür
     assert not errs, errs[:3]
     page.close()

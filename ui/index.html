@@ -2295,7 +2295,10 @@ async function nmPerfKartRender(sid){
   if(!k){ el.innerHTML='<h3>PERFORMANS · AYAR SÜRÜMLERİ</h3><p class="mut" style="font-size:12px">Bu strateji için kapanmış işlem kaydı yok — VERİ YOK</p>'; return; }
   const sv=k.surumler||{};
   const sat=Object.keys(sv).map(cv=>{ const g=sv[cv];
-    return '<tr><td>'+nmEsc(cv)+(g.not?' <span class="mut" style="font-size:10px">('+nmEsc(g.not)+')</span>':'')+'</td>'+
+    const kok=Object.keys(g.koken||{}).map(x=>x+'×'+g.koken[x]).join(', ');
+    const ts=g.takip_stopu==='KARISIK'?' <span class="pill bad" title="'+nmEsc(g.takip_stopu_not||'')+'">takip stopu karışık</span>':'';
+    return '<tr><td>'+nmEsc(cv)+ts+(g.not?' <span class="mut" style="font-size:10px">('+nmEsc(g.not)+')</span>':'')+
+      (kok?'<br><span class="mut" style="font-size:10px">köken: '+nmEsc(kok)+'</span>':'')+'</td>'+
       '<td>'+g.n+'</td><td>'+(g.hit_pct!=null?'%'+g.hit_pct:'—')+'</td>'+
       '<td class="'+((g.net_usdt||0)>=0?'good':'bad')+'">'+(g.net_usdt!=null?g.net_usdt:'—')+'</td>'+
       '<td>'+(g.pf!=null?g.pf:'—')+'</td><td>'+(g.avg_r!=null?g.avg_r:'—')+'</td>'+

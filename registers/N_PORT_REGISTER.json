@@ -2,7 +2,7 @@
  "amac": "N8-04/N9-07: eski repo arşivlenmeden önce taşınan dosyaların kaynak dökümü",
  "kural": "Eski repo yalnız okunur kaynaktır ve SİLİNMEZ; wolcady/Memobot-Hisse'ye dokunulmaz.",
  "uretim": "python tools/kaynak_dokumu.py (elle düzenlenmez)",
- "n_memobot_head": "0f02cdb",
+ "n_memobot_head": "88c95a6",
  "ozet": {
   "dosya": 54,
   "repolar": {

@@ -64,7 +64,7 @@
    "tarih": "2026-12-28",
    "karar": "Eski repoda taşınmamış 9 işlev belirlendi; sırayla taşınıyor (kullanıcı: 'geçmişten bir şey kalmasın').",
    "kapsam": "Nautilus'un devraldığı eski mimari (data_agent, execution_agent, orchestrator, binance_link) taşınmaz.",
-   "durum": "4/9 tamam: signal_funnel, decision_snapshot, proof, protection_latency. Takip stopu karşılaştırması yeniden koşu işi olduğu için VAL-06'ya alındı. Sıradaki: strategy_perf, cohorts, diagnostic, newshub."
+   "durum": "6/9 tamam: signal_funnel, decision_snapshot, proof, protection_latency, strategy_perf (kohort fikri dahil). Takip stopu karşılaştırması VAL-06. Sıradaki: diagnostic, newshub."
   }
  },
  "phases": {

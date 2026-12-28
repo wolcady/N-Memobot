@@ -75,3 +75,29 @@ def test_puan_scoring_modulunden_gelir(tmp_path):
     assert k["puan"]["en_iyi"] == ("S20|BTCUSDT", 71.5)
     assert "olasılığı DEĞİL" in k["puan"]["kaynak"]
     assert kartlar(tmp_path, tr)["stratejiler"]["S20"]["puan"]["durum"] == "UNRATED"
+
+
+def test_koken_ve_karisik_takip_stopu(tmp_path):
+    """Kohort fikri: sürümü nereden bildiğimiz yazılır ve grup içinde takip stopu değiştiyse uyarılır (7/9)."""
+    from nmemobot.reports.strategy_perf import KOKEN_BILINMIYOR, KOKEN_DONDURULMUS, KOKEN_KURTARILDI
+
+    dondurulmus = [_tr(10_000 + i, 2.0) for i in range(3)]
+    kurtarilan = [{**_tr(50_000 + i, 1.0), "config_version": "v7"} for i in range(2)]   # defterden
+    bilinmeyen = [_tr(90_000 + i, -1.0) for i in range(2)]                              # hiçbir yerde yok
+    _kararlar(tmp_path, [{"symbol": "BTCUSDT", "at_ms": t["entry_ms"], "config_version": "v7"}
+                         for t in dondurulmus])
+    # aynı gruptaki işlemlerde farklı takip stopu ayarı
+    (tmp_path / "ledger").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "ledger" / "trades_202612.jsonl").write_text("".join(json.dumps(r) + "\n" for r in [
+        {"t": "trail_start", "s": "BTCUSDT", "at_ms": 10_000,
+         "params": {"enabled": True, "activation_r": 0.5, "atr_mult": 1.0, "atr_period": 14, "atr_timeframe": "15m"}},
+        {"t": "trail_start", "s": "BTCUSDT", "at_ms": 10_001,
+         "params": {"enabled": True, "activation_r": 1.0, "atr_mult": 1.5, "atr_period": 14, "atr_timeframe": "15m"}},
+    ]), encoding="utf-8")
+
+    k = kartlar(tmp_path, dondurulmus + kurtarilan + bilinmeyen)["stratejiler"]["S20"]
+    v7 = k["surumler"]["v7"]
+    assert v7["koken"] == {KOKEN_DONDURULMUS: 3, KOKEN_KURTARILDI: 2}   # ikisi de aynı sürüme yazıldı
+    assert v7["takip_stopu"] == "KARISIK" and "tek bir ayarın sonucu değildir" in v7["takip_stopu_not"]
+    assert k["surumler"][SURUM_BILINMIYOR]["koken"] == {KOKEN_BILINMIYOR: 2}
+    assert k["surumler"][SURUM_BILINMIYOR]["takip_stopu"] == "KAYIT_YOK"
