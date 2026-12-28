@@ -354,6 +354,7 @@ window.renderNews=async function(){
     '<p class="mut" style="font-size:11.5px;margin:2px 0 8px">Kapalıyken: zorunlu kaynak düşerse yeni giriş bekler ("haber yok" bilinmiyor demektir). Açıkken: takvim önbelleği taze olduğu sürece bilinen olay pencereleriyle devam eder; önbellek bayatlarsa yeni giriş yine durur. Stop ve çıkış hiçbir durumda engellenmez.</p>'+
     '<div class="togglerow"><span>Haber kaynağı</span><span class="mut">'+esc(n.news_source)+(n.sources_enabled?' · sağlıklı '+esc(n.sources_healthy)+'/'+esc(n.sources_enabled)+((n.sources_failing||[]).length?' · başarısız: '+esc(n.sources_failing.join(', ')):''):'')+' <a href="#" onclick="goNav(\'ayarlar\');return false">ayar ›</a></span></div>'+
     (n.settings_error?'<div class="callout" style="color:var(--bad)">Ayar hatası: '+esc(n.settings_error)+' (varsayılan SHADOW uygulanıyor)</div>':'')+
+    '<div id="nmNewsDedup" class="mut" style="font-size:11.5px;margin:8px 0"></div>'+
     '<h4 style="margin:12px 0 4px">Takvim bekleme pencereleri</h4>'+(wins?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Konu</th><th>Olay</th><th>Bekleme</th><th></th><th>Kaynak</th></tr></thead><tbody>'+wins+'</tbody></table></div>':'<p class="mut" style="font-size:12px">Bilinen takvim penceresi yok (kaynaklı saat eklenebilir; uydurma saat yazılmaz).</p>')+
     '<details style="margin-top:8px"><summary class="mut" style="cursor:pointer;font-size:12px">Kaynaklı takvim penceresi ekle</summary>'+
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><select id="nmNgTopic">'+((n.params&&n.params.scheduled_topics)||['fomc_decision','fomc_press','cpi','empsit']).map(t=>'<option>'+esc(t)+'</option>').join('')+'</select>'+
@@ -363,6 +364,7 @@ window.renderNews=async function(){
     '<h4 style="margin:12px 0 4px">Son haber olayları (Haber Actor · gölge)</h4>'+((n.recent_events||[]).length?'<div style="overflow-x:auto"><table class="newstable" style="font-size:11.5px"><thead><tr><th>Zaman</th><th>Tür</th><th>Etki</th><th>Doğrulama</th><th>Başlık</th><th>Sembol</th></tr></thead><tbody>'+
       n.recent_events.map(e=>'<tr><td>'+when(e.calendar?e.event_time_ms:e.available_at_ms)+(e.calendar?' <span class="pill off">takvim</span>':'')+'</td><td>'+esc(e.type)+'</td><td>'+esc(e.impact)+'</td><td>'+esc(e.verification)+'</td><td>'+(e.url?'<a href="'+esc(e.url)+'" target="_blank" rel="noopener">'+esc(e.title||e.summary_tr||'—')+'</a>':esc(e.title||e.summary_tr||'—'))+(e.history_load?' <span class="mut">(geçmiş)</span>':'')+'</td><td class="mut">'+esc((e.symbols||[]).join(', ')||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="mut" style="font-size:12px">'+(n.actor_enabled?'Henüz olay yok.':'Haber Actor KAPALI (Ayarlar › Bağlantılar › Haber Kaynakları).')+'</p>');
   window.NM_NEWS=n;
+  nmNewsDedupRender();                 // gölge tekrar sayımı ayrı uçtan
 };
 async function ngPost(body,what){
   if(!confirm(what+' GERÇEKTEN kaydedilsin mi?')) return;
@@ -653,6 +655,18 @@ window.renderBtManuelReal=async function(){
   lock('input[onchange*="trailing_compare"]','N5-03');
   lock('input[onchange*="proof_desk"]','varyant koşuları (karne: sonuç ekranında Kanıt Masası)');
   if(window.BT_REAL_DRAFT){ Object.assign(BT_REAL_DRAFT,{slippage_bps:0,include_slippage:false,trailing_compare:false,proof_desk:false}); }
+};
+
+/* Kaynaklar arası haber tekrarı (GÖLGE): aynı olay kaç beslemede çıkıyor. Kapı bu sayımı kullanmaz. */
+window.nmNewsDedupRender=async function(){
+  const el=document.getElementById('nmNewsDedup'); if(!el) return;
+  const d=await fetchJSON('/api/news/dedup');
+  if(!d||d.durum==='UNRATED'){ el.innerHTML='Haber tekrarı: <span class="pill off">ÖLÇÜLMEDİ</span> '+esc((d&&d.neden)||'veri yok'); return; }
+  const ck=Object.keys(d.en_cok_ortak_kaynak||{});
+  el.innerHTML='Haber tekrarı (gölge): <b>'+d.toplam+'</b> kayıt → <b>'+d.benzersiz_olay+'</b> benzersiz olay'+
+    (d.fazladan_kayit?' · <b>'+d.fazladan_kayit+'</b> fazladan kayıt ('+d.tekrar_eden_grup+' grup)':' · tekrar yok')+
+    (ck.length?'<br>En çok birlikte çıkan beslemeler: '+esc(ck.map(k=>k+' ×'+d.en_cok_ortak_kaynak[k]).join(' · ')):'')+
+    '<br><span style="font-size:10.5px">'+esc(d.not||'')+'</span>';
 };
 
 /* ---------------- Kontrol: faz bekleyen düğümler ---------------- */

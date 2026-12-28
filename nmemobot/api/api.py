@@ -1890,6 +1890,24 @@ class Api:
         self._audit({"action": "news_gate", "changes": ch, "local": local})
         return {"ok": True, "mode": cfg["mode"], "note": "bot bir sonraki giriş denetiminde uygular"}
 
+    def news_dedup(self, q):
+        """Kaynaklar arası haber tekrarı (GÖLGE): aynı olay kaç beslemede çıktı. Kapı bu sayımı kullanmaz."""
+        try:
+            grupla = _lazy("nmemobot.news.dedup", "grupla")
+            eng = self._json(self.d / "news" / "engine.json") or {}
+            haberler = []
+            for it in eng.get("items") or []:
+                haberler.append({"title": it.get("title") or (it.get("item") or {}).get("title"),
+                                 "published_ms": it.get("published_ms") or (it.get("item") or {}).get("published_ms"),
+                                 "source_id": it.get("source_id") or it.get("source"),
+                                 "link": it.get("link") or (it.get("item") or {}).get("link")})
+            if not haberler:
+                return {"sema": "haber_tekrari-1", "durum": "UNRATED",
+                        "neden": "haber motoru kaydı yok (data/news/engine.json)"}
+            return grupla(haberler)
+        except Exception as e:                      # noqa: BLE001
+            return {"sema": "haber_tekrari-1", "durum": "UNRATED", "neden": f"okunamadı: {type(e).__name__}"}
+
     def news_window_perf(self, q):
         """Kapanmış işlemler, girişteki haber kapısı kararına göre: pencere İÇİ (politika WAIT/HALTED) / DIŞI."""
         dec = {}
@@ -2171,7 +2189,7 @@ GET_ROUTES = {
     "/api/backtest/config": Api.bt_config, "/api/backtest/status": Api.bt_status, "/api/backtest/list": Api.bt_list,
     "/api/backtest/result": Api.bt_result, "/api/backtest/proof": Api.bt_proof, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
-    "/api/news/summary": Api.news_summary, "/api/news/sources": Api.news_sources, "/api/news/window-perf": Api.news_window_perf,
+    "/api/news/summary": Api.news_summary, "/api/news/sources": Api.news_sources, "/api/news/window-perf": Api.news_window_perf, "/api/news/dedup": Api.news_dedup,
     "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status, "/api/data/jobs": Api.data_jobs, "/api/control/bot-state": Api.bot_state, "/api/protection-latency": Api.protection_latency, "/api/strategies/perf": Api.strategy_perf, "/api/diagnostic": Api.diagnostic,
     "/api/notify": Api.notify_view, "/api/quant": Api.quant, "/api/drift": Api.drift_view, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item, "/api/reports/chatgpt": Api.report_chatgpt,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,

@@ -64,7 +64,7 @@
    "tarih": "2026-12-28",
    "karar": "Eski repoda taşınmamış 9 işlev belirlendi; sırayla taşınıyor (kullanıcı: 'geçmişten bir şey kalmasın').",
    "kapsam": "Nautilus'un devraldığı eski mimari (data_agent, execution_agent, orchestrator, binance_link) taşınmaz.",
-   "durum": "6/9 tamam: signal_funnel, decision_snapshot, proof, protection_latency, strategy_perf (kohort fikri dahil). Takip stopu karşılaştırması VAL-06. Sıradaki: diagnostic, newshub."
+   "durum": "8/9 tamam. 9/9 (haber merkezi): anahtarsız kısmı taşındı (kaynaklar arası tekrar sayımı, gölge); CryptoPanic/Whale Alert NEWS-10'a kaydedildi (anahtar kullanıcıda)."
   }
  },
  "phases": {
@@ -732,6 +732,13 @@
     "branch": "n5-rapor-haber",
     "note": "news/{parse,rules,constants,sources,engine}.py TAŞI; news/actor.py ayrı süreç (python -m nmemobot haber, bekçi başlatır); varsayılan KAPALI; Binance WS (anahtarlı) yok; UI Ayarlar › Haber Kaynakları + Haberler olay listesi + Kontrol düğümü gerçek",
     "tests": "tests/test_news_actor.py"
+   },
+   {
+    "id": "NEWS-10",
+    "task": "Toplayıcı haber sağlayıcıları: CryptoPanic, Whale Alert (zincir üstü transferler)",
+    "kind": "TAŞI",
+    "status": "PLANLANDI (API anahtarı kullanıcıda; ücretli olabilir)",
+    "result": "Eski newshub/providers.py + keys.py. Resmî birincil kaynaklar (Fed/BLS/SEC/CFTC) çalışıyor; bunlar ikincil toplayıcı. Anahtar girilmeden kaynak KAPALI kalır. Borsa listeleme/delist ve token unlock olay türleri de bu kaynaklar gelince anlam kazanır."
    }
   ],
   "RISK": [
