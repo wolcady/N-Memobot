@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -147,3 +148,21 @@ def test_tasima_kurali_belgede():
     sys.path.insert(0, "tools")
     from kaynak_dokumu import tur_of
     assert tur_of("(SADELEŞTİRİLDİ)") == tur_of("(SADELESTIRILDI)") == "SADELEŞTİRİLDİ"
+
+
+def test_kabuk_betikleri_calistirilabilir():
+    """Her .sh dosyası depoda çalıştırılabilir (100755) olmalı.
+
+    28.12.2026: `./tools/wsl/kur.sh` kullanıcıda "Permission denied" verdi — dosya 100644 olarak işlenmişti.
+    Kurulum betiği çalışmayınca arayüz servisi kurulamadı ve bot her güncellemede arayüzü düşürmeye devam etti.
+    Aynı depoda `is.sh` 100755'ti, yani kusur tek dosyadaydı ve kimse fark etmedi.
+    """
+    r = subprocess.run(["git", "ls-files", "-s"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    hatali = []
+    for satir in r.stdout.splitlines():
+        mod, _, _, yol = satir.split(maxsplit=3)
+        if yol.endswith(".sh") and mod != "100755":
+            hatali.append(f"{yol} ({mod})")
+    assert not hatali, ("çalıştırma izni olmayan kabuk betikleri: " + ", ".join(hatali) +
+                        " — düzeltme: git update-index --chmod=+x <yol>")
