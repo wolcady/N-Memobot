@@ -21,17 +21,20 @@ UZANTI = (".py", ".sh", ".bat", ".ps1", ".md", ".service", ".yaml", ".yml")
 # commit'ten sonraki kuyruk da okunur.
 DESEN = re.compile(r"Kaynak:\s*(?P<repo>[\w.-]+/[\w.-]+)\s+(?P<yol>.+?)\s*@\s*(?P<commit>[0-9a-f]{7,40})"
                    r"(?P<kuyruk>.{0,220})", re.I | re.S)
-TURLER = ("TAŞI", "TASI", "UYARLANDI", "UYARLAND", "HAZIR", "YENİ", "FİKİR", "FIKIR")
+TURLER = ("SADELEŞTİRİLDİ", "SADELESTIRILDI", "TAŞI", "TASI", "UYARLANDI", "UYARLAND", "HAZIR",
+          "YENİ", "FİKİR", "FIKIR")
 
 
 def tur_of(kuyruk: str) -> str:
-    """Taşıma türü: TAŞI (olduğu gibi), UYARLANDI, YENİ (fikir alındı, kod burada yazıldı), HAZIR."""
+    """Taşıma türü: SADELEŞTİRİLDİ (28.12'den sonrakiler), UYARLANDI, TAŞI (olduğu gibi), YENİ (fikir alındı,
+    kod burada yazıldı), HAZIR (Nautilus'un kendi işi)."""
     u = (kuyruk or "").upper()
     if "FİKİR" in u or "FIKIR" in u:
         return "YENİ"                                  # "… fikri; kod YENİ": kod taşınmadı
     for t in TURLER:
         if t in u:
-            return {"TASI": "TAŞI", "UYARLAND": "UYARLANDI", "FIKIR": "YENİ", "FİKİR": "YENİ"}.get(t, t)
+            return {"TASI": "TAŞI", "UYARLAND": "UYARLANDI", "FIKIR": "YENİ", "FİKİR": "YENİ",
+                    "SADELESTIRILDI": "SADELEŞTİRİLDİ"}.get(t, t)
     return "BELİRSİZ"
 
 

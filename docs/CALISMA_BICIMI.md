@@ -7,6 +7,14 @@
 - Token ekonomik çalış: yalnız o işe gereken dosyayı aç, eski repoyu toptan okuma.
 - Sicil/yönetişim kayıtlarında kısa yaz: karşılanan maddeyi kısaca yazıp kapat; kapanmayan bir kalem sıradaki işi bloke etmez.
 
+## Taşıma: olduğu gibi değil, sadeleştirerek
+Kullanıcı kuralı (28.12.2026): eski bottan (`wolcady/Memobot`) kod taşınırken **daha sade, daha işlevsel ve daha
+stabil** hale getirilir — satır satır kopyalamak amaç değil. Taşımada: ölü dal ve kullanılmayan parametreler atılır,
+tekrar eden mantık tek yere toplanır, gizli varsayımlar açık hale getirilir, hata yolları (eksik veri, bozuk dosya,
+erişilemeyen kaynak) belirgin yazılır. Davranış değişmez: matematik, eşikler ve risk kuralları aynı kalır; değişirse
+kullanıcı kararı gerekir. Kaynak başlığı (`Kaynak: <repo> <yol> @ <commit>`) korunur ve türü **SADELEŞTİRİLDİ** ya da
+**UYARLANDI** yazılır; `registers/N_PORT_REGISTER.json` `tools/kaynak_dokumu.py` ile tazelenir.
+
 ## Arayüz önce bakılır
 Kullanıcı kuralı (28.12.2026): **her şey arayüzden kontrol edilebilmeli, terminal gerekmesin.** Arayüz geniş
 olduğu için yeni panel yazmadan önce mevcut olana bakılır — 28.12'de backtest ve optimizasyon koşusu zaten

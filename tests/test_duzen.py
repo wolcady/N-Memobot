@@ -136,4 +136,14 @@ def test_kaynak_dokumu_guncel():
     assert kayit["ozet"]["turler"].get("BELİRSİZ") is None          # her dosyanın taşıma türü belli
     for yol, v in kayit["dosyalar"].items():
         assert v["commit"].startswith("4513deb"), yol              # tek kaynak sürüm
-        assert v["tur"] in ("TAŞI", "UYARLANDI", "YENİ", "HAZIR"), (yol, v["tur"])
+        assert v["tur"] in ("TAŞI", "SADELEŞTİRİLDİ", "UYARLANDI", "YENİ", "HAZIR"), (yol, v["tur"])
+
+
+def test_tasima_kurali_belgede():
+    """28.12 kullanıcı kuralı: taşıma olduğu gibi kopyalamak değil, sadeleştirip sağlamlaştırmaktır."""
+    cb = Path("docs/CALISMA_BICIMI.md").read_text(encoding="utf-8")
+    assert "Taşıma: olduğu gibi değil, sadeleştirerek" in cb
+    assert "SADELEŞTİRİLDİ" in cb and "Davranış değişmez" in cb      # matematik/eşik/risk aynı kalır
+    sys.path.insert(0, "tools")
+    from kaynak_dokumu import tur_of
+    assert tur_of("(SADELEŞTİRİLDİ)") == tur_of("(SADELESTIRILDI)") == "SADELEŞTİRİLDİ"
