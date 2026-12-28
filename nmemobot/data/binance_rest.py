@@ -27,7 +27,7 @@ class RestError(RuntimeError):
 
 class BinanceRest:
     def __init__(self, environment: str = "MAINNET", timeout_s: float = 10.0, opener=None, clock=time.time,
-                 sleep=time.sleep):
+                 sleep=time.sleep, data_dir=None):
         if environment not in BASE:
             raise ValueError(f"ortam {tuple(BASE)} olmalı")
         self.environment = environment
@@ -35,6 +35,7 @@ class BinanceRest:
         self.timeout_s = timeout_s
         self._open = opener or urllib.request.urlopen
         self._clock, self._sleep = clock, sleep
+        self.data_dir = data_dir                 # 418/429 yasak durumunu parçalar arasında paylaşmak için (ops.)
         self._lock = threading.Lock()
         self.used_weight = 0
         self._weight_at = 0.0
@@ -60,6 +61,8 @@ class BinanceRest:
             with self._open(req, timeout=self.timeout_s) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
+            if e.code in (418, 429):
+                self._ban_kaydet(e, path)
             code = None
             try:
                 code = int(json.loads(e.read() or b"{}").get("code"))
@@ -70,6 +73,53 @@ class BinanceRest:
             raise err from e
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
             raise RestError(f"{path}: {type(e).__name__}") from e
+
+    # ---- 418/429: IP yasağı (28.12.2026'da yaşandı)
+    # Binance 429'u yok sayıp istek atmaya devam eden IP'yi 418 ile otomatik banlar; ban tekrar edenlerde 2 dakikadan
+    # 3 güne kadar UZAR ve yanıttaki Retry-After başlığı kalan süreyi saniye olarak verir. Eskiden bu kodlar hiç özel
+    # ele alınmıyordu: hata "HTTP 418" olarak dönüyor, çağıran taraf tekrar deniyordu ve bot kendi banını uzatıyordu.
+    # Ban süresi dosyaya da yazılır, çünkü parçalar ayrı süreçlerdir ve her biri aynı IP'yi kullanır.
+    _ban_until: float = 0.0
+
+    def _ban_dosyasi(self):
+        from pathlib import Path
+        d = getattr(self, "data_dir", None)
+        return (Path(d) / "control" / "binance_ban.json") if d else None
+
+    def _ban_kaydet(self, e, path: str) -> None:
+        ra = None
+        try:
+            v = (e.headers or {}).get("Retry-After")
+            ra = int(v) if v not in (None, "") else None        # boş/0 "süre bilinmiyor" demek, 0 saniye değil
+            if ra is not None and ra <= 0:
+                ra = None
+        except (TypeError, ValueError):
+            ra = None
+        # Retry-After yoksa süre UYDURULMAZ: en kısa bilinen ban (2 dk) varsayılır ve bunun bir alt sınır olduğu yazılır.
+        sn = ra if ra and ra > 0 else 120
+        type(self)._ban_until = max(type(self)._ban_until, self._clock() + sn)
+        f = self._ban_dosyasi()
+        if f is not None:
+            try:
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(json.dumps({"until_ms": int(type(self)._ban_until * 1000), "http": e.code,
+                                         "retry_after_s": ra, "varsayilan_mi": ra is None, "path": path,
+                                         "not": "Binance IP yasağı; süre Retry-After'dan, yoksa en kısa ban (120 sn) "
+                                                "alt sınır olarak varsayıldı"}, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+
+    def _ban_kontrol(self, path: str) -> None:
+        f = self._ban_dosyasi()
+        if f is not None and type(self)._ban_until <= self._clock():
+            try:                                             # başka bir parça banı görmüş olabilir
+                type(self)._ban_until = max(type(self)._ban_until,
+                                            json.loads(f.read_text(encoding="utf-8")).get("until_ms", 0) / 1000)
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+        kalan = type(self)._ban_until - self._clock()
+        if kalan > 0:
+            raise RestError(f"{path}: Binance IP yasağı sürüyor ({int(kalan)} sn kaldı); istek gönderilmedi")
 
     def _check_clock(self) -> None:
         """İmzalı istekten önce saat sapması: ölçülebiliyorsa ve sınırı aşıyorsa istek gönderilmez (uydurma yok).
@@ -85,6 +135,7 @@ class BinanceRest:
             raise RestError(f"saat sapması {self._offset_ms:.0f} ms (>{CLOCK_MAX_OFFSET_MS}): imzalı istek gönderilmedi")
 
     def get(self, path: str, params: dict | None = None):
+        self._ban_kontrol(path)                              # 418/429: ban bitene kadar İSTEK ATILMAZ
         with self._lock:
             if self.used_weight >= WEIGHT_SOFT and self._clock() - self._weight_at < 60:
                 self._sleep(max(0.0, 61 - (self._clock() - self._weight_at)))
@@ -95,6 +146,8 @@ class BinanceRest:
                 body = r.read()
                 w = r.headers.get("X-MBX-USED-WEIGHT-1M") if getattr(r, "headers", None) else None
         except urllib.error.HTTPError as e:
+            if e.code in (418, 429):
+                self._ban_kaydet(e, path)
             raise RestError(f"{path}: HTTP {e.code}") from e
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise RestError(f"{path}: {type(e).__name__}: {e}") from e

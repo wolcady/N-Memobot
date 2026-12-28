@@ -106,7 +106,7 @@ class StrategyHost(Actor):
         self.settings_path = Path(config.data_dir) / "settings" / "strategy_settings.json"
         self.runners: dict[tuple[str, str], object] = {}      # (strateji, sembol) -> örnek
         from nmemobot.strategies.market_ctx import MarketContext
-        self.market = MarketContext()                          # S08 funding/OI bağlamı (arka planda)
+        self.market = MarketContext(data_dir=config.data_dir)            # funding/OI bağlamı (arka planda)
         self.last_open: dict[tuple[str, str], int] = {}
         self._funnel: dict[str, Counter] = {}       # strateji -> aşama sayaçları (huni)
         self._funnel_ms = 0                          # son yazım anı

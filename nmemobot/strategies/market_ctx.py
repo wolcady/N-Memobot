@@ -14,8 +14,9 @@ OI_DAYS = 9                 # S08 oi_min_days (7) + değişim penceresi payı
 
 
 class MarketContext:
-    def __init__(self, rest=None, clock=time.time, refresh_s: int = 900):
+    def __init__(self, rest=None, clock=time.time, refresh_s: int = 900, data_dir=None):
         self.rest, self.clock, self.refresh_s = rest, clock, refresh_s
+        self.data_dir = data_dir                  # 418/429 yasağını parçalarla paylaşmak için (bkz. BinanceRest)
         self.data: dict[str, dict] = {}
         self.symbols: set[str] = set()
         self.errors: dict[str, str] = {}
@@ -37,7 +38,7 @@ class MarketContext:
     def _run(self) -> None:
         if self.rest is None:
             from nmemobot.data.binance_rest import BinanceRest
-            self.rest = BinanceRest("MAINNET")
+            self.rest = BinanceRest("MAINNET", data_dir=self.data_dir)
         while not self._stop.is_set():
             for s in sorted(self.symbols):
                 if self._stop.is_set():

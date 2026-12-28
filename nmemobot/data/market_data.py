@@ -206,7 +206,7 @@ class MarketData(Actor):
         qmax = quantity_max()
 
         cfg = self.config
-        rest = BinanceRest(cfg.data_environment)
+        rest = BinanceRest(cfg.data_environment, data_dir=cfg.data_dir)   # 418/429 yasağı parçalar arasında paylaşılır
         next_uni = 0.0 if cfg.universe_enabled else float("inf")
         next_off = 0.0
         while not self._bg_stop.is_set():

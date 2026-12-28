@@ -106,6 +106,12 @@
       "karar": "Isınma isteği sembol başına tek yapılıyor (en uzun ısınmaya göre). Bekçi eşikleri cömertleştirildi (HEALTH_S 300->600, HANG_S 600->900). İzin listesi DARALTILMADI: kullanıcı botun yükte çalışmasını istiyor, çözüm yükü azaltmak değil kaldırmak.",
       "gerekce": "İzin listesi açılınca runner 33'ten 320'ye çıktı; her runner kendi geçmiş mumlarını ayrı istiyordu, yani açılışta 320 istek. Bot 600 sn'de bile hazır olamadı, bekçi her turda öldürdü (HUNG) ve iki güncelleme sağlık kontrolünü geçemediği için geri alındı (ROLLED_BACK).",
       "veri_kaybi": "YOK: bir mum o sembolün bütün runner'larına dağıtılıyor (StrategyHost._feed), istek en uzun ısınmaya göre yapılıyor; kısa ısınma isteyen stratejiler fazlasını alır."
+    },
+    "BINANCE_IP_YASAGI": {
+      "tarih": "2026-12-28",
+      "karar": "418/429 yanıtlarında Retry-After okunuyor ve ban bitene kadar HİÇ istek gönderilmiyor; durum data/control/binance_ban.json'a yazılıyor (parçalar ayrı süreç, aynı IP).",
+      "gerekce": "Arayüzdeki Top-100 tarayıcı '/fapi/v1/ticker/24hr: HTTP 418' gösterdi — IP yasaklı. Kod bu kodları hiç özel ele almıyordu: hata 'HTTP 418' olarak dönüyor, çağıran taraf tekrar deniyordu ve bot kendi yasağını uzatıyordu. Binance 429'u yok sayıp istek atmaya devam eden IP'yi 418 ile banlar; ban tekrar edenlerde 2 dakikadan 3 güne kadar uzar ve Retry-After kalan süreyi verir.",
+      "not": "Retry-After yoksa süre uydurulmaz: en kısa bilinen ban (120 sn) ALT SINIR olarak varsayılır ve kayıtta varsayilan_mi=true ile işaretlenir."
     }
   },
   "phases": {
