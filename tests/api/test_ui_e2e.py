@@ -257,3 +257,28 @@ def test_demo_allowed_list_panel_is_real(env):
     assert "ÖRNEK" not in govde
     assert not errs, errs[:3]
     page.close()
+
+
+def test_veri_isleri_paneli_gercek(env):
+    """Geçmiş indirme ve katalog arayüzden başlatılıp durdurulabilir; sayı uydurulmaz (28.12 'her şey UI'dan')."""
+    url, browser, d = env
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(500)
+    page.evaluate("goNav('backtest-dash')")
+    page.wait_for_function("document.body.innerText.includes('VERİ İŞLERİ')", timeout=10000)
+    panel = page.locator("#btDashBody .panel", has_text="VERİ İŞLERİ").first
+    assert panel.is_visible()                                   # .lbl metni CSS ile büyükharf: DOM üzerinden bak
+    for ad in ("Geçmiş veri indirme", "Katalog kurulumu"):
+        assert panel.locator(".card .lbl", has_text=ad).first.is_visible(), ad
+    assert "eksik veriyle koşar" in panel.inner_text()           # katalog yarımken backtest uyarısı
+    for lbl, n in (("Başlat", 2), ("Durdur", 2)):
+        düğme = panel.locator("button", has_text=lbl)
+        assert düğme.count() == n and düğme.first.is_visible()
+    assert panel.locator("button:has-text('Durdur'):not([disabled])").count() == 0   # boştayken durdurma kapalı
+    assert "ÖRNEK" not in panel.inner_text()                     # koşmayan iş için sayı uydurulmaz
+    assert not errs, errs[:3]
+    page.close()

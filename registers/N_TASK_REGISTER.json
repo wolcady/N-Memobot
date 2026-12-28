@@ -48,6 +48,12 @@
    "karar": "Demo izin listesi arayüzden düzenlenebilir oldu; kullanıcı 'tüm stratejileri açma taraftarıyım, kararı ben vericem' dedi.",
    "kapsam": "strategies/host.py read_allowed (dosya > config, bozuksa boş liste), api.py _allowed + /api/strategies/allowed (yalnız 127.0.0.1, confirm, taşınmamış kod reddedilir, history), UI Stratejiler › Demo izin listesi.",
    "not": "Liste değişikliği bot yeniden başlatma gerektirmiyor (10 sn). Açma/kapama kararı kullanıcınındır."
+  },
+  "HERSEY_UIDAN": {
+   "tarih": "2026-12-28",
+   "karar": "Kullanıcı kuralı: her şey arayüzden kontrol edilebilmeli; terminal gerekmesin.",
+   "kapsam": "Veri işleri (geçmiş indirme, katalog) arayüze eklendi; backtest ve optimizasyon zaten arayüzdeydi. Uzun işler artık kendi oturumunda koşuyor (bot güncellemesi öldürmüyor).",
+   "acik": "Bot süreçlerinin (başlat/durdur/yeniden başlat) arayüzden yönetimi — ayrı turda, onay sorarak."
   }
  },
  "phases": {
@@ -92,8 +98,8 @@
     "id": "N0-06",
     "task": "Bekçi/supervisor: main'i izle, güncelle, yeniden başlat; Windows otomatik başlatma",
     "kind": "TAŞI",
-    "status": "DOĞRULANDI",
-    "result": "nmemobot/supervisor.py + bekci.py (stdlib): dalı 180 sn'de yoklar, yeni commit -> durdur.flag ile temiz kapanış, ff-merge, kilit değiştiyse pip (hash), sağlık (feed.json) 300 sn, sağlıksızsa geri alma + kötü commit; çökme backoff; açılmayan/asılı bot 600 sn'de yeniden başlatılır; çift bekçi kilidi. scripts/N_MEMOBOT_BEKCI/DURDUR/OTOBASLAT_KUR/KALDIR.bat. Çalışma alanında gerçek bot süreciyle başlat->kullanıcı durdur yolu doğrulandı. Kabul (boş commit -> yeniden başlatma) hedef PC'de, main açılınca. | Hedef PC 24.12.2026 23:46: bekçi main'deki yeni commit'i çekti (feab237 -> 533e8d3), botu yeniden başlattı, 25 sn'de sağlıklı, UPDATED. Çift bekçi kilidi doğru çalıştı (ikinci pencere kapandı).",
+    "status": "DOĞRULANDI (Windows otobaşlat 28.12'de WSL'e uyarlandı)",
+    "result": "nmemobot/supervisor.py + bekci.py (stdlib): dalı 180 sn'de yoklar, yeni commit -> durdur.flag ile temiz kapanış, ff-merge, kilit değiştiyse pip (hash), sağlık (feed.json) 300 sn, sağlıksızsa geri alma + kötü commit; çökme backoff; açılmayan/asılı bot 600 sn'de yeniden başlatılır; çift bekçi kilidi. scripts/N_MEMOBOT_BEKCI/DURDUR/OTOBASLAT_KUR/KALDIR.bat. Çalışma alanında gerçek bot süreciyle başlat->kullanıcı durdur yolu doğrulandı. Kabul (boş commit -> yeniden başlatma) hedef PC'de, main açılınca. | Hedef PC 24.12.2026 23:46: bekçi main'deki yeni commit'i çekti (feab237 -> 533e8d3), botu yeniden başlattı, 25 sn'de sağlıklı, UPDATED. Çift bekçi kilidi doğru çalıştı (ikinci pencere kapandı). · 28.12.2026: PC açılış görevi N_MEMOBOT_WSL_BASLAT.bat'ı çağırıyor (eski .bat Windows .venv arıyordu, bot 6,5 saat kapalı kaldı); durdurma bayrağı da WSL yoluna alındı.",
     "source": "wolcady/Memobot tools/supervisor.py, tools/bekci.py, MEMOBOT_*.bat @ 4513deb",
     "note": "N2'den itibaren güncelleme öncesi 'güvenli an' kontrolü (uçuşta emir yok) eklenmeli -> N2-04/N2-06."
    },

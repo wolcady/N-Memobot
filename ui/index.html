@@ -4858,10 +4858,45 @@ function btFmtPct(v){ return v==null?'—':(v>=0?'+':'')+v.toFixed(2)+'%'; }
 function btFmtUsd2(v){ return v==null?'—':(v>=0?'+':'')+'$'+v.toFixed(2); }
 function btStateLabel(s){ return {QUEUED:'Sırada',LOADING_DATA:'Veri hazırlanıyor',RUNNING:'Çalışıyor',DONE:'Tamamlandı',ERROR:'Hata',IDLE:'Boşta'}[s]||s; }
 
+/* ---- Veri işleri (geçmiş indirme + katalog): GERÇEK, is.sh üzerinden; terminal gerekmesin ---- */
+function nmDataJobsHtml(dj){
+  if(!dj) return '<div class="panel" style="margin-bottom:14px"><h3>VERİ İŞLERİ</h3>'+
+    '<p class="mut" style="font-size:11.5px">/api/data/jobs okunamadı — VERİ YOK</p></div>';
+  const kart=(k,j)=>{
+    const kos=j.state==='RUNNING', bil=j.state==='UNKNOWN';
+    const say=k==='gecmis'?(j.files==null?'—':j.files+' dosya'):'';
+    return '<div class="card"><div class="lbl">'+nmEsc(j.label)+' <span class="pill '+(kos?'warn':(bil?'off':'ok'))+'">'+
+      (kos?'KOŞUYOR':(bil?'BİLİNMİYOR':'BOŞTA'))+'</span></div>'+
+      '<div class="val" style="font-size:15px">'+nmEsc(say||(kos?'sürüyor':'hazır'))+'</div>'+
+      '<div class="ctx">'+nmEsc(j.note||'')+(j.why?' · '+nmEsc(j.why):'')+'</div>'+
+      '<div style="display:flex;gap:6px;margin-top:8px">'+
+        '<button class="btn ghost" onclick="nmDataJob(\''+k+'\',\'start\')"'+(kos||bil?' disabled':'')+'>Başlat</button>'+
+        '<button class="btn ghost" style="border-color:var(--bad);color:var(--bad)" onclick="nmDataJob(\''+k+'\',\'stop\')"'+(kos?'':' disabled')+'>Durdur</button>'+
+      '</div>'+
+      (j.log_tail&&j.log_tail.length?'<pre class="mut" style="font-size:10.5px;max-height:84px;overflow:auto;margin:8px 0 0;white-space:pre-wrap">'+nmEsc(j.log_tail.join('\n'))+'</pre>':'')+
+    '</div>';
+  };
+  return '<div class="panel" style="margin-bottom:14px"><h3>VERİ İŞLERİ <span class="mut" style="font-size:11px">geçmiş indirme ve katalog — terminal gerekmez</span></h3>'+
+    '<p class="mut" style="font-size:11.5px">Uzun sürer ve bot güncellemesinden etkilenmez (systemd servisi). İndirme kaldığı yerden devam eder; <b>katalog bitmeden başlatılan backtest eksik veriyle koşar</b>.</p>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:8px">'+
+      kart('gecmis',dj.gecmis||{})+kart('katalog',dj.katalog||{})+'</div>'+
+    '<div id="nmDataJobMsg" style="margin-top:8px"></div></div>';
+}
+async function nmDataJob(job,ne){
+  const ad=job==='gecmis'?'Geçmiş veri indirme':'Katalog kurulumu';
+  const soru=ne==='start'?(ad+' GERÇEKTEN başlasın mı? (uzun sürer, düşük öncelikle koşar)')
+                         :(ad+' GERÇEKTEN durdurulsun mu?'+(job==='gecmis'?' (indirme kaldığı yerden devam eder)':' (katalog baştan başlar)'));
+  if(!confirm(soru)) return;
+  const res=await postJSON('/api/data/jobs/'+ne,{job:job,confirm:true});
+  const m=document.getElementById('nmDataJobMsg');
+  if(m) m.innerHTML='<div class="callout" style="color:var('+(res.ok?'--good':'--bad')+')">'+
+    nmEsc(res.ok?((res.data&&res.data.message)||'tamam'):((res.data&&res.data.error)||('HTTP '+res.status)))+'</div>';
+  if(res.ok) setTimeout(renderBtDashReal,1200);
+}
 async function renderBtDashReal(){
   const el=document.getElementById('btDashBody');
   el.innerHTML='<p class="mut">Yükleniyor…</p>';
-  const [cfg, list, status] = await Promise.all([getBtConfig(), fetchJSON('/api/backtest/list'), fetchJSON('/api/backtest/status')]);
+  const [cfg, list, status, dj] = await Promise.all([getBtConfig(), fetchJSON('/api/backtest/list'), fetchJSON('/api/backtest/status'), fetchJSON('/api/data/jobs')]);
   if(!cfg){ el.innerHTML='<div class="callout" style="color:var(--bad)">Backtest servisine ulaşılamadı (/api/backtest/config). Bot şu an çalışmıyor olabilir.</div>'; return; }
   const runs=(list||[]).slice().sort((a,b)=>b.created_ms-a.created_ms);
   const busy = status && ['QUEUED','LOADING_DATA','RUNNING'].includes(status.state);
@@ -4877,6 +4912,7 @@ async function renderBtDashReal(){
       '<p class="mut" style="font-size:11.5px;margin-top:6px">'+(status.message||'')+'</p>'+
     '</div>';
   }
+  html += nmDataJobsHtml(dj);
   html += '<div class="grid4">'+
     '<div class="card"><div class="lbl">Kayıtlı koşu</div><div class="val">'+runs.length+'</div><div class="ctx">sunucu en fazla son N kaydı tutar</div></div>'+
     '<div class="card"><div class="lbl">Bütünlük OK</div><div class="val">'+ok+'</div><div class="ctx">'+(runs.length-ok)+' INCONSISTENT/LEGACY</div></div>'+

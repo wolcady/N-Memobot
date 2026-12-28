@@ -76,3 +76,31 @@ def test_windows_baslatma_wsl_kurulumuna_bakiyor():
 
     bek = (sc / "N_MEMOBOT_BEKCI.bat").read_text(encoding="utf-8")
     assert "N_MEMOBOT_WSL_BASLAT.bat" in bek                           # Windows .venv yoksa WSL'e yönlendirir
+
+
+def test_is_sh_val_komutu_dogrulamalari():
+    """is.sh val: olgunluk kapılarının DSR/PBO ölçütünü dolduran optimizasyon koşusu (28.12).
+
+    Elle systemd-run yazmak gerekmesin; tarih sırası ve deneme sayısı koşu başlamadan doğrulansın."""
+    import subprocess
+    sh = ["bash", "tools/wsl/is.sh"]
+
+    def ko(*a):
+        return subprocess.run(sh + list(a), capture_output=True, text=True)
+
+    r = ko("val")
+    assert r.returncode == 2 and "STRATEJI|hepsi" in r.stdout and "OOS_BASI" in r.stdout
+    r = ko("val", "S20", "2026-10-01", "2024-01-01", "2026-12-27")       # ters sıra
+    assert r.returncode == 2 and "BASLANGIC < OOS_BASI < BITIS" in r.stdout
+    r = ko("val", "S20", "2024-01-01", "2026-10-01", "27-12-2026")       # biçim
+    assert r.returncode == 2 and "YYYY-MM-DD" in r.stdout
+    r = ko("val", "S20", "2024-01-01", "2026-10-01", "2026-12-27", "0")  # deneme
+    assert r.returncode == 2 and "pozitif tam sayı" in r.stdout
+
+    src = Path("tools/wsl/is.sh").read_text(encoding="utf-8")
+    assert "nmemobot-val" in src and "--oos" in src
+    assert 'aktif val && ' not in src and "val zaten koşuyor" in src     # koşan işin üstüne yazmaz
+    assert "GROUP_SIDS" in src                                          # grup stratejileri 'hepsi'ye girmez
+    assert "ayar yazılmaz" in src                                       # N5-05: uygulama onayla
+    for i in ("durum)", "bekci gecmis katalog backtest val"):
+        assert i in src

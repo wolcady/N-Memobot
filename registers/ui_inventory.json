@@ -1,9 +1,9 @@
 {
  "meta": {
-  "generated_utc": "2026-12-27T22:43:33+00:00",
+  "generated_utc": "2026-12-28T05:31:53+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 588
+   "GERÇEK": 593
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -999,10 +999,28 @@
    "source": "/api/backtest/config|list|status|result"
   },
   {
+   "id": "backtest-dash/button/Başlat",
+   "screen": "backtest-dash",
+   "kind": "button",
+   "label": "Başlat",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
    "id": "backtest-dash/button/Detay →",
    "screen": "backtest-dash",
    "kind": "button",
    "label": "Detay →",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/button/Durdur",
+   "screen": "backtest-dash",
+   "kind": "button",
+   "label": "Durdur",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/backtest/config|list|status|result"
@@ -1039,6 +1057,24 @@
    "screen": "backtest-dash",
    "kind": "card",
    "label": "Durum",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/card/Geçmiş veri indirme",
+   "screen": "backtest-dash",
+   "kind": "card",
+   "label": "Geçmiş veri indirme",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/card/Katalog kurulumu",
+   "screen": "backtest-dash",
+   "kind": "card",
+   "label": "Katalog kurulumu",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/backtest/config|list|status|result"
@@ -1093,6 +1129,15 @@
    "screen": "backtest-dash",
    "kind": "panel",
    "label": "GEÇMİŞ BACKTEST KAYITLARI",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/backtest/config|list|status|result"
+  },
+  {
+   "id": "backtest-dash/panel/VERİ İŞLERİ",
+   "screen": "backtest-dash",
+   "kind": "panel",
+   "label": "VERİ İŞLERİ",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/backtest/config|list|status|result"

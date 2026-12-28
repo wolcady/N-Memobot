@@ -971,13 +971,38 @@ class Api:
     def _bt_dir(self) -> Path:
         return self.d / "reports" / "backtest"
 
+    @staticmethod
+    def _job_pid(d: Path, pid: int, mod: str) -> None:
+        """Koşan işin PID'ini yaz: arayüz yeniden başlasa da işin yaşayıp yaşamadığı tahminle değil, bakarak bilinsin."""
+        try:
+            (Path(d) / "_ui_pid.json").write_text(json.dumps({"pid": pid, "mod": mod, "at_ms": now_ms()}),
+                                                  encoding="utf-8")
+        except OSError:
+            pass                                      # PID yazılamazsa durum eski yoldan (yaş) değerlendirilir
+
+    def _job_alive(self, d: Path, mod: str) -> bool | None:
+        """True/False: süreç yaşıyor/ölmüş. None: bilinmiyor (PID dosyası yok ya da okunamadı)."""
+        v = self._json(Path(d) / "_ui_pid.json")
+        pid = (v or {}).get("pid")
+        if not pid or (v or {}).get("mod") != mod:
+            return None
+        try:                                          # PID geri dönüşümüne karşı komut satırını da doğrula
+            cl = Path(f"/proc/{int(pid)}/cmdline").read_bytes()
+        except (OSError, ValueError):
+            return False if sys.platform != "win32" else None
+        return mod.encode() in cl
+
     def bt_status(self, q):
         v = self._json(self._bt_dir() / "_ui_status.json")
         if not v:
             return {"state": "IDLE", "progress": None, "message": "boşta"}
-        if v.get("state") in ("QUEUED", "LOADING_DATA", "RUNNING") and self.bt_proc is None and \
-                (self._age_s(self._bt_dir() / "_ui_status.json") or 0) > 6 * 3600:
-            return {**v, "state": "ERROR", "error": "iş yarıda kalmış (UI yeniden başlatıldı)"}
+        if v.get("state") in ("QUEUED", "LOADING_DATA", "RUNNING"):
+            alive = self._job_alive(self._bt_dir(), "bt_job")
+            if alive is False:
+                return {**v, "state": "ERROR", "error": "iş yarıda kaldı (süreç artık çalışmıyor)"}
+            if alive is None and self.bt_proc is None and \
+                    (self._age_s(self._bt_dir() / "_ui_status.json") or 0) > 6 * 3600:
+                return {**v, "state": "ERROR", "error": "iş yarıda kalmış (UI yeniden başlatıldı)"}
         return v
 
     def bt_list(self, q):
@@ -1171,6 +1196,94 @@ class Api:
             raise ApiError(409, str(e)) from None
         self._audit({"action": "binance_key_saved", "masked": info.get("masked_key"), "local": local})
         return {"ok": True, "masked": info.get("masked_key"), "note": "bot yeniden başlatılınca kullanılır"}
+
+    # ======================================================= Uzun veri işleri (geçmiş indirme, katalog) — UI'dan
+    # Bu işler systemd kullanıcı servisidir (uzun sürer, bot güncellemesinden etkilenmez). Başlatma/durdurma
+    # tools/wsl/is.sh üzerinden yapılır: çakışma kontrolleri orada, ikinci bir iş başlatıcı kurulmaz.
+    DATA_JOBS = {"gecmis": {"unit": "nmemobot-gecmis", "label": "Geçmiş veri indirme",
+                            "note": "Binance Public Data; kaldığı yerden devam eder"},
+                 "katalog": {"unit": "nmemobot-katalog", "label": "Katalog kurulumu",
+                             "note": "indirilen zip'lerden Parquet kataloğu; backtest bunu okur"}}
+
+    def _unit_active(self, unit: str) -> bool | None:
+        """systemd birimi koşuyor mu. None: bu kurulumda systemd yok (Windows) ya da sorulamadı."""
+        if sys.platform == "win32":
+            return None
+        try:
+            r = subprocess.run(["systemctl", "--user", "is-active", f"{unit}.service"],
+                               capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return r.stdout.strip() == "active"
+
+    def _log_tail(self, name: str, n: int = 12) -> list[str]:
+        f = self.d / "logs" / f"{name}.log"
+        try:
+            return [x.rstrip() for x in f.read_text(encoding="utf-8", errors="replace").splitlines()[-n:]]
+        except OSError:
+            return []
+
+    def data_jobs(self, q):
+        """Geçmiş indirme ve katalog işlerinin durumu: koşuyor mu, günlüğün sonu, son özet."""
+        out = {}
+        for k, m in self.DATA_JOBS.items():
+            act = self._unit_active(m["unit"])
+            out[k] = {"label": m["label"], "note": m["note"], "unit": m["unit"],
+                      "state": "UNKNOWN" if act is None else ("RUNNING" if act else "IDLE"),
+                      "log_tail": self._log_tail(k)}
+            if act is None:
+                out[k]["why"] = "systemd kullanıcı servisi bu kurulumda sorulamadı"
+        man = self.d / "archive" / "manifest.jsonl"
+        try:                                              # indirme ilerlemesi: dosya sayısı ve son kayıt
+            lines = man.read_text(encoding="utf-8", errors="replace").splitlines()
+            out["gecmis"]["files"] = len(lines)
+            out["gecmis"]["last"] = json.loads(lines[-1]) if lines else None
+        except (OSError, ValueError):
+            out["gecmis"]["files"] = None                 # eksik veri sıfır sayılmaz
+        return out
+
+    def data_jobs_start(self, b, local):
+        """Veri işini başlatır (GERÇEK). Yalnız yerelden, onayla; serbest komut yok — yalnız tanımlı iki iş."""
+        if not local:
+            raise ApiError(403, "veri işleri yalnız bu bilgisayardan (127.0.0.1) başlatılabilir")
+        if b.get("confirm") is not True:
+            raise ApiError(400, "confirm:true gerekli")
+        job = str(b.get("job") or "")
+        if job not in self.DATA_JOBS:
+            raise ApiError(400, f"iş bilinmiyor: {', '.join(self.DATA_JOBS)}")
+        if self._unit_active(self.DATA_JOBS[job]["unit"]):
+            raise ApiError(409, f"{self.DATA_JOBS[job]['label']} zaten koşuyor")
+        root = self.cfg.get("repo_root")
+        if not root:
+            raise ApiError(503, "depo kökü bilinmiyor: iş arayüzden başlatılamıyor")
+        try:
+            r = subprocess.run(["bash", "tools/wsl/is.sh", job], cwd=root, capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise ApiError(503, f"iş başlatılamadı: {type(e).__name__}") from e
+        ok = r.returncode == 0
+        self._audit({"action": "data_job_start", "job": job, "rc": r.returncode, "local": local})
+        if not ok:
+            raise ApiError(409, (r.stdout.strip() or r.stderr.strip() or "iş başlatılamadı").splitlines()[0])
+        return {"ok": True, "job": job, "message": r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "başladı"}
+
+    def data_jobs_stop(self, b, local):
+        """Veri işini durdurur (GERÇEK). İndirme kaldığı yerden devam eder; katalog baştan başlar."""
+        if not local:
+            raise ApiError(403, "veri işleri yalnız bu bilgisayardan (127.0.0.1) durdurulabilir")
+        if b.get("confirm") is not True:
+            raise ApiError(400, "confirm:true gerekli")
+        job = str(b.get("job") or "")
+        if job not in self.DATA_JOBS:
+            raise ApiError(400, f"iş bilinmiyor: {', '.join(self.DATA_JOBS)}")
+        try:
+            r = subprocess.run(["systemctl", "--user", "stop", f"{self.DATA_JOBS[job]['unit']}.service"],
+                               capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise ApiError(503, f"iş durdurulamadı: {type(e).__name__}") from e
+        self._audit({"action": "data_job_stop", "job": job, "rc": r.returncode, "local": local})
+        if r.returncode != 0:
+            raise ApiError(409, (r.stderr.strip() or "iş durdurulamadı").splitlines()[0])
+        return {"ok": True, "job": job, "message": f"{self.DATA_JOBS[job]['label']} durduruldu"}
 
     def _audit(self, rec: dict) -> None:
         p = self.d / "ui" / "audit.jsonl"
@@ -1538,8 +1651,11 @@ class Api:
         kw = {}
         if sys.platform == "win32":
             kw["creationflags"] = 0x00004000          # BELOW_NORMAL_PRIORITY_CLASS (MQTP_DONANIM kural 1)
+        else:
+            kw["start_new_session"] = True            # bekçi botu güncelleyince koşu ölmesin (uzun işler saatler sürer)
         self.bt_proc = subprocess.Popen([self.cfg["python"], "-m", "nmemobot.api.bt_job", str(jf)],
                                         cwd=self.cfg.get("repo_root") or None, **kw)
+        self._job_pid(self._bt_dir(), self.bt_proc.pid, "bt_job")
         self._audit({"action": "backtest_run", "job": job, "local": local})
         return 202, {"ok": True, "id": rid}
 
@@ -1671,13 +1787,19 @@ class Api:
                 "baseline": r.get("baseline"), "holdout": r.get("holdout"), "gates": r.get("gates"),
                 "maturity": r.get("maturity"), "file": r.get("file")}
         job = self._json(self.d / "tuning" / "_ui_status.json") or {"state": "IDLE"}
+        if job.get("state") in ("QUEUED", "RUNNING") and self._job_alive(self.d / "tuning", "opt_job") is False:
+            job = {**job, "state": "ERROR", "error": "iş yarıda kaldı (süreç artık çalışmıyor)"}
         return {**tu.status_view(), "gate_limits": G.LIMITS, "latest": latest, "job": job,
                 "history": tu.history_view()}
 
     def tuning_run(self, b, local):
         st = (self._json(self.d / "tuning" / "_ui_status.json") or {}).get("state")
-        if st in ("QUEUED", "RUNNING") and getattr(self, "opt_proc", None) is not None and self.opt_proc.poll() is None:
-            raise ApiError(409, "bir optimizasyon zaten çalışıyor")
+        if st in ("QUEUED", "RUNNING"):
+            p = getattr(self, "opt_proc", None)
+            # Süreç kendi oturumunda koştuğu için arayüz yeniden başlasa da yaşar: elimizde nesne yoksa PID'e bakarız,
+            # yoksa iki optimizasyon aynı anda koşup aynı dosyalara yazar.
+            if (p is not None and p.poll() is None) or self._job_alive(self.d / "tuning", "opt_job"):
+                raise ApiError(409, "bir optimizasyon zaten çalışıyor")
         errs = []
         for k in ("start", "oos", "end"):
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(b.get(k) or "")):
@@ -1701,9 +1823,10 @@ class Api:
         jf.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
         (d / "_ui_status.json").write_text(json.dumps({"state": "QUEUED", "strategy": b["strategy"], "message": "kuyrukta"}),
                                            encoding="utf-8")
-        kw = {"creationflags": 0x00004000} if sys.platform == "win32" else {}
+        kw = {"creationflags": 0x00004000} if sys.platform == "win32" else {"start_new_session": True}
         self.opt_proc = subprocess.Popen([self.cfg["python"], "-m", "nmemobot.api.opt_job", str(jf)],
                                          cwd=self.cfg.get("repo_root") or None, **kw)
+        self._job_pid(d, self.opt_proc.pid, "opt_job")
         self._audit({"action": "tuning_run", "job": job, "local": local})
         return 202, {"ok": True}
 
@@ -1905,7 +2028,7 @@ GET_ROUTES = {
     "/api/backtest/result": Api.bt_result, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
     "/api/news/summary": Api.news_summary, "/api/news/sources": Api.news_sources, "/api/news/window-perf": Api.news_window_perf,
-    "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status,
+    "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status, "/api/data/jobs": Api.data_jobs,
     "/api/notify": Api.notify_view, "/api/quant": Api.quant, "/api/drift": Api.drift_view, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item, "/api/reports/chatgpt": Api.report_chatgpt,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }
@@ -1914,7 +2037,8 @@ POST_ROUTES = {
     "/api/risk/reset-lock": Api.reset_lock, "/api/risk/limits/preview": Api.limits_preview,
     "/api/risk/limits": Api.limits_save, "/api/risk/policy": Api.risk_policy_save,
     "/api/risk/shadow": Api.risk_shadow_save, "/api/control/shutdown": Api.shutdown,
-    "/api/strategies/bulk": Api.strategies_bulk, "/api/strategies/allowed": Api.allowed_save, "/api/risk/entry-guards": Api.guards_save,
+    "/api/strategies/bulk": Api.strategies_bulk, "/api/strategies/allowed": Api.allowed_save,
+    "/api/data/jobs/start": Api.data_jobs_start, "/api/data/jobs/stop": Api.data_jobs_stop, "/api/risk/entry-guards": Api.guards_save,
     "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,
     "/api/news/gate": Api.news_gate_save, "/api/news/sources": Api.news_sources_save, "/api/tuning/run": Api.tuning_run, "/api/tuning/approve": Api.tuning_approve,
     "/api/tuning/reject": Api.tuning_reject, "/api/tuning/rollback": Api.tuning_rollback,
