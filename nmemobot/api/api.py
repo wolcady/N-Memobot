@@ -1572,6 +1572,16 @@ class Api:
             raise ApiError(409, (r.stderr.strip() or "başlatılamadı").splitlines()[0])
         return {"ok": True, "note": "bekçi başlatıldı; bot ve veri parçaları ~20 sn içinde açılır"}
 
+    def strategy_perf(self, q):
+        """Strateji performans kartları: her ayar sürümü ayrı grup (salt okuma)."""
+        try:
+            kartlar = _lazy("nmemobot.reports.strategy_perf", "kartlar")
+            sk = (self._json(self.d / "coordinator" / "scorebook.json") or {})
+            return kartlar(self.d, self.closed_trades(), skorlar={k: v for k, v in sk.items() if k != "_meta"})
+        except Exception as e:                      # noqa: BLE001
+            return {"sema": "strateji_performansi-1", "stratejiler": {},
+                    "hata": f"kartlar hesaplanamadı: {type(e).__name__}"}
+
     def protection_latency(self, q):
         """Koruma gecikmesi: giriş dolumundan aktif stopa (salt okuma). Kontrol sayfasında gösterilir."""
         gun = max(1, min(90, int(q.get("days") or 7)))
@@ -2152,7 +2162,7 @@ GET_ROUTES = {
     "/api/backtest/result": Api.bt_result, "/api/backtest/proof": Api.bt_proof, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
     "/api/news/summary": Api.news_summary, "/api/news/sources": Api.news_sources, "/api/news/window-perf": Api.news_window_perf,
-    "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status, "/api/data/jobs": Api.data_jobs, "/api/control/bot-state": Api.bot_state, "/api/protection-latency": Api.protection_latency,
+    "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status, "/api/data/jobs": Api.data_jobs, "/api/control/bot-state": Api.bot_state, "/api/protection-latency": Api.protection_latency, "/api/strategies/perf": Api.strategy_perf,
     "/api/notify": Api.notify_view, "/api/quant": Api.quant, "/api/drift": Api.drift_view, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item, "/api/reports/chatgpt": Api.report_chatgpt,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }

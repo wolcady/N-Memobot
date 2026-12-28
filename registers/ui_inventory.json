@@ -1,9 +1,9 @@
 {
  "meta": {
-  "generated_utc": "2026-12-28T10:37:36+00:00",
+  "generated_utc": "2026-12-28T10:51:25+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 599
+   "GERÇEK": 600
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -4774,6 +4774,15 @@
    "screen": "strat-teknik",
    "kind": "panel",
    "label": "detay › GÜVEN SKORU & UYARLANABİLİR REJİM",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/strategies, POST /api/strategies/*"
+  },
+  {
+   "id": "strat-teknik/panel/detay › PERFORMANS · AYAR SÜRÜMLERİ",
+   "screen": "strat-teknik",
+   "kind": "panel",
+   "label": "detay › PERFORMANS · AYAR SÜRÜMLERİ",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/strategies, POST /api/strategies/*"

@@ -433,3 +433,34 @@ def test_koruma_gecikmesi_kontrol_sayfasinda(env):
     assert "korumasız kapanış" in t and "strateji sonucu değil" in t
     assert not errs, errs[:3]
     page.close()
+
+
+def test_performans_ayar_surumlerine_gore(env):
+    """Strateji kartında performans ayar sürümlerine göre gruplu; örneklem altında 'hazır' denmez (28.12)."""
+    url, browser, d = env
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(500)
+    assert page.evaluate("typeof nmPerfKartRender") == "function"
+    page.evaluate("""document.body.insertAdjacentHTML('beforeend','<div id="nmPerfKart_S20"></div>')""")
+    page.evaluate("""window.fetchJSON = async () => ({min_orneklem:20, stratejiler:{S20:{
+        islem:52, puanlanabilir:50, disarida_birakilan:2, disarida_neden:'riski bilinmeyen işlem: ortalamaya girmez',
+        surum_sayisi:2,
+        surumler:{v1:{n:25,hit_pct:12.0,net_usdt:-125.0,pf:0.3,avg_r:-0.5,hazir:true,gereken_islem:0,not:null},
+                  bilinmiyor:{n:7,hit_pct:57.1,net_usdt:14.0,pf:1.8,avg_r:0.2,hazir:false,gereken_islem:13,
+                              not:'ayar sürümü kayıtlı değil'}},
+        toplam:{n:50,net_usdt:-111.0},
+        puan:{durum:'OK',rated_cift:1,toplam_cift:2,en_iyi:['S20|BTCUSDT',71.5],kaynak:'coordinator/scoring (0-100, kazanma olasılığı DEĞİL)'}}}})""")
+    page.evaluate("nmPerfKartRender('S20')")
+    page.wait_for_function("document.querySelector('#nmPerfKart_S20').innerText.includes('AYAR SÜRÜMLERİ')", timeout=5000)
+    t = page.inner_text("#nmPerfKart_S20")
+    assert "v1" in t and "bilinmiyor" in t                       # sürümler ayrı satır
+    assert "-125" in t and "14" in t
+    assert "hazır" in t and "13 işlem daha" in t                 # örneklem altı: hazır denmiyor
+    assert "ortalamaya girmez" in t                              # dışarıda bırakılan işlemler
+    assert "olasılığı DEĞİL" in t
+    assert not errs, errs[:3]
+    page.close()

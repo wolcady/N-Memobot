@@ -2,18 +2,18 @@
  "amac": "N8-04/N9-07: eski repo arşivlenmeden önce taşınan dosyaların kaynak dökümü",
  "kural": "Eski repo yalnız okunur kaynaktır ve SİLİNMEZ; wolcady/Memobot-Hisse'ye dokunulmaz.",
  "uretim": "python tools/kaynak_dokumu.py (elle düzenlenmez)",
- "n_memobot_head": "625f50d",
+ "n_memobot_head": "0f02cdb",
  "ozet": {
-  "dosya": 53,
+  "dosya": 54,
   "repolar": {
-   "wolcady/Memobot": 53
+   "wolcady/Memobot": 54
   },
   "kaynak_commitler": {
-   "4513deb": 52,
+   "4513deb": 53,
    "4513deb0816474dc1f30ed6af21dc878b85a32be": 1
   },
   "turler": {
-   "SADELEŞTİRİLDİ": 4,
+   "SADELEŞTİRİLDİ": 5,
    "TAŞI": 47,
    "UYARLANDI": 1,
    "YENİ": 1
@@ -124,6 +124,13 @@
    "commit": "4513deb",
    "tur": "SADELEŞTİRİLDİ",
    "not": null
+  },
+  "nmemobot/reports/strategy_perf.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "memobot/strategy_perf.py",
+   "commit": "4513deb",
+   "tur": "SADELEŞTİRİLDİ",
+   "not": "SADELEŞTİRİLDİ; \"strateji başına kart, ayar sürümü\n# ayrı grup, örneklem altında skor HAZIR sayılmaz\" kuralları aynı. Eski sürümün kendi puan formülleri\n# (trade_score = 50+25R, geometrik ortalama küçültmesi"
   },
   "nmemobot/research/cloud/crypto.py": {
    "repo": "wolcady/Memobot",

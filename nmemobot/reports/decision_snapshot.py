@@ -19,6 +19,7 @@ Donan bağlam — sonradan kurtarılamayacak olanlar:
   * koordinatör kararı ve gerekçe kodları
   * risk kararı: miktar, bağlayıcı sınır, planlanan risk, özsermaye, haber kapısı durumu
   * giriş planı: referans fiyat, stop, hedef, zaman dilimi
+  * ayar sürümü (config_version): ayar değişince performans eski sonuçlarla havuzlanmasın diye
 
 Kâr olasılığı ÜRETİLMEZ: kalibre edilmiş bir model yok, bu yüzden alan "NOT_CALIBRATED" kalır.
 """
@@ -78,8 +79,17 @@ def build(data_dir, *, symbol: str, side: str, source: str, at_ms: int, plan: di
             rakipler[sid] = {k: r.get(k) for k in ("result", "timeframe", "reason_codes", "status")}
     koord = next((r for r in reversed(kararlar) if r.get("s") == symbol), None)
 
+    cv = None                                          # ayar sürümü: performans kartı sürümleri ayrı gruplar
+    try:
+        from nmemobot.coordinator.scoring import config_version
+        ss = json.loads((d / "settings" / "strategies.json").read_text(encoding="utf-8"))
+        entry = (ss.get("strategies") or {}).get(source)
+        cv = config_version(entry) if entry else None
+    except (OSError, ValueError, ImportError, KeyError, TypeError):
+        cv = None                                      # okunamazsa uydurulmaz: None kalır
+
     kayit = {
-        "sema": SEMA, "symbol": symbol, "at_ms": at_ms,
+        "sema": SEMA, "symbol": symbol, "at_ms": at_ms, "config_version": cv,
         "at_utc": datetime.fromtimestamp(at_ms / 1000, tz=timezone.utc).isoformat(timespec="milliseconds"),
         "not": "karar anındaki değiştirilemez kayıt; sonradan güncellenmez, kapanış sonucu eklenmez",
         "karar": {"yon": side, "strateji": source, "zaman_dilimi": plan.get("timeframe"),
