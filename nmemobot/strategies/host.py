@@ -199,7 +199,11 @@ class StrategyHost(Actor):
         # 4 sayfa OI), 15 dakikada bir hepsi baştan çekiliyor: bot 10 dakikada bir HUNG/CRASHED oldu.
         # İzin verilmeyen strateji zaten emir açamaz; bağlamı olmaması kararı değiştirmez.
         if self.config.market_context and want:
-            hedef = {sym for (sid, sym) in want if sid in allowed or sid == "S08_FUNDING_OI"}
+            # DİKKAT: allowed is None demek "HEPSİ İZİNLİ" (read_allowed sözleşmesi), boş liste demek değil.
+            # 28.12.2026: burada `sid in allowed` yazılmıştı ve kullanıcı arayüzden tüm stratejileri açınca
+            # (dosyaya allowed: null yazılır) StrategyHost START'ta TypeError ile çöktü, bot hiç açılamadı.
+            hedef = {sym for (sid, sym) in want
+                     if allowed is None or sid in allowed or sid == "S08_FUNDING_OI"}
             if len(hedef) > MARKET_CTX_MAX:
                 atlanan = sorted(hedef)[MARKET_CTX_MAX:]
                 hedef = set(sorted(hedef)[:MARKET_CTX_MAX])

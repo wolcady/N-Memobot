@@ -291,3 +291,35 @@ def test_isinma_istegi_sembol_basina_tek():
     assert isinma["BTCUSDT"] == 200                    # en uzun ısınma kazanır: kısa olanlar fazlasını alır
     assert isinma["ETHUSDT"] == 80
     assert sum(isinma.values()) < sum(want.values())   # toplam istenen mum azalır, kimse eksik almaz
+
+
+def test_izin_listesi_none_hepsi_izinli_demektir():
+    """allowed=None "HEPSİ İZİNLİ" demek; boş liste demek DEĞİL.
+
+    28.12.2026: funding/OI hedefi `sid in allowed` ile süzülüyordu. Kullanıcı arayüzden tüm stratejileri açınca
+    dosyaya `allowed: null` yazıldı, read_allowed None döndü ve StrategyHost START'ta
+    `TypeError: argument of type 'NoneType' is not iterable` ile çöktü — bot hiç açılamadı.
+    """
+    import json as _j
+    import tempfile
+    from pathlib import Path as _P
+
+    from nmemobot.strategies.host import read_allowed
+
+    with tempfile.TemporaryDirectory() as d:
+        (_P(d) / "settings").mkdir(parents=True)
+        (_P(d) / "settings" / "strategies_allowed.json").write_text(_j.dumps({"allowed": None}), encoding="utf-8")
+        allowed, src = read_allowed(d, ("S20_SUPERTREND",))
+        assert allowed is None and "hepsi" in src                 # sözleşme: None = hepsi izinli
+
+        want = {("S20_SUPERTREND", "BTCUSDT"), ("S03_FVG", "ETHUSDT")}
+        hedef = {sym for (sid, sym) in want
+                 if allowed is None or sid in allowed or sid == "S08_FUNDING_OI"}
+        assert hedef == {"BTCUSDT", "ETHUSDT"}                    # çökmez ve hepsini kapsar
+
+        (_P(d) / "settings" / "strategies_allowed.json").write_text(_j.dumps({"allowed": []}), encoding="utf-8")
+        bos, _ = read_allowed(d, None)
+        assert bos == ()                                          # boş liste: hiçbiri izinli değil
+        hedef2 = {sym for (sid, sym) in want
+                  if bos is None or sid in bos or sid == "S08_FUNDING_OI"}
+        assert hedef2 == set()                                    # None ile boş liste karıştırılmaz
