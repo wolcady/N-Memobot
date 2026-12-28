@@ -647,7 +647,8 @@
     "id": "N8-04",
     "task": "Eski repo arşiv",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (kaynak dökümü)",
+    "result": "registers/N_PORT_REGISTER.json: eski repodan taşınan 49 dosya, kaynak yolu ve commit'i (wolcady/Memobot @ 4513deb). Üretici tools/kaynak_dokumu.py; --kontrol süitte koşuyor. Eski repo silinmez, arşivleme GitHub'da kullanıcıda; Memobot-Hisse'ye dokunulmadı."
    }
   ],
   "N9": [
@@ -700,7 +701,8 @@
     "id": "N9-07",
     "task": "Eski repo arşiv (silinmez); Memobot-Hisse'ye dokunulmaz",
     "kind": "YENİ",
-    "status": "BEKLİYOR"
+    "status": "TAMAM (kaynak dökümü)",
+    "result": "registers/N_PORT_REGISTER.json: eski repodan taşınan 49 dosya, kaynak yolu ve commit'i (wolcady/Memobot @ 4513deb). Üretici tools/kaynak_dokumu.py; --kontrol süitte koşuyor. Eski repo silinmez, arşivleme GitHub'da kullanıcıda; Memobot-Hisse'ye dokunulmadı."
    },
    {
     "id": "N9-08",

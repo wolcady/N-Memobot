@@ -4,7 +4,9 @@ Amaç yarın strateji eklerken 'nereye bakacağım' sorusunun cevabının doğru
 """
 from __future__ import annotations
 
+import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -117,3 +119,21 @@ def test_ui_servisi_kurulumda_ve_bekciden_bagimsiz():
     sup = Path("nmemobot/core/supervisor.py").read_text(encoding="utf-8")
     assert "def restart_external_ui" in sup and "try-restart" in sup   # güncelleme sonrası arayüz de yenilenir
     assert "ui_listening" in sup                                      # portu dinleyen varsa ikinci arayüz açılmaz
+
+
+def test_kaynak_dokumu_guncel():
+    """N8-04/N9-07: eski repodan taşınan her dosya kayıtta olmalı (eski repo arşivlenmeden önce tek döküm).
+
+    Yeni bir dosya 'Kaynak: <repo> ... @ <commit>' başlığıyla taşındığında bu test kırmızı yanar:
+    `python tools/kaynak_dokumu.py` ile kayıt tazelenir."""
+    import subprocess
+    r = subprocess.run([sys.executable, "tools/kaynak_dokumu.py", "--kontrol"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+    kayit = json.loads(Path("registers/N_PORT_REGISTER.json").read_text(encoding="utf-8"))
+    assert kayit["ozet"]["dosya"] >= 49 and set(kayit["ozet"]["repolar"]) == {"wolcady/Memobot"}
+    assert "Memobot-Hisse" in kayit["kural"] and "SİLİNMEZ" in kayit["kural"]
+    assert kayit["ozet"]["turler"].get("BELİRSİZ") is None          # her dosyanın taşıma türü belli
+    for yol, v in kayit["dosyalar"].items():
+        assert v["commit"].startswith("4513deb"), yol              # tek kaynak sürüm
+        assert v["tur"] in ("TAŞI", "UYARLANDI", "YENİ", "HAZIR"), (yol, v["tur"])

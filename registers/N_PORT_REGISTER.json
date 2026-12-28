@@ -1,0 +1,366 @@
+{
+ "amac": "N8-04/N9-07: eski repo arşivlenmeden önce taşınan dosyaların kaynak dökümü",
+ "kural": "Eski repo yalnız okunur kaynaktır ve SİLİNMEZ; wolcady/Memobot-Hisse'ye dokunulmaz.",
+ "uretim": "python tools/kaynak_dokumu.py (elle düzenlenmez)",
+ "n_memobot_head": "9744a4e",
+ "ozet": {
+  "dosya": 49,
+  "repolar": {
+   "wolcady/Memobot": 49
+  },
+  "kaynak_commitler": {
+   "4513deb": 48,
+   "4513deb0816474dc1f30ed6af21dc878b85a32be": 1
+  },
+  "turler": {
+   "TAŞI": 47,
+   "UYARLANDI": 1,
+   "YENİ": 1
+  }
+ },
+ "dosyalar": {
+  "nmemobot/coordinator/coordinator.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "coordinator/agent.py (decide_pure, TEXT) + coordinator/policy.py (FIELDS, validate)",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI, mantık aynı"
+  },
+  "nmemobot/coordinator/scoring.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "coordinator/scoring.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolu"
+  },
+  "nmemobot/core/bekci.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "tools/bekci.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; modül yolu uyarlandı"
+  },
+  "nmemobot/core/secret_store.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "binance_link/secret_store.py",
+   "commit": "4513deb0816474dc1f30ed6af21dc878b85a32be",
+   "tur": "TAŞI",
+   "not": "TAŞI"
+  },
+  "nmemobot/core/supervisor.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "tools/supervisor.py + tools/bekci.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI"
+  },
+  "nmemobot/data/history.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "data_agent/bulk.py + data_agent/archive.py (planlama, checksum, http)",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI"
+  },
+  "nmemobot/data/universe.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "memobot/market.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "build_universe + archive_universe, TAŞI"
+  },
+  "nmemobot/execution/groups.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "execution_agent/group_engine.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "güvenlik kuralları TAŞI; borsa çağrıları Nautilus"
+  },
+  "nmemobot/news/policy.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/policy.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; mantık aynı"
+  },
+  "nmemobot/notify/service.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "notify/service.py + messages.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "kurallar TAŞI; kaynak N-Memobot dosyaları"
+  },
+  "nmemobot/notify/telegram.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "notify/telegram.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; sendPhoto/multipart çıkarıldı - grafik N7 sonrası"
+  },
+  "nmemobot/reports/report_n1.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "tools/data001_report.py",
+   "commit": "4513deb",
+   "tur": "YENİ",
+   "not": null
+  },
+  "nmemobot/research/cloud/crypto.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "tools/cloud_crypto.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; ortam değişkeni NMEMOBOT_RESULT_KEY, AAD nmemobot:"
+  },
+  "nmemobot/research/cloud/job.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "tools/cloud_optimize.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "akış TAŞI"
+  },
+  "nmemobot/research/cloud/sync.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "memobot/cloud_sync.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI"
+  },
+  "nmemobot/research/optimize/gates.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "optimizer/gates.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI"
+  },
+  "nmemobot/research/optimize/perf.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "optimizer/perf.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları"
+  },
+  "nmemobot/research/optimize/runner.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "optimizer/runner.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "akış TAŞI; eski run_one yerine canlıyla aynı kod"
+  },
+  "nmemobot/research/optimize/space.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "optimizer/space.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları"
+  },
+  "nmemobot/research/optimize/study.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "optimizer/study.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları"
+  },
+  "nmemobot/research/optimize/tuner.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "memobot/tuner.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI"
+  },
+  "nmemobot/research/optimize/validate.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "optimizer/validate.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları"
+  },
+  "nmemobot/research/statlib/__init__.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "statlib/__init__.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI, değişiklik yok"
+  },
+  "nmemobot/research/statlib/core.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "statlib/core.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI, değişiklik yok"
+  },
+  "nmemobot/research/statlib/core2.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "statlib/core2.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI, değişiklik yok"
+  },
+  "nmemobot/research/statlib/engine.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "statlib/engine.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI, değişiklik yok"
+  },
+  "nmemobot/research/statlib/registry.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "statlib/registry.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI, değişiklik yok"
+  },
+  "nmemobot/risk/engine.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "risk_agent/manager.py RiskManager.update / evaluate / reserved",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI"
+  },
+  "nmemobot/risk/guards.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "risk_agent/guards.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI, mantık değişmedi"
+  },
+  "nmemobot/risk/limits.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "risk_agent/manager.py (LIMIT_FIELDS, profil dosyası, geçmiş) + data_agent/config.py risk varsayılanları",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI"
+  },
+  "nmemobot/risk/sizing.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "risk_agent/sizing.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; config doğrulaması limits.py'ye taşındı"
+  },
+  "nmemobot/risk/trail_methods.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "risk_agent/trail_methods.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları, mantık aynı"
+  },
+  "nmemobot/risk/trailing.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "risk_agent/trailing.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları, mantık aynı"
+  },
+  "nmemobot/strategies/ind.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/suite/ind.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI, değişiklik yok"
+  },
+  "nmemobot/strategies/leadlag.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/leadlag.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI, değişiklik yok"
+  },
+  "nmemobot/strategies/multileg.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "backtest/multileg_bt.py run_s17 / run_s19 döngü gövdeleri",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI"
+  },
+  "nmemobot/strategies/optfilters.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/suite/optfilters.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları"
+  },
+  "nmemobot/strategies/pairs_s17.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/suite/pairs_s17.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları"
+  },
+  "nmemobot/strategies/runner.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/suite/agent.py _Inst.feed",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; karar grafiği kaydı (chart_spec"
+  },
+  "nmemobot/strategies/s11_host.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "memobot/s11_service.py + strategy_agent/suite/s11.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; model çekirdeği\nnmemobot.strategies.leadlag aynen"
+  },
+  "nmemobot/strategies/s17_19.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/suite/s17_19.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları, mantık aynı"
+  },
+  "nmemobot/strategies/s20_supertrend.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/suite/s20_supertrend.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI, mantık değişmedi"
+  },
+  "nmemobot/strategies/s21_elliott_wave.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/suite/s21_elliott_wave.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları, mantık aynı"
+  },
+  "nmemobot/strategies/smc.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/suite/smc.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları, mantık aynı"
+  },
+  "nmemobot/strategies/structural.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/suite/structural.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları, mantık aynı"
+  },
+  "nmemobot/strategies/suite_strategies.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/suite/strategies.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları ve\ndosya sonundaki S11-S21 importları ayrıldı, mantık değişmedi"
+  },
+  "nmemobot/strategies/tf.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/suite/tf.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI, değişiklik yok"
+  },
+  "nmemobot/strategies/xs_s19.py": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "strategy_agent/suite/xs_s19.py",
+   "commit": "4513deb",
+   "tur": "TAŞI",
+   "not": "TAŞI; yalnız import yolları"
+  },
+  "scripts/N_MEMOBOT_BEKCI.bat": {
+   "repo": "wolcady/Memobot",
+   "kaynak_yol": "MEMOBOT_BEKCI.bat",
+   "commit": "4513deb",
+   "tur": "UYARLANDI",
+   "not": "uyarlandi"
+  }
+ }
+}
