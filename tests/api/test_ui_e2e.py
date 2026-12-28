@@ -282,3 +282,27 @@ def test_veri_isleri_paneli_gercek(env):
     assert "ÖRNEK" not in panel.inner_text()                     # koşmayan iş için sayı uydurulmaz
     assert not errs, errs[:3]
     page.close()
+
+
+def test_yeniden_baslat_dugmesi(env):
+    """Kontrol sayfasında yeniden başlatma: anahtar istemez, bekçiyi kapatmaz; durdurmanın yanında ve ayrı (28.12)."""
+    url, browser, d = env
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    page.on("dialog", lambda dl: dl.dismiss())                  # onay sorusu: gerçekten yeniden başlatma
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(500)
+    page.evaluate("goNav('kontrol')")
+    page.wait_for_function("document.body.innerText.includes('ACİL KONTROLLER')", timeout=10000)
+    yb = page.locator("button", has_text="Botu Yeniden Başlat")
+    assert yb.count() == 1 and yb.first.is_visible()
+    govde = page.inner_text("#kontrolBody")
+    assert "arayüz ve bekçi açık kalır" in govde                # durdurmadan farkı ekranda yazıyor
+    assert "arayüz de kapanır" in govde                         # durdurmanın sonucu da yazıyor
+    assert "N_MEMOBOT_WSL_BASLAT.bat" in govde                  # durdurduktan sonra nasıl açılacağı
+    yb.first.click()                                            # onay reddedilince istek gitmez
+    page.wait_for_timeout(400)
+    assert not errs, errs[:3]
+    page.close()

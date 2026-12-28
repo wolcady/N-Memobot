@@ -1,9 +1,9 @@
 {
  "meta": {
-  "generated_utc": "2026-12-28T05:31:53+00:00",
+  "generated_utc": "2026-12-28T05:49:21+00:00",
   "rule": "UI-KURAL (25.12.2026): her öğe GERÇEK / BEKLİYOR(faz) / KALDIRILDI(onaylı); LIVE öncesi BEKLİYOR/ÖRNEK sıfır",
   "counts": {
-   "GERÇEK": 593
+   "GERÇEK": 594
   },
   "prototype": "wolcady/Memobot ui-v2 @ fde4a57 ui/v2.html"
  },
@@ -2677,6 +2677,15 @@
    "screen": "kontrol",
    "kind": "button",
    "label": "■ Botu Durdur",
+   "status": "GERÇEK",
+   "phase": null,
+   "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"
+  },
+  {
+   "id": "kontrol/button/⟳ Botu Yeniden Başlat",
+   "screen": "kontrol",
+   "kind": "button",
+   "label": "⟳ Botu Yeniden Başlat",
    "status": "GERÇEK",
    "phase": null,
    "source": "/api/health, /api/data/pipeline, /api/scan, /api/coordinator, /api/logs, /api/news/summary, /api/tuning/status, /api/cloud/status, /api/reports, /api/stats/models (rejim SM18/SM28), kill-switch/close/reset-lock/shutdown"

@@ -1,5 +1,6 @@
 """Bekçi akışı: sahte bot + sahte git ile (ağ/süreç yok)."""
 import os
+from pathlib import Path
 
 import pytest
 
@@ -254,3 +255,22 @@ def test_ui_autostart_can_be_disabled(monkeypatch):
         ui = type("U", (), {"autostart": False, "host": "127.0.0.1", "port": 8787})()
     monkeypatch.setattr("nmemobot.core.settings.load_settings", lambda *a, **k: S())
     assert sup.start_ui() is None
+
+
+def test_restart_flag_clears_itself_and_keeps_watchdog(tmp_path, monkeypatch):
+    """YENIDEN bayrağı: bekçi botu yeniden açar ve bayrağı siler (kalırsa bot açılır açılmaz yine kapanırdı)."""
+    from nmemobot.core import supervisor as S
+    monkeypatch.setattr(S, "CONTROL", str(tmp_path))
+    monkeypatch.setattr(S, "STOP_FLAG", str(tmp_path / "durdur.flag"))
+    assert S.USER_RESTART == "YENIDEN" and S.USER_RESTART != S.USER_STOP
+
+    S.write_flag(S.USER_RESTART)
+    assert S.read_flag() == S.USER_RESTART
+    S.clear_flag()
+    assert S.read_flag() is None                       # döngü devam edince bot temiz açılır
+
+    src = Path(S.__file__).read_text(encoding="utf-8")
+    i, j = src.index("if flag == USER_RESTART:"), src.index("if flag == USER_STOP:")
+    assert i < j, "YENIDEN kontrolü KULLANICI'dan önce olmalı"
+    blok = src[i:j]
+    assert "clear_flag()" in blok and "continue" in blok and "return 0" not in blok

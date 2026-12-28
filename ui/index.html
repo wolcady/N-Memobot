@@ -6014,7 +6014,19 @@ function kontrolEmergencyPanel(d){
     '<p class="mut" style="font-size:11px">data/.durdur_token dosyasındaki anahtarı buraya girin (bu bilgisayarda saklanır, hiçbir yere gönderilmez).</p>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="kontrolShutdownTok" type="password" placeholder="durdurma anahtarı" style="flex:1;min-width:180px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel2);color:var(--ink);font:inherit">'+
     '<button class="btn ghost" style="border-color:var(--bad);color:var(--bad)" onclick="kontrolShutdown()">■ Botu Durdur</button></div>'+
+    '<p class="mut" style="font-size:11px;margin:8px 0 0">Durdurunca <b>arayüz de kapanır</b> (bekçi onu da yönetir); geri açmak için Windows\'ta <code>scripts\\N_MEMOBOT_WSL_BASLAT.bat</code> ya da WSL\'de <code>systemctl --user start nmemobot-bekci</code>. Ayar değişikliği için durdurmak yerine <b>yeniden başlat</b> yeter.</p>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">'+
+      '<button class="btn ghost" onclick="kontrolRestart()">⟳ Botu Yeniden Başlat</button>'+
+      '<span class="mut" style="font-size:11px;align-self:center">bot kapanıp ~20 sn içinde yeniden açılır; arayüz ve bekçi açık kalır, pozisyonlar ve borsadaki emirler kapanmaz</span>'+
+    '</div>'+
   '</div>';
+}
+async function kontrolRestart(){
+  if(!confirm('Bot GERÇEKTEN yeniden başlatılsın mı? Veri akışı ~20 sn kesilir. Açık pozisyonlar ve borsadaki stop/hedef emirleri kapanmaz.')) return;
+  const res=await postJSON('/api/control/restart',{confirm:true,by:'ui'});
+  if(!res.ok){ kontrolActionMsg('<div class="callout" style="color:var(--bad)">Yeniden başlatılamadı: '+((res.data&&res.data.error)||('HTTP '+res.status))+'</div>'); return; }
+  kontrolActionMsg('<div class="callout" style="color:var(--good)">'+nmEsc((res.data&&res.data.note)||'Bot yeniden başlıyor.')+'</div>');
+  setTimeout(()=>renderKontrolReal(true),22000);
 }
 
 const KONTROL_NODES=[

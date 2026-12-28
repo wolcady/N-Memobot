@@ -142,3 +142,28 @@ def test_data_jobs_status_does_not_invent_numbers(tmp_path, monkeypatch):
     v = a.data_jobs({})
     assert v["gecmis"]["files"] == 2 and v["gecmis"]["last"]["at_ms"] == 2
     assert v["katalog"]["state"] == "RUNNING" and v["katalog"]["log_tail"] == ["satir1", "satir2"]
+
+
+def test_restart_keeps_watchdog_alive(tmp_path):
+    """Yeniden başlatma: bot kapanır, bekçi açık kalır (arayüz de ayakta). Yalnız yerel + onay; anahtar istemez."""
+    from nmemobot.api.api import Api, ApiError
+    from nmemobot.core import supervisor as S
+    a = Api(str(tmp_path))
+    try:
+        a.restart({"confirm": True}, False)
+        raise AssertionError("uzaktan yeniden başlatılmamalı")
+    except ApiError as e:
+        assert "127.0.0.1" in str(e)
+    try:
+        a.restart({}, True)
+        raise AssertionError("onaysız olmamalı")
+    except ApiError as e:
+        assert "confirm" in str(e)
+
+    r = a.restart({"confirm": True, "by": "ui"}, True)
+    assert r["ok"] and "yeniden açılıyor" in r["note"]
+    bayrak = (tmp_path / "control" / "durdur.flag").read_text(encoding="utf-8")
+    assert bayrak == S.USER_RESTART != S.USER_STOP        # durdurma bayrağından farklı: bekçi kapanmaz
+    import json as _j
+    son = _j.loads((tmp_path / "ui" / "audit.jsonl").read_text(encoding="utf-8").strip().splitlines()[-1])
+    assert son["action"] == "restart" and son["by"] == "ui"

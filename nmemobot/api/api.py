@@ -1475,6 +1475,19 @@ class Api:
         self._audit({"action": "shutdown", "local": local})
         return {"ok": True, "note": "bot 2 sn içinde temiz kapanır; bekçi de kapanır (KULLANICI)"}
 
+    def restart(self, b, local):
+        """Botu yeniden başlatır: bot temiz kapanır, BEKÇİ AÇIK KALIR ve botu ~20 sn içinde yeniden açar.
+        Durdurmadan farkı: arayüz ayakta kalır, anahtar istemez. Açık pozisyonlar ve borsadaki emirler kapanmaz."""
+        if not local:
+            raise ApiError(403, "yeniden başlatma yalnız bu bilgisayardan (127.0.0.1)")
+        if b.get("confirm") is not True:
+            raise ApiError(400, "confirm:true gerekli")
+        cd = self.d / "control"
+        cd.mkdir(parents=True, exist_ok=True)
+        (cd / "durdur.flag").write_text("YENIDEN", encoding="utf-8")       # supervisor.USER_RESTART
+        self._audit({"action": "restart", "by": str(b.get("by") or "")[:60], "local": local})
+        return {"ok": True, "note": "bot temiz kapanıp yeniden açılıyor (~20 sn); açık pozisyonlar ve emirler kapanmaz"}
+
     def _save_sset(self, ss: dict, p: Path, sid: str, changes: dict, by: str) -> None:
         ss = dict(ss)
         ss["version"] = int(ss.get("version") or 0) + 1
@@ -2037,6 +2050,7 @@ POST_ROUTES = {
     "/api/risk/reset-lock": Api.reset_lock, "/api/risk/limits/preview": Api.limits_preview,
     "/api/risk/limits": Api.limits_save, "/api/risk/policy": Api.risk_policy_save,
     "/api/risk/shadow": Api.risk_shadow_save, "/api/control/shutdown": Api.shutdown,
+    "/api/control/restart": Api.restart,
     "/api/strategies/bulk": Api.strategies_bulk, "/api/strategies/allowed": Api.allowed_save,
     "/api/data/jobs/start": Api.data_jobs_start, "/api/data/jobs/stop": Api.data_jobs_stop, "/api/risk/entry-guards": Api.guards_save,
     "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,

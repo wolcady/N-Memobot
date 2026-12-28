@@ -25,6 +25,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 DATA = os.path.join(ROOT, "data")
 CONTROL = os.path.join(DATA, "control")
 STOP_FLAG = os.path.join(CONTROL, "durdur.flag")
+USER_RESTART = "YENIDEN"       # arayüzden yeniden başlatma: bot kapanır, bekçi açık kalır ve botu yeniden açar
 STATE = os.path.join(DATA, "bekci_state.json")
 LOG = os.path.join(DATA, "bekci.log")
 FEED = os.path.join(DATA, "status", "feed.json")
@@ -502,6 +503,10 @@ def run(py: str | None = None, cmd=None, sleep=time.sleep, max_cycles=None, bot_
         flag = read_flag()
         up = time.time() - bot.started
         log(f"bot durdu: {why}, kod {rc} ({int(up)} sn)")
+        if flag == USER_RESTART:
+            clear_flag()                        # bayrak kalırsa bot açılır açılmaz yine kapanır
+            log("kullanıcı yeniden başlatma istedi (arayüz); bot yeniden açılıyor, bekçi açık kalıyor")
+            continue
         if flag == USER_STOP:
             clear_flag()
             log("kullanıcı durdurdu (N_MEMOBOT_DURDUR); bekçi kapanıyor")

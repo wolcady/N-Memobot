@@ -7,6 +7,12 @@
 - Token ekonomik çalış: yalnız o işe gereken dosyayı aç, eski repoyu toptan okuma.
 - Sicil/yönetişim kayıtlarında kısa yaz: karşılanan maddeyi kısaca yazıp kapat; kapanmayan bir kalem sıradaki işi bloke etmez.
 
+## Arayüz önce bakılır
+Kullanıcı kuralı (28.12.2026): **her şey arayüzden kontrol edilebilmeli, terminal gerekmesin.** Arayüz geniş
+olduğu için yeni panel yazmadan önce mevcut olana bakılır — 28.12'de backtest ve optimizasyon koşusu zaten
+arayüzdeydi, neredeyse ikinci kez yazılıyordu. Önce `registers/ui_inventory.json` ve `ui/` taranır, sonra eksik olan
+eklenir; var olanın kusuru varsa düzeltilir, yenisi kurulmaz.
+
 ## Akış
 - Çok adımlı işlerde onay beklemeden sıradaki işe devam; yalnız gerçekten kullanıcının kararını ya da eylemini
   gerektiren bir şey çıkınca dur.
