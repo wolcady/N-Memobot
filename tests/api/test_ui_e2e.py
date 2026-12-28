@@ -467,3 +467,28 @@ def test_performans_ayar_surumlerine_gore(env):
     assert "takip stopu karışık" in t and "köken: DONDURULMUS×20" in t   # kohort: köken ve karışıklık görünür
     assert not errs, errs[:3]
     page.close()
+
+
+def test_tani_paketi_dugmesi(env):
+    """Tanı paketi düğmesi: pano başarısızsa metni kutuda gösterir, ölçülmeyenleri söyler (28.12)."""
+    url, browser, d = env
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(500)
+    page.evaluate("goNav('kontrol')")
+    page.wait_for_function("document.body.innerText.includes('Tanı Paketi')", timeout=10000)
+    assert "hiçbir yere gönderilmez" in page.inner_text("#kontrolBody")
+
+    page.evaluate("""window.fetchJSON = async () => ({metin:'# N-Memobot tanı paketi\\n{"sema":"tani_paketi-1"}',
+                                                     paket:{eksikler:['N8 raporu']}})""")
+    page.evaluate("""Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(new Error('yok'))},configurable:true})""")
+    page.evaluate("nmTaniPaketi()")
+    page.wait_for_function("document.querySelector('#nmTaniMsg').innerText.includes('Ölçülmeyen')", timeout=5000)
+    t = page.inner_text("#nmTaniMsg")
+    assert "Kopyalanamadı" in t and "N8 raporu" in t
+    assert page.locator("#nmTaniMsg textarea").count() == 1          # kopyalanamazsa metin kutuda
+    assert not errs, errs[:3]
+    page.close()

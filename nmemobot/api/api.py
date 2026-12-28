@@ -1572,6 +1572,16 @@ class Api:
             raise ApiError(409, (r.stderr.strip() or "başlatılamadı").splitlines()[0])
         return {"ok": True, "note": "bekçi başlatıldı; bot ve veri parçaları ~20 sn içinde açılır"}
 
+    def diagnostic(self, q):
+        """Tanı paketi (salt okuma, arındırılmış). Hiçbir yere gönderilmez; kullanıcı kopyalar ya da indirir."""
+        saat = max(1, min(720, int(q.get("hours") or 24)))
+        try:
+            topla, metin = _lazy("nmemobot.reports.diagnostic", "topla", "metin")
+            paket = topla(self.d, saat=saat)
+            return {"paket": paket, "metin": metin(paket)}
+        except Exception as e:                      # noqa: BLE001
+            raise ApiError(500, f"tanı paketi hazırlanamadı: {type(e).__name__}") from e
+
     def strategy_perf(self, q):
         """Strateji performans kartları: her ayar sürümü ayrı grup (salt okuma)."""
         try:
@@ -2162,7 +2172,7 @@ GET_ROUTES = {
     "/api/backtest/result": Api.bt_result, "/api/backtest/proof": Api.bt_proof, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
     "/api/news/summary": Api.news_summary, "/api/news/sources": Api.news_sources, "/api/news/window-perf": Api.news_window_perf,
-    "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status, "/api/data/jobs": Api.data_jobs, "/api/control/bot-state": Api.bot_state, "/api/protection-latency": Api.protection_latency, "/api/strategies/perf": Api.strategy_perf,
+    "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status, "/api/data/jobs": Api.data_jobs, "/api/control/bot-state": Api.bot_state, "/api/protection-latency": Api.protection_latency, "/api/strategies/perf": Api.strategy_perf, "/api/diagnostic": Api.diagnostic,
     "/api/notify": Api.notify_view, "/api/quant": Api.quant, "/api/drift": Api.drift_view, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item, "/api/reports/chatgpt": Api.report_chatgpt,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }

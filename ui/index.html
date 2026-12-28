@@ -6111,7 +6111,24 @@ function kontrolEmergencyPanel(d){
       '<span class="mut" style="font-size:11px;align-self:center">bot kapanıp ~20 sn içinde yeniden açılır; arayüz ve bekçi açık kalır, pozisyonlar ve borsadaki emirler kapanmaz</span>'+
     '</div>'+
     '<div id="kontrolBotState" style="margin-top:10px"></div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">'+
+      '<button class="btn ghost" onclick="nmTaniPaketi()">⧉ Tanı Paketi Kopyala</button>'+
+      '<span class="mut" style="font-size:11px;align-self:center">son 24 saatin ölçümleri, hataları ve sürümleri — gizli bilgiler arındırılır, hiçbir yere gönderilmez</span>'+
+    '</div><div id="nmTaniMsg" style="margin-top:8px"></div>'+
   '</div>';
+}
+/* Tanı paketi: sorunu incelemeye götürmek için tek metin. Elle komut çalıştırma ihtiyacını kaldırır. */
+async function nmTaniPaketi(){
+  const m=document.getElementById('nmTaniMsg');
+  if(m) m.innerHTML='<p class="mut" style="font-size:11.5px">Paket hazırlanıyor…</p>';
+  const d=await fetchJSON('/api/diagnostic?hours=24');
+  if(!d||!d.metin){ if(m) m.innerHTML='<div class="callout" style="color:var(--bad)">Tanı paketi alınamadı.</div>'; return; }
+  let kop=false;
+  try{ await navigator.clipboard.writeText(d.metin); kop=true; }catch(e){ kop=false; }
+  const eks=(d.paket&&d.paket.eksikler)||[];
+  if(m) m.innerHTML='<div class="callout" style="color:var(--good)">'+(kop?'Panoya kopyalandı':'Kopyalanamadı — aşağıdaki kutudan seçip kopyalayın')+
+    ' ('+Math.round(d.metin.length/1024)+' KB).'+(eks.length?' <b>Ölçülmeyen:</b> '+nmEsc(eks.join(', ')):'')+'</div>'+
+    (kop?'':'<textarea readonly style="width:100%;height:160px;font-size:11px;margin-top:6px">'+nmEsc(d.metin)+'</textarea>');
 }
 /* Bot kapalıyken: arayüz kendi servisindeyse bu ekran açık kalır ve buradan başlatılabilir. */
 async function kontrolBotStateRender(){
