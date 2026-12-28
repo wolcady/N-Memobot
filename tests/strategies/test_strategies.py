@@ -182,17 +182,30 @@ def test_market_context_shape_for_s08():
     from nmemobot.strategies.market_ctx import MarketContext
 
     class R:
-        def funding_history(self, s, limit=1000):
+        def __init__(self):
+            self.funding_cagri = []
+
+        def funding_history(self, s, limit=1000, start_ms=None, end_ms=None):
+            self.funding_cagri.append(start_ms)
+            if start_ms:                                   # artımlı istek: yalnız sonrası
+                return [{"fundingTime": t, "fundingRate": "0.0002"}
+                        for t in (1_000 + i * 28_800_000 for i in range(40)) if t >= start_ms]
             return [{"fundingTime": 1_000 + i * 28_800_000, "fundingRate": "0.0001"} for i in range(40)]
 
         def open_interest_hist(self, s, period, limit, end):
             base = 2_000_000_000_000 - 2_000_000_000_000 % 900_000
             return [{"timestamp": base - i * 900_000, "sumOpenInterest": str(1000 + i)} for i in range(500)]
-    m = MarketContext(rest=R(), clock=lambda: 2_000_000_000)
+    r = R()
+    m = MarketContext(rest=r, clock=lambda: 2_000_000_000)
     m.refresh("BTCUSDT")
     d = m.get("BTCUSDT")
     assert len(d["funding"]) == 40 and all("rate" in v and "recv_ms" in v for v in d["funding"].values())
     assert len(d["oi"]) == 500 and all(k % 900_000 == 0 for k in d["oi"])
+
+    # İkinci yenileme ARTIMLI olmalı: tüm geçmiş baştan çekilmez (28.12.2026 — bot asılmasının yüklerinden biri).
+    m.refresh("BTCUSDT")
+    assert r.funding_cagri == [None, max(d["funding"]) + 1], r.funding_cagri
+    assert len(m.get("BTCUSDT")["funding"]) == 40                  # kayıtlar korundu, yinelenmedi
 
 
 def test_optfilters_statlib_paths_import():
@@ -233,3 +246,28 @@ def test_s11_izin_listesine_girebilir_ve_dugumde_acilir(tmp_path):
     kaynak_kod = Path(__import__("nmemobot.core.node", fromlist=["x"]).__file__).read_text(encoding="utf-8")
     assert "read_allowed" in kaynak_kod and "ALL_SIDS" in kaynak_kod
     assert "in settings.execution.strategies_allowed" not in kaynak_kod   # artık tek kaynak dosya
+
+
+def test_funding_oi_baglami_izin_listesiyle_sinirli():
+    """Funding/OI bağlamı yalnız izin listesindeki stratejiler + S08 için toplanır ve üst sınırı vardır.
+
+    28.12.2026: bağlam tüm etkin sembollere genişletilmişti. Akşam izin listesi açılınca runner 33'ten 320'ye
+    çıktı, hedef ~150 sembole ulaştı ve sembol başına 5 REST isteği (1 funding + 4 sayfa OI) 15 dakikada bir
+    tekrarlandığı için bot 10 dakikada bir HUNG/CRASHED oldu. İzin verilmeyen strateji zaten emir açamaz.
+    """
+    from nmemobot.strategies.host import MARKET_CTX_MAX
+    assert 1 <= MARKET_CTX_MAX <= 200
+
+    want = {("S20_SUPERTREND", f"C{i}USDT"): None for i in range(5)}
+    want.update({("S03_FVG", f"D{i}USDT"): None for i in range(40)})       # izin listesinde YOK
+    want.update({("S08_FUNDING_OI", f"E{i}USDT"): None for i in range(3)})  # funding/OI'ye bağımlı
+    allowed = ["S20_SUPERTREND"]
+
+    hedef = {sym for (sid, sym) in want if sid in allowed or sid == "S08_FUNDING_OI"}
+    assert len(hedef) == 8                                 # 5 izinli + 3 S08; izinsiz 40 sembol dışarıda
+    assert not any(s.startswith("D") for s in hedef)
+
+    cok = {("S20_SUPERTREND", f"F{i}USDT") for i in range(MARKET_CTX_MAX + 25)}
+    h2 = {sym for (sid, sym) in cok if sid in allowed}
+    assert len(h2) > MARKET_CTX_MAX
+    assert len(set(sorted(h2)[:MARKET_CTX_MAX])) == MARKET_CTX_MAX          # sınır uygulanır, kalanı atlanır

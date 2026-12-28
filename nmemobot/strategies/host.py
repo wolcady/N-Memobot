@@ -39,7 +39,10 @@ PORTED = {"S20_SUPERTREND": "nmemobot.strategies.s20_supertrend:S20Supertrend",
           "S18_INTRADAY_MOMENTUM": "nmemobot.strategies.s17_19:S18IntradayMomentum",
           "S21_ELLIOTT_WAVE": "nmemobot.strategies.s21_elliott_wave:S21ElliottWave"}
 GROUP_SIDS = ("S17_COINTEGRATION_PAIRS", "S19_CROSS_SECTIONAL_MOMENTUM")   # GroupHost
-NODE_SIDS = ("S11_CROSS_CRYPTO_LEAD_LAG",)   # StrategyHost'ta değil, düğümde kendi Actor'ü olarak açılır (1m evren)
+NODE_SIDS = ("S11_CROSS_CRYPTO_LEAD_LAG",)
+# Funding/OI bağlamının en çok kaç sembol için toplanacağı. Sembol başına yenileme 5 herkese açık REST isteği
+# tutar ve 15 dakikada bir tekrarlanır; sınır olmadan izin listesi genişleyince bot asılıyor (28.12.2026).
+MARKET_CTX_MAX = 60   # StrategyHost'ta değil, düğümde kendi Actor'ü olarak açılır (1m evren)
 ALL_SIDS = tuple(sorted(set(PORTED) | set(GROUP_SIDS) | set(NODE_SIDS)))   # izin listesine girebilecek her strateji
 TIMEFRAMES = ("15m", "30m", "1h", "2h", "4h")      # hepsi doğrulanmış 15m mumlardan (eski tf.Agg; mum sentezlenmez)
 
@@ -190,11 +193,20 @@ class StrategyHost(Actor):
             for sym in cfg.get("symbols") or []:
                 want[(sid, sym)] = (cfg.get("params") or {}, tf)
                 cfgs[(sid, sym)] = cfg
-        # Funding/OI bağlamı TÜM etkin semboller için toplanır (28.12): eskiden yalnız S08'in sembolleri çekiliyordu,
-        # bu yüzden diğer stratejiler market=None görüyordu. Bağlam zaten hepsine veriliyor (bkz. _feed), veri de
-        # artık hepsi için var. Yük: sembol başına 2 herkese açık REST isteği / 15 dk (atlama/birleştirme yok).
+        # Funding/OI bağlamı: İZİN LİSTESİNDEKİ stratejiler + S08 (funding/OI'ye bağımlı, gölgede ölçülsün diye).
+        # 28.12.2026 sabahı tüm etkin sembollere genişletilmişti; akşam izin listesi açılınca runner sayısı 33'ten
+        # 320'ye çıktı ve hedef ~150 sembole ulaştı. Sembol başına yenileme 5 REST isteği tutuyor (1 funding +
+        # 4 sayfa OI), 15 dakikada bir hepsi baştan çekiliyor: bot 10 dakikada bir HUNG/CRASHED oldu.
+        # İzin verilmeyen strateji zaten emir açamaz; bağlamı olmaması kararı değiştirmez.
         if self.config.market_context and want:
-            self.market.start({sym for (_, sym) in want})
+            hedef = {sym for (sid, sym) in want if sid in allowed or sid == "S08_FUNDING_OI"}
+            if len(hedef) > MARKET_CTX_MAX:
+                atlanan = sorted(hedef)[MARKET_CTX_MAX:]
+                hedef = set(sorted(hedef)[:MARKET_CTX_MAX])
+                self.log.warning(f"[STRATEJİ] funding/OI bağlamı {MARKET_CTX_MAX} sembolle sınırlandı; "
+                                 f"{len(atlanan)} sembol dışarıda (ilk atlanan: {atlanan[:3]}). "
+                                 f"Bu semboller için S08 FUNDING/OI eksik kodlarıyla işlem açmaz (sıfır sayılmaz).")
+            self.market.start(hedef)
         for key in [k for k in self.runners if k not in want]:
             self.runners.pop(key)
             self.log.info(f"[STRATEJİ] durdu: {key[0]} {key[1]}")

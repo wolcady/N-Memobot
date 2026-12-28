@@ -54,7 +54,11 @@ class MarketContext:
         now = int(self.clock() * 1000)
         d = self.data.get(s) or {"funding": {}, "oi": {}}
         fund = {}
-        for r in self.rest.funding_history(s, limit=1000) or []:
+        # ARTIMLI: elimizde kayıt varsa yalnız sonrasını iste. Eskiden her yenilemede limit=1000 ile tüm geçmiş
+        # baştan çekiliyordu; 15 dakikada bir, her sembol için. 28.12.2026'da hedef ~150 sembole çıkınca bu yük
+        # botu asılma noktasına getirdi.
+        son = max(d["funding"]) if d["funding"] else None
+        for r in self.rest.funding_history(s, limit=1000, start_ms=(son + 1) if son else None) or []:
             ft = int(r["fundingTime"])
             fund[ft] = {"rate": float(r["fundingRate"]), "recv_ms": ft if ft < now - 60_000 else now}
         oi, end = dict(d["oi"]), None
