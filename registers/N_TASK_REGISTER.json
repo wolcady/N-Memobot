@@ -65,6 +65,29 @@
       "karar": "Eski repoda taşınmamış 9 işlev belirlendi; sırayla taşınıyor (kullanıcı: 'geçmişten bir şey kalmasın').",
       "kapsam": "Nautilus'un devraldığı eski mimari (data_agent, execution_agent, orchestrator, binance_link) taşınmaz.",
       "durum": "8/9 tamam. 9/9 (haber merkezi): anahtarsız kısmı taşındı (kaynaklar arası tekrar sayımı, gölge); CryptoPanic/Whale Alert NEWS-10'a kaydedildi (anahtar kullanıcıda)."
+    },
+    "HABER_KAPISI_ON": {
+      "tarih": "2026-12-28",
+      "karar": "Kullanıcı haber kapısının SHADOW yerine ON olmasını ve kararları doğrudan etkilemesini istedi (Demo'da). Kodda varsayılan DEĞİŞTİRİLMEDİ: modu yalnız kullanıcı UI'dan açar.",
+      "gerekce": "policy.py: kapsam UNKNOWN/UNAVAILABLE -> WAIT -> ON'da Risk'e NEWS_WAIT. Haber süreci koşmazsa ya da zorunlu 8 kaynağın hiçbiri HEALTHY değilse bot yeni giriş açmaz.",
+      "uygulama": "/api/news/summary entry alanı (ACIK|ENGELLI|ETKISIZ) + arayüzde kırmızı uyarı ve ON onay kutusu."
+    },
+    "FUNDING_OI_TUM_SEMBOLLER": {
+      "tarih": "2026-12-28",
+      "karar": "market_ctx funding/OI bağlamı TÜM etkin semboller için toplanıyor (eskiden yalnız S08'in sembolleri). Eşik UYDURULMADI: backtest raporuna funding dilimleri eklendi.",
+      "gerekce": "Bağlam zaten tüm stratejilere veriliyordu ama veri yoktu (market=None). 'Doğrudan etki' eşik ister; eşik RATED dilimlerden çıkarılacak, kuralı kullanıcı koyacak."
+    },
+    "CANLI_TANI_28_12": {
+      "tarih": "2026-12-28",
+      "karar": "Kullanıcının bilgisayarına bağlanıp canlı Demo verisi tarandı; beş kusur bulundu ve düzeltildi. Bot yeniden başlatma ayrı yapılmadı: push sonrası bekçi main'i çekip botu kendisi yeniden başlatıyor.",
+      "gerekce": "Bot 7,5 saattir ayaktaydı ama hiç iş yapmıyordu: ZILUSDT çift pozisyon kaydı slotları doldurmuş (133 giriş POSITION_LIMIT ile reddedilmiş), korumasız kapatma sonsuz denenmiş (~900 reddedilen emir), haber süreci User-Agent'taki Türkçe harf yüzünden hiç çalışmamış, hiçbir uyarı gitmemişti.",
+      "kusurlar": [
+        "ZILUSDT BOTH+EXTERNAL çift kayıt (mutabakat)",
+        "slot sayımı kayıt başınaydı",
+        "korumasız kapatmada deneme sınırı yoktu",
+        "UA'da Türkçe 'ı' -> latin-1 HTTP başlığı çöküyordu",
+        "900 hata olayı için tek bildirim gitmemişti"
+      ]
     }
   },
   "phases": {
