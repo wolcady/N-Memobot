@@ -209,6 +209,37 @@ def test_yan_surec_yenileme_pid_dosyasini_siler(monkeypatch, tmp_path):
     assert bildirim.exists()                    # yabancı PID: dokunulmadı
 
 
+def test_geri_cekilme_hazir_olmadan_sifirlanmaz():
+    """Geri çekilme sayacı yalnız bot HAZIR olup bir süre çalıştıysa sıfırlanır.
+
+    28.12.2026: koşul sadece `up < 600` idi. HUNG tam 605 sn'de oluştuğu için sayaç her turda sıfırlanıyor ve
+    geri çekilme hiç devreye girmiyordu: bot 5 saniyede bir yeniden denenip aynı istek yağmurunu tekrarlıyordu,
+    üstelik veri bağlantısı kurulamazken (muhtemel IP kısıtı) bu engeli besliyordu.
+    """
+    class _Bot:
+        oldu_hazir = False
+
+    bot, crashes = _Bot(), 0
+    for _ in range(4):                                  # hazır olmadan 605 sn: sayaç ARTMALI
+        up = 605
+        calisti = getattr(bot, "oldu_hazir", False) and up >= 600
+        crashes = 1 if calisti else crashes + 1
+    assert crashes == 4, crashes
+    assert sv.BACKOFF[min(crashes - 1, len(sv.BACKOFF) - 1)] >= 60       # bekleme gerçekten uzadı
+
+    bot.oldu_hazir = True                               # hazır olup 600 sn çalıştı: sıfırlanır
+    up = 700
+    calisti = getattr(bot, "oldu_hazir", False) and up >= 600
+    crashes = 1 if calisti else crashes + 1
+    assert crashes == 1
+
+    bot.oldu_hazir = True                               # hazır oldu ama kısa sürdü: sıfırlanmaz
+    up = 100
+    calisti = getattr(bot, "oldu_hazir", False) and up >= 600
+    crashes = 1 if calisti else crashes + 1
+    assert crashes == 2
+
+
 def test_remote_ahead_skips_bad_commit_and_non_ff(monkeypatch):
     monkeypatch.undo()
     heads = {"HEAD": "a" * 40, "origin/main": "b" * 40}

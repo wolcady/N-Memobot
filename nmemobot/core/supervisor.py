@@ -41,7 +41,7 @@ POLL_S = 180                 # güncelleme yoklama aralığı
 HEALTH_S = 600               # yeni sürüm bu sürede sağlıklı açılmalı
 HANG_S = 900                 # hazır olduktan sonra feed.json bu kadar yazılmazsa asılı say
 STOP_WAIT_S = 60             # temiz kapanış beklemesi
-BACKOFF = (5, 15, 30, 60, 120, 300)
+BACKOFF = (5, 15, 30, 60, 120, 300, 600, 900)   # art arda açılamama: giderek seyrelt (istek yağmuru olmasın)
 BACKUP_EVERY_S = 24 * 3600   # günlük yedeği (N0-07): açılışta ve günde bir
 SELF_FILES = ("nmemobot/core/supervisor.py", "nmemobot/core/bekci.py")   # bu dosyalar değişirse bekçi kendini yeniler
 
@@ -356,6 +356,7 @@ class Bot:
         env = {**os.environ, "NMEMOBOT_SUPERVISED": "1", "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
         self.tail = []
         self.started = time.time()
+        self.oldu_hazir = False        # bu ömürde hazır oldu mu (geri çekilme sayacı)
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0   # Ctrl+C yalnız bekçiye
         self.p = subprocess.Popen(self.cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   text=True, encoding="utf-8", errors="replace", bufsize=1, creationflags=flags)
@@ -411,6 +412,7 @@ class BotGroup:
 
     def start(self) -> None:
         self.started = time.time()
+        self.oldu_hazir = False        # bu ömürde hazır oldu mu (geri çekilme sayacı)
         for b in self.bots:
             b.start()
 
@@ -467,6 +469,7 @@ def supervise_once(bot: Bot, st: dict, py: str, *, verifying: bool, poll_s=POLL_
             if ready_at is None:
                 ready_at = now
                 log(f"bot hazır: {int(now - started)} sn")
+                bot.oldu_hazir = True                     # geri çekilme sayacı için: "çalıştı" ancak hazır olduysa
                 if verifying:
                     return "VERIFIED", None
             m = feed_mtime()
@@ -577,7 +580,11 @@ def run(py: str | None = None, cmd=None, sleep=time.sleep, max_cycles=None, bot_
         if why == "EXITED" and rc == 0 and flag is None:
             log("bot düzgün kapandı; bekçi kapanıyor")
             return 0
-        crashes = crashes + 1 if up < 600 else 1
+        # Sayaç YALNIZ bot hazır olup bir süre çalıştıysa sıfırlanır. Eskiden sadece `up < 600` bakılıyordu: HUNG
+        # tam 605 sn'de oluştuğu için sayaç her turda sıfırlanıyor ve geri çekilme hiç devreye girmiyordu — bot
+        # 5 saniyede bir yeniden denenip aynı istek yağmurunu tekrarlıyordu (28.12.2026, veri bağlantısı kurulamazken).
+        calisti = getattr(bot, "oldu_hazir", False) and up >= 600
+        crashes = 1 if calisti else crashes + 1
         wait_s = BACKOFF[min(crashes - 1, len(BACKOFF) - 1)]
         event(st, "CRASHED" if why == "EXITED" else why, code=rc, restart_in_s=wait_s, tail="".join(bot.tail)[-1500:])
         sleep(wait_s)
