@@ -172,6 +172,7 @@ class NewsActor:
         self.next_due: dict[str, float] = {}
         self.fails: dict[str, int] = {}
         self.new_versions: list[dict] = []
+        self._engine_yazildi_ms = 0                    # engine.json son yazım anı (seyrek yazılır, bkz. persist)
         try:                                           # şifreli anahtar deposu (NEWS-10); yoksa ortam değişkeni
             from nmemobot.core.secret_store import pick_backend
             self.secret_backend, self.secret_reason = pick_backend()
@@ -218,12 +219,20 @@ class NewsActor:
         tmp.write_text(json.dumps(obj, ensure_ascii=False, default=str), encoding="utf-8")
         os.replace(tmp, p)
 
-    def persist(self):
+    # engine.json YALNIZ yeniden başlatmada okunur (kurtarma dosyası), kapı onu okumaz. 28.12.2026'da ~6,3 MB'tı ve
+    # state.json ile birlikte 30 sn'de bir tamamen yeniden yazılıyordu: günde ~31 GB disk yazımı. Kurtarma dosyası
+    # için bu sıklık gereksiz; kapının okuduğu state.json güncel kalmaya devam eder.
+    ENGINE_YAZ_S = 300
+
+    def persist(self, zorla: bool = False):
         t = self.clock()
         self._prune(t)
         e = self.engine
-        self._write(self.d / "news" / "engine.json", {"seq": self.seq, "now_ms": e.now_ms, "items": list(e.items.values()),
-                                                      "events": e.events, "sources": e.sources})
+        if zorla or t - self._engine_yazildi_ms >= self.ENGINE_YAZ_S * 1000:
+            self._write(self.d / "news" / "engine.json",
+                        {"seq": self.seq, "now_ms": e.now_ms, "items": list(e.items.values()),
+                         "events": e.events, "sources": e.sources})
+            self._engine_yazildi_ms = t
         cov = {s: e.coverage(s, t) for s in ("BTCUSDT", "ETHUSDT", "*")}
         self._write(self.d / "news" / "state.json", {"at_ms": t, "events": e.events, "coverage": cov})
         if self.new_versions:

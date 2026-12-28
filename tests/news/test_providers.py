@@ -212,3 +212,36 @@ def test_binance_duyurusu_zorunlu_degil():
     assert "binance_announcements" not in REQ_CORE
     assert "binance_announcements" in BY_ID            # kaynak silinmedi: denenmeye devam eder
     assert "tether_news" in REQ_CORE and "fed_monetary" in REQ_CORE
+
+
+def test_engine_json_seyrek_yazilir(tmp_path, monkeypatch):
+    """engine.json kurtarma dosyasıdır ve seyrek yazılır; state.json her turda güncel kalır.
+
+    28.12.2026: engine.json ~6,3 MB, state.json ~4,6 MB ve ikisi de 30 sn'de bir tamamen yeniden yazılıyordu —
+    günde ~31 GB disk yazımı. Kapı engine.json'u okumaz (yalnız yeniden başlatmada kurtarma için okunur).
+    """
+    from nmemobot.news import actor as A
+
+    a = A.NewsActor(str(tmp_path))
+    eng = tmp_path / "news" / "engine.json"
+    st = tmp_path / "news" / "state.json"
+
+    t = [1_700_000_000_000]
+    monkeypatch.setattr(a, "clock", lambda: t[0])
+
+    a.persist()                                        # ilk yazım: ikisi de
+    assert eng.exists() and st.exists()
+    e1, s1 = eng.stat().st_mtime_ns, st.stat().st_mtime_ns
+
+    t[0] += 30_000                                     # 30 sn sonra: yalnız state.json
+    a.persist()
+    assert eng.stat().st_mtime_ns == e1, "engine.json 30 sn sonra yeniden yazıldı"
+    assert st.stat().st_mtime_ns != s1, "state.json güncellenmedi"
+
+    t[0] += A.NewsActor.ENGINE_YAZ_S * 1000            # eşiği aşınca engine.json da yazılır
+    a.persist()
+    assert eng.stat().st_mtime_ns != e1
+
+    t[0] += 1000
+    a.persist(zorla=True)                              # kapanışta zorlanabilir
+    assert eng.stat().st_mtime_ns != e1
