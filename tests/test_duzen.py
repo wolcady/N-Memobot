@@ -104,3 +104,16 @@ def test_is_sh_val_komutu_dogrulamalari():
     assert "ayar yazılmaz" in src                                       # N5-05: uygulama onayla
     for i in ("durum)", "bekci gecmis katalog backtest val"):
         assert i in src
+
+
+def test_ui_servisi_kurulumda_ve_bekciden_bagimsiz():
+    """Arayüz kendi systemd servisinde: bot durdurulunca panel açık kalır (28.12 kullanıcı kararı)."""
+    svc = Path("tools/wsl/nmemobot-ui.service").read_text(encoding="utf-8")
+    assert "-m nmemobot ui" in svc and "Restart=always" in svc
+    assert "EnvironmentFile" not in svc                      # arayüz borsaya bağlanmaz: anahtar istemez
+    kur = Path("tools/wsl/kur.sh").read_text(encoding="utf-8")
+    assert "nmemobot-ui.service" in kur and "enable nmemobot-ui.service" in kur
+
+    sup = Path("nmemobot/core/supervisor.py").read_text(encoding="utf-8")
+    assert "def restart_external_ui" in sup and "try-restart" in sup   # güncelleme sonrası arayüz de yenilenir
+    assert "ui_listening" in sup                                      # portu dinleyen varsa ikinci arayüz açılmaz

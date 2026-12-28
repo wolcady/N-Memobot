@@ -167,3 +167,50 @@ def test_restart_keeps_watchdog_alive(tmp_path):
     import json as _j
     son = _j.loads((tmp_path / "ui" / "audit.jsonl").read_text(encoding="utf-8").strip().splitlines()[-1])
     assert son["action"] == "restart" and son["by"] == "ui"
+
+
+def test_start_bot_and_bot_state(tmp_path, monkeypatch):
+    """Arayüz kendi servisindeyken bot kapalı olabilir: durum okunur ve buradan başlatılır (yalnız yerel + onay)."""
+    from nmemobot.api.api import Api, ApiError
+    a = Api(str(tmp_path))
+    cagri = []
+
+    def sahte_run(cmd, **kw):
+        cagri.append(cmd)
+        class R:
+            returncode, stdout, stderr = 0, "", ""
+        return R
+    monkeypatch.setattr("nmemobot.api.api.subprocess.run", sahte_run)
+    monkeypatch.setattr(Api, "_unit_active", lambda self, u: False)
+
+    try:
+        a.start_bot({"confirm": True}, False)
+        raise AssertionError("uzaktan başlatılmamalı")
+    except ApiError as e:
+        assert "127.0.0.1" in str(e)
+    try:
+        a.start_bot({}, True)
+        raise AssertionError("onaysız başlamamalı")
+    except ApiError as e:
+        assert "confirm" in str(e)
+    assert cagri == []
+
+    (tmp_path / "control").mkdir(parents=True, exist_ok=True)      # eski durdurma bayrağı temizlenmeli
+    (tmp_path / "control" / "durdur.flag").write_text("KULLANICI", encoding="utf-8")
+    r = a.start_bot({"confirm": True, "by": "ui"}, True)
+    assert r["ok"] and cagri == [["systemctl", "--user", "start", "nmemobot-bekci.service"]]
+    assert not (tmp_path / "control" / "durdur.flag").exists()
+
+    monkeypatch.setattr(Api, "_unit_active", lambda self, u: True)  # koşarken ikinci başlatma yok
+    try:
+        a.start_bot({"confirm": True}, True)
+        raise AssertionError("koşan bekçi yeniden başlatılmamalı")
+    except ApiError as e:
+        assert "zaten koşuyor" in str(e)
+    st = a.bot_state({})
+    assert st["bekci"] == "RUNNING" and st["can_start"] is False and st["ui_own_service"] is True
+    assert "bot kapalıyken de bu ekran açık kalır" in st["note"]
+
+    monkeypatch.setattr(Api, "_unit_active", lambda self, u: None)  # systemd sorulamadı: uydurma yok
+    st = a.bot_state({})
+    assert st["bekci"] == "UNKNOWN" and st["can_start"] is False

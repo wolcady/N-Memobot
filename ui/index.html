@@ -5963,6 +5963,7 @@ async function renderKontrolReal(force){
       '<div class="panel"><h3>GERÇEK ZAMANLI OLAYLAR<span class="mut" style="font-size:10px;font-weight:400">/api/logs</span></h3>'+kontrolRealEventsPanel(d)+'</div>'+
       '<div class="panel"><h3>ÇALIŞAN GÖREVLER</h3>'+kontrolRealTasksPanel(d)+'<div id="kontrolActionMsg" style="margin-top:10px"></div></div>'+
     '</div>';
+  kontrolBotStateRender();
 }
 function kontrolActionMsg(html){ const el=document.getElementById('kontrolActionMsg'); if(el) el.innerHTML=html; }
 async function kontrolToggleKillSwitch(turnOn){
@@ -6019,7 +6020,26 @@ function kontrolEmergencyPanel(d){
       '<button class="btn ghost" onclick="kontrolRestart()">⟳ Botu Yeniden Başlat</button>'+
       '<span class="mut" style="font-size:11px;align-self:center">bot kapanıp ~20 sn içinde yeniden açılır; arayüz ve bekçi açık kalır, pozisyonlar ve borsadaki emirler kapanmaz</span>'+
     '</div>'+
+    '<div id="kontrolBotState" style="margin-top:10px"></div>'+
   '</div>';
+}
+/* Bot kapalıyken: arayüz kendi servisindeyse bu ekran açık kalır ve buradan başlatılabilir. */
+async function kontrolBotStateRender(){
+  const el=document.getElementById('kontrolBotState'); if(!el) return;
+  const d=await fetchJSON('/api/control/bot-state');
+  if(!d){ el.innerHTML='<p class="mut" style="font-size:11px">/api/control/bot-state okunamadı — VERİ YOK</p>'; return; }
+  const kos=d.bekci==='RUNNING', bil=d.bekci==='UNKNOWN';
+  el.innerHTML='<div class="togglerow"><span>Bekçi <span class="pill '+(kos?'ok':(bil?'off':'warn'))+'">'+
+      (kos?'KOŞUYOR':(bil?'BİLİNMİYOR':'DURDU'))+'</span>'+(d.stop_flag?' <span class="mut" style="font-size:11px">durdurma bayrağı: '+nmEsc(d.stop_flag)+'</span>':'')+'</span>'+
+    (d.can_start?'<button class="btn" onclick="kontrolStartBot()">▶ Botu Başlat</button>':'<span class="mut" style="font-size:11px">'+nmEsc(kos?'bot açık':'buradan başlatılamıyor')+'</span>')+
+    '</div><p class="mut" style="font-size:11px;margin:6px 0 0">'+nmEsc(d.note||'')+'</p>';
+}
+async function kontrolStartBot(){
+  if(!confirm('Bot GERÇEKTEN başlatılsın mı? Bekçi açılır, bot ve veri parçaları ~20 sn içinde gelir.')) return;
+  const res=await postJSON('/api/control/start',{confirm:true,by:'ui'});
+  if(!res.ok){ kontrolActionMsg('<div class="callout" style="color:var(--bad)">Başlatılamadı: '+((res.data&&res.data.error)||('HTTP '+res.status))+'</div>'); return; }
+  kontrolActionMsg('<div class="callout" style="color:var(--good)">'+nmEsc((res.data&&res.data.note)||'Bot başlatılıyor.')+'</div>');
+  setTimeout(kontrolBotStateRender,3000); setTimeout(()=>renderKontrolReal(true),22000);
 }
 async function kontrolRestart(){
   if(!confirm('Bot GERÇEKTEN yeniden başlatılsın mı? Veri akışı ~20 sn kesilir. Açık pozisyonlar ve borsadaki stop/hedef emirleri kapanmaz.')) return;

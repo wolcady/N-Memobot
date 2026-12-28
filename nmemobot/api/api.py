@@ -1488,6 +1488,45 @@ class Api:
         self._audit({"action": "restart", "by": str(b.get("by") or "")[:60], "local": local})
         return {"ok": True, "note": "bot temiz kapanıp yeniden açılıyor (~20 sn); açık pozisyonlar ve emirler kapanmaz"}
 
+    BEKCI_UNIT = "nmemobot-bekci"
+
+    def start_bot(self, b, local):
+        """Botu başlatır (arayüz kendi servisinde koşarken bot kapalı olabilir). Yalnız yerel + onay.
+        Zaten koşuyorsa hiçbir şey yapmaz; arayüz bekçiyi başlatır, bekçi botu ve parçaları açar (~20 sn)."""
+        if not local:
+            raise ApiError(403, "bot yalnız bu bilgisayardan (127.0.0.1) başlatılabilir")
+        if b.get("confirm") is not True:
+            raise ApiError(400, "confirm:true gerekli")
+        if sys.platform == "win32":
+            raise ApiError(503, "bu kurulumda arayüzden başlatma yok: scripts\\N_MEMOBOT_WSL_BASLAT.bat")
+        if self._unit_active(self.BEKCI_UNIT):
+            raise ApiError(409, "bekçi zaten koşuyor")
+        (self.d / "control" / "durdur.flag").unlink(missing_ok=True)    # eski durdurma bayrağı kalmışsa temizle
+        try:
+            r = subprocess.run(["systemctl", "--user", "start", f"{self.BEKCI_UNIT}.service"],
+                               capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise ApiError(503, f"başlatılamadı: {type(e).__name__}") from e
+        self._audit({"action": "start_bot", "by": str(b.get("by") or "")[:60], "rc": r.returncode, "local": local})
+        if r.returncode != 0:
+            raise ApiError(409, (r.stderr.strip() or "başlatılamadı").splitlines()[0])
+        return {"ok": True, "note": "bekçi başlatıldı; bot ve veri parçaları ~20 sn içinde açılır"}
+
+    def bot_state(self, q):
+        """Arayüz bot kapalıyken de açık olduğu için: bekçi koşuyor mu, bot ne durumda, durdurma bayrağı var mı."""
+        act = self._unit_active(self.BEKCI_UNIT)
+        flag = None
+        try:
+            flag = (self.d / "control" / "durdur.flag").read_text(encoding="utf-8").strip() or None
+        except OSError:
+            pass
+        return {"bekci": "UNKNOWN" if act is None else ("RUNNING" if act else "STOPPED"),
+                "stop_flag": flag, "can_start": act is False and sys.platform != "win32",
+                "ui_own_service": bool(self._unit_active("nmemobot-ui")),
+                "note": ("arayüz kendi servisinde koşuyor: bot kapalıyken de bu ekran açık kalır"
+                         if self._unit_active("nmemobot-ui") else
+                         "arayüzü bekçi açıyor: bot durdurulunca bu ekran da kapanır")}
+
     def _save_sset(self, ss: dict, p: Path, sid: str, changes: dict, by: str) -> None:
         ss = dict(ss)
         ss["version"] = int(ss.get("version") or 0) + 1
@@ -2041,7 +2080,7 @@ GET_ROUTES = {
     "/api/backtest/result": Api.bt_result, "/api/risk/entry-guards": Api.entry_guards, "/api/trailing": Api.trailing,
     "/api/modes": Api.modes, "/api/system": Api.system, "/api/groups": Api.groups,
     "/api/news/summary": Api.news_summary, "/api/news/sources": Api.news_sources, "/api/news/window-perf": Api.news_window_perf,
-    "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status, "/api/data/jobs": Api.data_jobs,
+    "/api/tuning/status": Api.tuning_status, "/api/cloud/status": Api.cloud_status, "/api/data/jobs": Api.data_jobs, "/api/control/bot-state": Api.bot_state,
     "/api/notify": Api.notify_view, "/api/quant": Api.quant, "/api/drift": Api.drift_view, "/api/reports": Api.reports_view, "/api/reports/item": Api.report_item, "/api/reports/chatgpt": Api.report_chatgpt,
     "/api/data/market": Api.data_market, "/api/backup/status": Api.backup_status,
 }
@@ -2050,7 +2089,7 @@ POST_ROUTES = {
     "/api/risk/reset-lock": Api.reset_lock, "/api/risk/limits/preview": Api.limits_preview,
     "/api/risk/limits": Api.limits_save, "/api/risk/policy": Api.risk_policy_save,
     "/api/risk/shadow": Api.risk_shadow_save, "/api/control/shutdown": Api.shutdown,
-    "/api/control/restart": Api.restart,
+    "/api/control/restart": Api.restart, "/api/control/start": Api.start_bot,
     "/api/strategies/bulk": Api.strategies_bulk, "/api/strategies/allowed": Api.allowed_save,
     "/api/data/jobs/start": Api.data_jobs_start, "/api/data/jobs/stop": Api.data_jobs_stop, "/api/risk/entry-guards": Api.guards_save,
     "/api/trailing": Api.trailing_save, "/api/modes": Api.modes_save, "/api/backtest/run": Api.bt_run,

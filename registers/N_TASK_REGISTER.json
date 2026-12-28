@@ -53,7 +53,7 @@
    "tarih": "2026-12-28",
    "karar": "Kullanıcı kuralı: her şey arayüzden kontrol edilebilmeli; terminal gerekmesin.",
    "kapsam": "Veri işleri (geçmiş indirme, katalog) arayüze eklendi; backtest ve optimizasyon zaten arayüzdeydi. Uzun işler artık kendi oturumunda koşuyor (bot güncellemesi öldürmüyor).",
-   "acik": "Bot süreçlerinin (başlat/durdur/yeniden başlat) arayüzden yönetimi — ayrı turda, onay sorarak."
+   "acik": "yok: bot başlat/durdur/yeniden başlat 28.12'de arayüze alındı (arayüz kendi servisinde)"
   }
  },
  "phases": {

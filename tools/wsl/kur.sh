@@ -46,11 +46,14 @@ mkdir -p "$(dirname "$UNIT")"
 install -m 644 tools/wsl/nmemobot-bekci.service "$UNIT"
 install -m 644 tools/wsl/nmemobot-gecmis.service "$(dirname "$UNIT")/nmemobot-gecmis.service"
 install -m 644 tools/wsl/nmemobot-katalog.service "$(dirname "$UNIT")/nmemobot-katalog.service"
+install -m 644 tools/wsl/nmemobot-ui.service "$(dirname "$UNIT")/nmemobot-ui.service"
 if [ -d /run/systemd/system ]; then
   systemctl --user daemon-reload
   systemctl --user enable nmemobot-bekci.service >/dev/null
+  systemctl --user enable nmemobot-ui.service >/dev/null     # arayüz bot kapalıyken de açık kalsın
   sudo loginctl enable-linger "$USER" || true          # oturum kapansa da servis sürsün
-  echo "   -> başlatmak için: systemctl --user start nmemobot-bekci"
+  echo "   -> başlatmak için: systemctl --user start nmemobot-ui && systemctl --user start nmemobot-bekci"
+  echo "      (arayüz kendi servisinde: bot durdurulunca panel açık kalır, bot oradan başlatılabilir)"
   echo "   -> geçmiş veri indirme (uzun sürer, kaldığı yerden devam eder): systemctl --user start nmemobot-gecmis"
   echo "   -> katalog kurulumu (indirme bitince): systemctl --user start nmemobot-katalog"
 else

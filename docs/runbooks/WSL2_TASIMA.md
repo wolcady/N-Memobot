@@ -14,7 +14,8 @@ trilyon; hepsi geri geliyor (evren 100 -> ~119).
 3. Kurulum bitince Demo anahtarlarını kendin gir: `nano ~/.config/nmemobot/env` (sohbete/repoya girmez).
 
 ## Taşıma adımları (Claude)
-1. `bash tools/wsl/kur.sh` — paketler, depo, sanal ortam, klasörler, systemd kullanıcı servisi, testler.
+1. `bash tools/wsl/kur.sh` — paketler, depo, sanal ortam, klasörler, systemd kullanıcı servisleri
+   (`nmemobot-bekci`, `nmemobot-ui`, `nmemobot-gecmis`, `nmemobot-katalog`), testler.
 2. `.wslconfig` yazılır (bellek sınırı + `autoMemoryReclaim=gradual` + tüm işlemciler), `wsl --shutdown` ile uygulanır.
 3. `/etc/wsl.conf`: `[boot] systemd=true`, `[network] generateResolvConf=true`.
 4. Windows'ta **PC açılışında** (oturum açmadan) WSL'i uyandırıp servisi başlatan görev: kullanıcı bir kez
@@ -33,6 +34,7 @@ trilyon; hepsi geri geliyor (evren 100 -> ~119).
 | `vmmem` belleğinin şişmesi | `.wslconfig`: `memory=<RAM_GB>GB`, `autoMemoryReclaim=gradual`, `swap=0` |
 | `/mnt/c` üzerinde yavaşlık | Depo, sanal ortam, katalog, günlükler ext4'te (`~/n-memobot`); `/mnt/c`'de sıcak dosya yok |
 | Durumun Windows'tan görünmemesi | `NMEMOBOT_MIRROR_DIR` aynası: küçük durum/kayıt dosyaları 30 sn'de bir `C:\Bots\N-Memobot\data`'ya kopyalanır (günlük ve katalog kopyalanmaz) |
+| Bot durdurulunca panelin de kapanması | Arayüz kendi servisinde (`nmemobot-ui`): bot kapalıyken ekran açık kalır, Kontrol sayfasından "Botu Başlat" çalışır. Bekçi portu dinleyen varsa arayüzü kendi açmaz; güncellemeden sonra `try-restart` ile arayüz servisi de yenilenir |
 | Windows yeniden başlayınca botun dönmemesi | PC açılış görevi WSL'i uyandırır (linger tek başına yetmez: WSL kapalıyken çalışacak systemd yoktur). 28.12.2026'da bot bu yüzden 6,5 saat kapalı kaldı |
 | Saat kayması (uyku/VPN) | İmzalı istek öncesi sapma ölçülür; 1 sn'yi aşarsa istek gönderilmez (Binance recvWindow 10 sn). Eşitleme: `sudo hwclock -s` |
 | DNS/ağ | Önce varsayılan NAT + `localhostForwarding`; sorun çıkarsa `networkingMode=mirrored` |

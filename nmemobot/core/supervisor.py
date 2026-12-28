@@ -215,8 +215,26 @@ def do_update(st: dict, py: str, target: str) -> bool:
     if changed.strip():
         st["restart_supervisor"] = True
     save_state(st)
+    if (ui_err := restart_external_ui()):
+        log(f"arayüz servisi yenilenemedi ({ui_err}); ekran eski sürümü gösteriyor olabilir")
     log(f"güncellendi {prev[:7]} -> {target[:7]} ({subj}); sağlık kontrolü bekleniyor")
     return True
+
+
+def restart_external_ui() -> str | None:
+    """Arayüz kendi systemd servisinde koşuyorsa güncellemeden sonra onu da yenile — yoksa kullanıcı eski ekranı
+    görmeye devam eder. Servis yoksa ya da bu kurulumda systemd yoksa sessizce atlanır (bekçi arayüzü kendi açar)."""
+    if sys.platform == "win32":
+        return None
+    try:                                      # try-restart: servis yoksa/pasifse hiçbir şey yapmaz
+        r = subprocess.run(["systemctl", "--user", "try-restart", "nmemobot-ui.service"],
+                           capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"{type(e).__name__}"
+    if r.returncode == 0:
+        log("arayüz servisi yenilendi (nmemobot-ui)")
+        return None
+    return (r.stderr or r.stdout or "").strip()[:200] or f"kod {r.returncode}"
 
 
 def rollback(st: dict, py: str, reason: str, tail: str = "") -> None:

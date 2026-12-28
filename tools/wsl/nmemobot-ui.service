@@ -1,0 +1,22 @@
+[Unit]
+Description=N-Memobot arayuzu (bot kapaliyken de acik kalir)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/n-memobot
+# Anahtar gerekmez: arayuz borsaya baglanmaz, yalniz yerel dosyalari okur ve yazar.
+# Bu servis ACIKKEN bekci arayuzu kendisi baslatmaz (portu dinleyen var mi diye bakar).
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/n-memobot/.venv/bin/python -m nmemobot ui
+Restart=always
+RestartSec=5
+Nice=0
+KillSignal=SIGINT
+TimeoutStopSec=20
+StandardOutput=append:%h/n-memobot/data/logs/ui-stdout.log
+StandardError=append:%h/n-memobot/data/logs/ui-stderr.log
+
+[Install]
+WantedBy=default.target

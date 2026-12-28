@@ -306,3 +306,24 @@ def test_yeniden_baslat_dugmesi(env):
     page.wait_for_timeout(400)
     assert not errs, errs[:3]
     page.close()
+
+
+def test_bot_durumu_ve_baslat_paneli(env):
+    """Kontrol sayfası bekçi durumunu gösterir; bot kapalıyken 'Botu Başlat' çıkar, koşarken çıkmaz (28.12)."""
+    url, browser, d = env
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(500)
+    page.evaluate("goNav('kontrol')")
+    page.wait_for_function("document.querySelector('#kontrolBotState') && document.querySelector('#kontrolBotState').innerHTML.length > 20",
+                           timeout=10000)
+    kutu = page.locator("#kontrolBotState")
+    metin = kutu.inner_text()
+    assert "Bekçi" in metin
+    assert any(x in metin for x in ("KOŞUYOR", "DURDU", "BİLİNMİYOR"))      # durum uydurulmaz
+    assert any(x in metin for x in ("arayüz kendi servisinde", "arayüzü bekçi açıyor"))
+    assert not errs, errs[:3]
+    page.close()
