@@ -176,10 +176,10 @@ def _varyant_bolumu(varyant_raporu: dict | None) -> dict:
             "isaret_donen": varyant_raporu.get("isaret_donen") or [],
             "olculemeyen": varyant_raporu.get("olculemeyen") or [],
             "karsilastirma": kars,
-            "eksik_gorevler": ["VAL-04", "VAL-05"],
-            "neden": "VAL-01 (LATE/SHIFT), VAL-02 (ABL) ve VAL-03 (PARAM±%20) koşulabiliyor; varyant bütçesi "
-                     "birleştirme (VAL-04) ve rastgele-giriş / al-tut karşılaştırması (VAL-05) henüz yok — "
-                     "o yönler ölçülmedi sayılır"}
+            "eksik_gorevler": ["VAL-05"],
+            "neden": "VAL-01 (LATE/SHIFT), VAL-02 (ABL), VAL-03 (PARAM±%20) ve VAL-06 (takip stopu ızgarası) "
+                     "koşulabiliyor, VAL-04 ile tek bütçe altında birleştirilebiliyor; rastgele-giriş / al-tut "
+                     "karşılaştırması (VAL-05) henüz yok — o yön ölçülmedi sayılır"}
 
 
 def islemleri_al(rapor: dict, sid: str) -> list[dict]:

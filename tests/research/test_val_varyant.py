@@ -139,7 +139,7 @@ def test_karne_varyant_raporunu_ozetler():
     v = k["varyant_kosulari"]
     assert v["durum"] == "OLCULDU"
     assert v["en_kotu_net_degisim_yuzde"] < -50
-    assert set(v["eksik_gorevler"]) == {"VAL-04", "VAL-05"}, "ölçülmeyen yönler gizlenmemeli"
+    assert set(v["eksik_gorevler"]) == {"VAL-05"}, "ölçülmeyen yönler gizlenmemeli"
 
 
 def test_karne_varyant_hatasini_unrated_yapar():
@@ -512,3 +512,106 @@ def test_backtest_trailing_overrides_strateji_golgesini_temizler():
     assert "trailing_overrides" in src
     assert 'ts["strategies"] = {}' in src
     assert "gölgeliyordu" in src, "temizleme sessiz olmamalı, raporda görünmeli"
+
+
+# ----------------------------------------------------------------- VAL-04 bütçe ve birleştirme
+def runner_duz(islem: int = 150):
+    def runner(sp):
+        sid = (sp.strategies or ["X"])[0]
+        return {"closed_trades": [{"src": sid, "net": 9.0 if i % 3 else -5.0, "fees_usdt": 0.4}
+                                  for i in range(islem)]}
+    return runner
+
+
+def test_maliyet_onceden_hesaplanir():
+    """Bütçe kararı koşarken değil, önceden verilmeli."""
+    m = val.kosu_maliyeti(spec(), SID)
+    assert m["varyant"] == len(val.VARSAYILAN)
+    assert m["trailing"] == 1 + len(val.TRAIL_AKTIVASYON) * len(val.TRAIL_ATR)
+    assert m["parametre"] == 1 + 2 * len(val._sayisal_parametreler(SID))
+    assert m["ablasyon"] == 0, "S20'de kapatılacak kural yok"
+
+
+def test_butce_yetmeyen_arac_hic_kosulmaz():
+    """Yarım koşu yanıltıcıdır: araç ya tamamen koşar ya hiç koşmaz, sebebi raporda kalır."""
+    r = val.tam_kosu(spec(), S18, butce=20, runner=runner_duz(), tf="15m")
+    assert "parametre" in r["atlanan_araclar"]
+    assert "bütçe yetmedi" in r["atlanan_araclar"]["parametre"]
+    assert "parametre" not in r["sonuclar"], "atlanan araç yine de koşulmuş"
+
+
+def test_atlanan_arac_rapordan_dusmez():
+    """Ölçülmeyen şey 'sorun yok' değil 'ölçülmedi'dir."""
+    r = val.tam_kosu(spec(), S18, butce=20, runner=runner_duz(), tf="15m")
+    assert r["atlanan_araclar"], "atlananlar gizlenmiş"
+    assert "ölçülmedi" in r["not"]
+
+
+def test_kosulacak_sey_yoksa_ayri_sebep():
+    """Bütçe yetmemesi ile 'kural yok' farklı şeylerdir; ikisi aynı mesaja indirgenmemeli."""
+    r = val.tam_kosu(spec(), SID, butce=100, runner=runner_duz(), tf="15m")
+    assert "koşulacak bir şey yok" in r["atlanan_araclar"]["ablasyon"]
+
+
+def test_dsr_toplam_deneme_sayisini_kullanir():
+    """Araçlar ayrı koşulsa her biri yalnız kendi denemesini bildirir ve Sharpe aşırı iyimser çıkar."""
+    r = val.tam_kosu(spec(), SID, butce=100, runner=runner_duz(), tf="15m")
+    m = val.kosu_maliyeti(spec(), SID)
+    beklenen = sum(m[a] for a in r["kosulan_araclar"])
+    assert r["dsr_deneme_sayisi"] == beklenen
+    assert r["karne"]["testler"]["dsr"]["denenen_varyant"] == beklenen
+
+
+def test_daha_cok_deneme_dsr_yi_dusurur():
+    """DSR'nin işi tam bu: çok şey deneyip en iyisini göstermeyi cezalandırmak."""
+    az = val.tam_kosu(spec(), S18, butce=20, runner=runner_duz(), tf="15m")
+    cok = val.tam_kosu(spec(), S18, butce=300, runner=runner_duz(), tf="15m")
+    assert cok["dsr_deneme_sayisi"] > az["dsr_deneme_sayisi"]
+    assert cok["karne"]["testler"]["dsr"]["dsr"] <= az["karne"]["testler"]["dsr"]["dsr"]
+
+
+def test_gercek_kosu_sayisi_plani_asmaz():
+    r = val.tam_kosu(spec(), SID, butce=100, runner=runner_duz(), tf="15m")
+    assert r["gercek_kosu"] <= r["harcanan_kosu_plani"] + 1   # +1: birleşik karne için BASE koşusu
+
+
+def test_tek_karne_uretilir_ve_varyant_bolumu_dolar():
+    r = val.tam_kosu(spec(), SID, butce=100, runner=runner_duz(), tf="15m")
+    v = r["karne"]["varyant_kosulari"]
+    assert v["durum"] in ("OLCULDU", "UNRATED")
+    assert set(v.get("eksik_gorevler", [])) == {"VAL-05"}
+
+
+def test_araclar_secilebilir():
+    r = val.tam_kosu(spec(), SID, butce=100, araclar=("varyant",), runner=runner_duz(), tf="15m")
+    assert r["kosulan_araclar"] == ["varyant"]
+    assert set(r["sonuclar"]) == {"varyant"}
+
+
+def test_bilinmeyen_arac_reddedilir():
+    r = val.tam_kosu(spec(), SID, araclar=("varyant", "uydurma"), runner=runner_duz())
+    assert "bilinmeyen araç" in r["error"]
+
+
+@pytest.mark.parametrize("b", [0, 1, -5])
+def test_cok_kucuk_butce_reddedilir(b):
+    r = val.tam_kosu(spec(), SID, butce=b, runner=runner_duz())
+    assert "bütçe en az 2" in r["error"]
+
+
+def test_bir_aracin_hatasi_digerlerini_durdurmaz():
+    def runner(sp):
+        if sp.trailing_overrides:
+            return {"error": "takip stopu koşusu patladı"}
+        return runner_duz()(sp)
+
+    r = val.tam_kosu(spec(), SID, butce=100, runner=runner, tf="15m")
+    assert "varyant" in r["sonuclar"]
+    assert r["sonuclar"]["trailing"].get("error") or r["sonuclar"]["trailing"].get("hatalar")
+
+
+def test_karne_uretilemezse_sebep_yazilir():
+    """BASE koşusu çökerse karne yok ama rapor sessiz kalmamalı."""
+    r = val.tam_kosu(spec(), SID, butce=100, runner=lambda sp: {"error": "katalog yok"}, tf="15m")
+    assert r["karne"] is None
+    assert r["karne_hatasi"] == "katalog yok"

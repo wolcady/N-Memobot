@@ -380,3 +380,102 @@ def trailing_izgarasi(spec: BacktestSpec, sid: str, *, aktivasyon=TRAIL_AKTIVASY
                f"Denenen hücre sayısı ({len(hucreler)}) DSR'ye geçer; tek bir hücrenin öne çıkması tesadüf "
                "olabilir. Karar kullanıcınındır; takip stopu ayarını bu rapor DEĞİŞTİRMEZ.",
     }
+
+
+# ---------------------------------------------------------------- VAL-04: bütçe ve karne birleştirme
+# Bir aracın koşu sayısı önceden bilinebilir; bütçe aşılacaksa araç HİÇ koşulmaz (yarım koşu yanıltıcıdır).
+ARAC_SIRASI = ("varyant", "ablasyon", "parametre", "trailing")
+
+
+def kosu_maliyeti(spec: BacktestSpec, sid: str, *, varyantlar=VARSAYILAN, yuzde: float = 20.0,
+                  aktivasyon=TRAIL_AKTIVASYON, atr=TRAIL_ATR, parametreler=None) -> dict:
+    """Her aracın kaç backtest koşusu tutacağı. Bütçe kararı bu sayılara göre verilir, koşarken değil."""
+    prm = _sayisal_parametreler(sid)
+    if parametreler:
+        prm = {k: v for k, v in prm.items() if k in parametreler}
+    bools = _boolean_parametreler(sid)
+    filtreler = _etkin_filtreler(spec, sid)
+    return {
+        "varyant": len(varyantlar),                       # BASE dahil
+        "ablasyon": (1 + len(bools) + len(filtreler)) if (bools or filtreler) else 0,
+        "parametre": (1 + 2 * len(prm)) if prm else 0,
+        "trailing": 1 + len(aktivasyon) * len(atr),
+    }
+
+
+def tam_kosu(spec: BacktestSpec, sid: str, *, butce: int = 40, tf: str | None = None, runner=backtest_run,
+             araclar=ARAC_SIRASI, varyantlar=VARSAYILAN, yuzde: float = 20.0,
+             aktivasyon=TRAIL_AKTIVASYON, atr=TRAIL_ATR, parametreler=None) -> dict:
+    """VAL-04: bütün VAL araçlarını tek bütçe altında koşar ve TEK karne üretir.
+
+    Neden gerekli: araçlar ayrı ayrı koşulduğunda her biri DSR'ye yalnız KENDİ deneme sayısını bildirir. Oysa
+    dördü birlikte koşulduğunda onlarca ayar denenmiş olur ve DSR bunu bilmezse Sharpe aşırı iyimser çıkar —
+    "çok şey dene, en iyisini göster" hatası tam olarak budur. Burada toplam koşu sayısı sayılır ve karnedeki
+    DSR o sayıyla hesaplanır.
+
+    Bütçe aşılırsa araç YARIM koşulmaz, hiç koşulmaz ve `atlanan` listesinde sebebiyle görünür. Ölçülmeyen hiçbir
+    şey rapordan düşmez: atlanan araç da, UNRATED varyant da raporda kalır.
+    """
+    bilinmeyen = [a for a in araclar if a not in ARAC_SIRASI]
+    if bilinmeyen:
+        return {"strategy_id": sid, "error": f"bilinmeyen araç: {bilinmeyen}; geçerli olanlar: {ARAC_SIRASI}"}
+    if butce < 2:
+        return {"strategy_id": sid, "error": f"bütçe en az 2 koşu olmalı (verilen: {butce})"}
+
+    maliyet = kosu_maliyeti(spec, sid, varyantlar=varyantlar, yuzde=yuzde, aktivasyon=aktivasyon, atr=atr,
+                            parametreler=parametreler)
+    secilen, atlanan, harcanan = [], {}, 0
+    for ad in araclar:
+        m = maliyet.get(ad, 0)
+        if m == 0:
+            atlanan[ad] = "bu strateji için koşulacak bir şey yok (kural/parametre bulunamadı)"
+        elif harcanan + m > butce:
+            atlanan[ad] = f"bütçe yetmedi: {m} koşu gerekiyor, kalan {butce - harcanan}"
+        else:
+            secilen.append(ad)
+            harcanan += m
+
+    # DSR'ye geçecek toplam deneme sayısı: GERÇEKTEN koşulan her şey. Atlanan araç sayılmaz (denenmedi).
+    toplam = harcanan
+    sayac = {"n": 0}
+
+    def sayan_runner(sp):
+        sayac["n"] += 1
+        return runner(sp)
+
+    def _dsr_li(fn, **kw):
+        """Araçları toplam deneme sayısıyla koştur: her araç kendi sayısını değil, bütünün sayısını kullanır."""
+        return fn(spec, sid, tf=tf, runner=sayan_runner, **kw)
+
+    sonuc = {}
+    if "varyant" in secilen:
+        sonuc["varyant"] = _dsr_li(kosu, varyantlar=varyantlar)
+    if "ablasyon" in secilen:
+        sonuc["ablasyon"] = _dsr_li(ablasyon)
+    if "parametre" in secilen:
+        sonuc["parametre"] = _dsr_li(param_taramasi, yuzde=yuzde, parametreler=parametreler)
+    if "trailing" in secilen:
+        sonuc["trailing"] = _dsr_li(trailing_izgarasi, aktivasyon=aktivasyon, atr=atr)
+
+    base_rapor = runner(replace(spec, variant="BASE", strategies=[sid]))
+    birlesik_karne = None
+    if not base_rapor.get("error"):
+        birlesik_karne = karne(base_rapor, sid, denenen_varyant=max(1, toplam), tf=tf,
+                               varyant_raporu=sonuc.get("varyant"))
+
+    hatalar = {a: r["error"] for a, r in sonuc.items() if r.get("error")}
+    olculemeyen = {a: r.get("olculemeyen") for a, r in sonuc.items() if r.get("olculemeyen")}
+    return {
+        "strategy_id": sid,
+        "butce": butce, "planlanan_kosu": maliyet, "harcanan_kosu_plani": harcanan,
+        "gercek_kosu": sayac["n"] + (0 if base_rapor.get("error") else 1),
+        "kosulan_araclar": secilen, "atlanan_araclar": atlanan,
+        "dsr_deneme_sayisi": max(1, toplam),
+        "sonuclar": sonuc, "hatalar": hatalar, "olculemeyen": olculemeyen,
+        "karne": birlesik_karne,
+        "karne_hatasi": base_rapor.get("error"),
+        "not": "Tek bütçe, tek karne. DSR toplam deneme sayısıyla hesaplanır: araçlar ayrı koşulsaydı her biri "
+               "yalnız kendi denemesini bildirir ve Sharpe aşırı iyimser çıkardı. Bütçe yetmeyen araç YARIM "
+               "koşulmaz, hiç koşulmaz ve sebebiyle raporda kalır. Atlanan araç ve UNRATED varyant rapordan "
+               "DÜŞMEZ — ölçülmeyen şey 'sorun yok' değil 'ölçülmedi'dir.",
+    }

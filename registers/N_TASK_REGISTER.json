@@ -889,8 +889,9 @@
     "id": "VAL-04",
     "task": "Varyant bütçesi ve karne birleştirme: koşu sayısı sınırı, ölçülmeyen varyantların raporda kalması",
     "kind": "YENİ",
-    "status": "PLANLANDI",
-    "result": "research/proof.py karnesi varyant sonuçlarını da gösterecek; bütçe dışı kalan 'ölçülmedi' (geçti değil)."
+    "status": "YAZILDI (test) 29.12.2026",
+    "result": "research/proof.py karnesi varyant sonuçlarını da gösterecek; bütçe dışı kalan 'ölçülmedi' (geçti değil).",
+    "note": "research/val.tam_kosu: dört aracı tek bütçe altında koşar, TEK karne üretir. Kritik nokta: DSR'ye TOPLAM deneme sayısı geçer (ayrı koşulsalar her biri yalnız kendi denemesini bildirir ve Sharpe aşırı iyimser çıkardı). Maliyet önceden hesaplanır (kosu_maliyeti); bütçe yetmeyen araç YARIM koşulmaz, hiç koşulmaz ve sebebiyle raporda kalır. Atlanan araç ve UNRATED varyant rapordan düşmez."
    },
    {
     "id": "VAL-05",
