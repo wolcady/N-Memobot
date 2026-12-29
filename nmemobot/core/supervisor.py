@@ -598,10 +598,19 @@ def run(py: str | None = None, cmd=None, sleep=time.sleep, max_cycles=None, bot_
             event(st, "BAN_BEKLEME", wait_s=int(ban_s),
                   reason="Binance IP yasağı sürüyor: bot başlatılmadı, yasağın bitişi bekleniyor")
             log(f"Binance IP yasağı: {int(ban_s // 60)} dk {int(ban_s % 60)} sn bekleniyor (bot başlatılmadı)")
+            # Yan süreçler yasaktan BAĞIMSIZ çalışmalı: haber kaynakları Binance değil (13/14 kaynak yasakta da
+            # yoklanıyor) ve kapı ON iken haber yoksa her giriş engellenir. 29.12.2026 07:56: bu `continue`
+            # ensure_news/ensure_notifier satırının ÜSTÜNDEYDİ; yasak yazılır yazılmaz haber süreci başlatılmadı,
+            # kapsam bayatladı ve 100 denetimin 98'i engellenecek duruma geldi — bot boşuna koştu.
+            ensure_notifier(py)
+            ensure_news(py)
             # Dilim dilim uyu: yasak dosyası elle silinebilir ya da süresi değişebilir, her dilimde yeniden okunur.
+            # Her dilimde yan süreçler de yoklanır: yasak saatlerce sürebilir, haber o sürede ölü kalmamalı.
             kalan = ban_s
             while kalan > 0:
                 sleep(min(BAN_DILIM_S, kalan))
+                ensure_notifier(py)
+                ensure_news(py)
                 kalan = min(kalan - BAN_DILIM_S, ban_kalan_s())
             continue
         bot = (bot_factory or BotGroup)(py, cmd)

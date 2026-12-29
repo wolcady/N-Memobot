@@ -152,3 +152,36 @@ def test_dusen_parca_loglanir():
     g.bots = [_B(None), _B(None), _B(1), _B(None)]
     assert g.poll() == 1
     assert g.dusen_parca == 2
+
+
+def test_yasak_beklenirken_yan_surecler_calisir(ban_dosyasi, monkeypatch):
+    """Haber ve bildirim süreçleri yasaktan BAĞIMSIZ çalışmalı.
+
+    29.12.2026 07:56: yasak beklemesi için eklenen `continue`, ensure_news/ensure_notifier satırının üstündeydi.
+    Yasak yazılır yazılmaz haber süreci başlatılmadı; kapsam bayatladı (son başarılı kontrol 6 saat önce),
+    kapı ON olduğu için 100 denetimin 98'i engellenecek duruma geldi ve bot boşuna koştu.
+    Haber kaynaklarının 13'ü Binance değil: yasak onları ilgilendirmiyor.
+    """
+    ban_dosyasi({"until_ms": int((time.time() + 600) * 1000)})
+    cagrilan, baslatilan = [], []
+
+    class SahteBot:
+        def __init__(self, py, cmd):
+            baslatilan.append(1)
+
+    monkeypatch.setattr(S, "ensure_requirements", lambda py: (True, ""))
+    monkeypatch.setattr(S, "load_state", lambda: {})
+    monkeypatch.setattr(S, "save_state", lambda st: None)
+    monkeypatch.setattr(S, "event", lambda st, k, **kw: None)
+    monkeypatch.setattr(S, "acquire_lock", lambda: True)
+    monkeypatch.setattr(S, "release_lock", lambda: None)
+    monkeypatch.setattr(S, "ensure_news", lambda py: cagrilan.append("haber"))
+    monkeypatch.setattr(S, "ensure_notifier", lambda py: cagrilan.append("bildirim"))
+
+    S.run(py="python", cmd=["x"], sleep=lambda s: None, max_cycles=1, bot_factory=SahteBot)
+
+    assert baslatilan == [], "yasak sürerken bot başlatıldı"
+    assert "haber" in cagrilan, "yasak sürerken haber süreci yoklanmadı"
+    assert "bildirim" in cagrilan, "yasak sürerken bildirim süreci yoklanmadı"
+    # Uyku dilimlerinde de yoklanmalı: yasak saatlerce sürebilir, haber arada ölürse kimse açmaz.
+    assert cagrilan.count("haber") >= 2, f"yalnız bir kez yoklandı: {cagrilan}"
