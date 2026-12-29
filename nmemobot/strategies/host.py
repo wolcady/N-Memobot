@@ -147,6 +147,10 @@ class StrategyHostConfig(ActorConfig, frozen=True):
     allowed: tuple[str, ...] | None = None       # Demo'da çalışmasına izin verilen stratejiler (None = taşınmış hepsi)
     market_context: bool = True                  # S08 funding/OI bağlamı REST'ten (testlerde kapalı)
     reload_s: int = 10                           # ayar/durum yoklaması (backtest: seyrek; dosya yazımı yavaşlatır)
+    # VAL-01 LATE varyantı: giriş sinyalini bu kadar bar GECİKTİR (0 = üretim davranışı, değişmez).
+    # Amaç: "kâr tam zamanlamaya mı bağlı?" sorusunu ölçmek. Bir bar geç girince kâr buharlaşıyorsa sonuç
+    # gerçek değildir. Yalnız YENİ GİRİŞ (entry/reverse) gecikir; çıkış, stop ve kapanış ASLA geciktirilmez.
+    signal_delay_bars: int = 0
 
 
 class StrategyHost(Actor):
@@ -154,6 +158,7 @@ class StrategyHost(Actor):
         super().__init__(config)
         self.settings_path = Path(config.data_dir) / "settings" / "strategy_settings.json"
         self.runners: dict[tuple[str, str], object] = {}      # (strateji, sembol) -> örnek
+        self._gecikmeli: dict[str, dict] = {}                 # VAL-01 LATE: sembol -> bekleyen giriş
         from nmemobot.strategies.market_ctx import MarketContext
         self.market = MarketContext(data_dir=config.data_dir)            # funding/OI bağlamı (arka planda)
         self.last_open: dict[tuple[str, str], int] = {}
@@ -322,6 +327,8 @@ class StrategyHost(Actor):
     def _feed(self, bar: Bar, live: bool) -> None:
         sym = bar.bar_type.instrument_id.symbol.value.removesuffix("-PERP")
         xb = bar_to_xbar(bar)
+        if live and self.config.signal_delay_bars > 0:
+            self._gecikmeli_yayimla(sym, xb)         # önceki barın bekleyen girişi bu barda çıkar
         batch = []
         for (sid, s), r in self.runners.items():
             if s != sym:
@@ -434,10 +441,33 @@ class StrategyHost(Actor):
         sid = dec["strategy_id"]
         out, xb = plans[sid]
         if dec["intent"] == "REVERSE":
-            self._publish({"kind": "reverse", "symbol": sym, "intent": self._intent(sid, sym, out.plan),
-                           "reason": (out.exit or {}).get("reason")}, sid, sym, out, xb)
+            msg = {"kind": "reverse", "symbol": sym, "intent": self._intent(sid, sym, out.plan),
+                   "reason": (out.exit or {}).get("reason")}
         elif dec["intent"] == "OPEN":
-            self._publish({"kind": "entry", "symbol": sym, "intent": self._intent(sid, sym, out.plan)}, sid, sym, out, xb)
+            msg = {"kind": "entry", "symbol": sym, "intent": self._intent(sid, sym, out.plan)}
+        else:
+            return
+        if self.config.signal_delay_bars > 0:        # VAL-01 LATE: girişi geciktir (yalnız araştırma koşusu)
+            self._gecikmeli[sym] = {"kalan": self.config.signal_delay_bars, "msg": msg, "sid": sid,
+                                    "out": out, "xb": xb}
+            return
+        self._publish(msg, sid, sym, out, xb)
+
+    def _gecikmeli_yayimla(self, sym: str, xb) -> None:
+        """VAL-01 LATE: bekleyen girişi, gecikme dolduğunda GÜNCEL barla yayımlar.
+
+        Plan (yön, stop, hedef) sinyal anındaki haliyle kalır; değişen yalnız emrin verildiği an — ölçmek
+        istediğimiz tam olarak bu. Bekleyen sinyal, gecikme süresince yeni bir sinyal gelirse ÜZERİNE yazılır
+        (en güncel niyet geçerlidir); bu da gerçek davranışa uyar.
+        """
+        g = self._gecikmeli.get(sym)
+        if not g:
+            return
+        g["kalan"] -= 1
+        if g["kalan"] > 0:
+            return
+        self._gecikmeli.pop(sym, None)
+        self._publish(g["msg"], g["sid"], sym, g["out"], xb)
 
     def _record_coord(self, sym: str, dec: dict) -> None:
         d = Path(self.config.data_dir) / "strategy"

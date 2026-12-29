@@ -15,7 +15,7 @@ import json
 import shutil
 import tempfile
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -40,6 +40,17 @@ class BacktestSpec:
     universe_data_dir: str | None = None          # N5-06: canlı evren arşivi (data/universe_archive)
     universe_archive_dir: str | None = None       # N5-06: yeniden kurulan arşiv (<archive>/universe_hist)
     universe_strict: bool = False                 # arşiv dönemi kapsamıyorsa S17/S19 bugünkü listeye DÜŞMEZ
+    # VAL-01 varyantları (Kanıt Masası). BASE = normal koşu; diğerleri aynı stratejiyi bozulmuş koşulda dener:
+    #   LATE    - giriş `variant_bars` bar geç verilir (kâr tam zamanlamaya bağlıysa buharlaşır)
+    #   SHIFT_S - pencerenin BAŞINDAN `variant_days` gün kırpılır (sonuç dönem seçimine bağlı mı?)
+    #   SHIFT_E - pencerenin SONUNDAN `variant_days` gün kırpılır
+    # Bir varyantta sonuç çöküyorsa strateji o koşula aşırı uyumludur; karne bunu ayrıca bildirir.
+    variant: str = "BASE"
+    variant_bars: int = 1
+    variant_days: int = 7
+
+
+VARYANTLAR = ("BASE", "LATE", "SHIFT_S", "SHIFT_E")
 
 
 def _decimals(step: str) -> int:
@@ -139,6 +150,21 @@ def run(spec: BacktestSpec) -> dict:
     from nmemobot.execution.core import ExecutionCore, ExecutionCoreConfig
     from nmemobot.strategies.host import StrategyHost, StrategyHostConfig
 
+    # Varyant ve pencere kontrolü EN BAŞTA: ucuz kontrol, ayar/katalog okumadan önce (yanlış varyantla
+    # dakikalarca koşup sonunda hata vermek yerine hemen söyle).
+    if spec.variant not in VARYANTLAR:
+        return {"error": f"bilinmeyen varyant: {spec.variant}; geçerli olanlar: {VARYANTLAR}"}
+    _bas, _bit = datetime.fromisoformat(spec.start), datetime.fromisoformat(spec.end)
+    if spec.variant == "SHIFT_S":
+        _bas += timedelta(days=spec.variant_days)
+    elif spec.variant == "SHIFT_E":
+        _bit -= timedelta(days=spec.variant_days)
+    if _bas >= _bit:
+        return {"error": f"{spec.variant}: pencere kalmadı ({spec.variant_days} gün kırpıldı, toplam "
+                         f"{(datetime.fromisoformat(spec.end) - datetime.fromisoformat(spec.start)).days} gün)"}
+    if spec.variant == "LATE" and not 1 <= spec.variant_bars <= 20:
+        return {"error": f"LATE: variant_bars 1-20 arası olmalı (verilen: {spec.variant_bars})"}
+
     sdir = Path(spec.settings_dir)
     sids, syms = wanted(sdir, spec.strategies, spec.symbols)
     work = Path(tempfile.mkdtemp(prefix="nm_bt_"))
@@ -160,8 +186,8 @@ def run(spec: BacktestSpec) -> dict:
         xi = BinanceRest("MAINNET").exchange_info()
     rows = {s["symbol"]: s for s in xi.get("symbols", [])}
     cat = ParquetDataCatalog(spec.catalog_dir)
-    t0 = int(datetime.fromisoformat(spec.start).replace(tzinfo=timezone.utc).timestamp() * 1e9)
-    t1 = int(datetime.fromisoformat(spec.end).replace(tzinfo=timezone.utc).timestamp() * 1e9)
+    t0 = int(_bas.replace(tzinfo=timezone.utc).timestamp() * 1e9)
+    t1 = int(_bit.replace(tzinfo=timezone.utc).timestamp() * 1e9)
 
     eng = BacktestEngine(BacktestEngineConfig(trader_id=TraderId("NMBT-001"), logging=LoggingConfig(log_level="ERROR"),
                                               risk_engine=RiskEngineConfig(bypass=False)))
@@ -191,7 +217,9 @@ def run(spec: BacktestSpec) -> dict:
     # getiriyordu. Diğer tüm risk kuralları (işlem başı risk, günlük zarar, kademe, bütçe) aynen çalışır.
     ex.risk_state.dd_lock_enabled = False
     eng.add_strategy(ex)
-    eng.add_actor(StrategyHost(StrategyHostConfig(data_dir=str(work), market_context=False, reload_s=3600)))
+    eng.add_actor(StrategyHost(StrategyHostConfig(
+        data_dir=str(work), market_context=False, reload_s=3600,
+        signal_delay_bars=spec.variant_bars if spec.variant == "LATE" else 0)))
     from nmemobot.data.universe_hist import Membership
     mem = Membership(spec.universe_data_dir, spec.universe_archive_dir)
     ucov = mem.coverage(t0 // 1_000_000, t1 // 1_000_000, used)

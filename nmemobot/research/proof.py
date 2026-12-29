@@ -155,7 +155,32 @@ def dsr(trades: list[dict], denenen_varyant: int = 1) -> dict:
             "not": "deneme sayısı arttıkça eşik yükselir: aynı Sharpe daha az inandırıcı olur"}
 
 
-def karne(rapor: dict, sid: str, *, denenen_varyant: int = 1, tf: str | None = None) -> dict:
+def _varyant_bolumu(varyant_raporu: dict | None) -> dict:
+    """VAL-01 varyant koşularının karnedeki yeri.
+
+    Rapor verilmediyse durum YOK kalır: ölçülmedi sayılır, GEÇTİ sayılmaz. Verildiyse ölçüm özetlenir —
+    yine de geçti/kaldı denmez, eşik önerilmez; karar olgunluk kapıları ve kullanıcıdadır.
+    """
+    if not varyant_raporu:
+        return {"durum": "YOK", "gorevler": ["VAL-01", "VAL-02", "VAL-03", "VAL-04", "VAL-05"],
+                "neden": "LATE / SHIFT / ABL / PARAM±%20 varyantları ve rastgele-giriş / al-tut "
+                         "karşılaştırması koşulmadı; ölçülmedi sayılır, geçti sayılmaz"}
+    if varyant_raporu.get("error"):
+        return {"durum": "UNRATED", "neden": varyant_raporu["error"]}
+    kars = varyant_raporu.get("karsilastirma") or []
+    return {"durum": "OLCULDU" if any(k.get("durum") == "OLCULDU" for k in kars) else "UNRATED",
+            "kosulan": ["BASE"] + [k.get("varyant") for k in kars],
+            "en_kotu_net_degisim_yuzde": varyant_raporu.get("en_kotu_net_degisim_yuzde"),
+            "isaret_donen": varyant_raporu.get("isaret_donen") or [],
+            "olculemeyen": varyant_raporu.get("olculemeyen") or [],
+            "karsilastirma": kars,
+            "eksik_gorevler": ["VAL-02", "VAL-04", "VAL-05"],
+            "neden": "VAL-01 (LATE/SHIFT) ve VAL-03 (PARAM) koşuldu; ABL, bütçe birleştirme ve rastgele-giriş "
+                     "karşılaştırması henüz yok — o yönler ölçülmedi sayılır"}
+
+
+def karne(rapor: dict, sid: str, *, denenen_varyant: int = 1, tf: str | None = None,
+          varyant_raporu: dict | None = None) -> dict:
     """Bir stratejinin kanıt karnesi. `rapor` koşmuş bir backtest raporudur; burada hiçbir koşu tekrarlanmaz."""
     trades = [t for t in (rapor.get("closed_trades") or []) if (t.get("src") or t.get("strategy_id")) == sid]
     yeter, n, esik = ornegi_yeterli(trades, tf)
@@ -165,10 +190,7 @@ def karne(rapor: dict, sid: str, *, denenen_varyant: int = 1, tf: str | None = N
     olcumsuz = [k for k, v in testler.items() if v.get("durum") == "UNRATED" or v.get("status") == "UNRATED"]
     return {"sema": "kanit_masasi-1", "strateji": sid, "islem": n, "ornek_esigi": esik, "ornek_yeterli": yeter,
             "testler": testler, "olculemeyen": olcumsuz,
-            "varyant_kosulari": {"durum": "YOK", "gorevler": ["VAL-01", "VAL-02", "VAL-03", "VAL-04", "VAL-05"],
-                                 "neden": "LATE / SHIFT / ABL / PARAM±%20 varyantları ve rastgele-giriş / al-tut "
-                                          "karşılaştırması backtest koşucusuna bağlanmadı (VAL fazı); ölçülmedi "
-                                          "sayılır, geçti sayılmaz"},
+            "varyant_kosulari": _varyant_bolumu(varyant_raporu),
             "not": "karne gösterim içindir: hiçbir ayarı, stratejiyi ya da bot davranışını değiştirmez"}
 
 
