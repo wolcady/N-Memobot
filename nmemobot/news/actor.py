@@ -182,18 +182,42 @@ class NewsActor:
 
     # ------------------------------------------------------------------ kalıcılık
     def _restore(self):
+        """Kurtarma dosyasını yükler. BOZUK KAYIT SÜRECİ DÜŞÜRMEZ.
+
+        29.12.2026: engine.json içindeki tek bozuk öğe `_index(it)` sırasında KeyError atıyor, bu da __init__'i
+        düşürüyordu: süreç hiç başlamaz, bekçi yeniden başlatır, yine aynı dosyayı okur — sonsuz döngü. Kurtarma
+        dosyası en iyi çabadır: okunabileni al, okunamayanı atla ve say.
+        """
         try:
             st = json.loads((self.d / "news" / "engine.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            if not isinstance(st, dict):
+                raise ValueError("engine.json bir nesne değil")
+        except (OSError, ValueError) as e:
+            self.restore_error = f"{type(e).__name__}: {e}"[:200]
             return
+        self.restore_error = None
+        atlanan = 0
         e = self.engine
-        for it in st.get("items", []):
-            e._index(it)
-        for eid, ev in st.get("events", {}).items():
-            e.events[eid] = ev
-        e.sources.update(st.get("sources", {}))
-        self.seq = st.get("seq", 0)
-        e.now_ms = st.get("now_ms", 0)
+        for it in (st.get("items") or []):
+            try:
+                e._index(it)
+            except Exception:                              # noqa: BLE001 - bozuk öğe atlanır
+                atlanan += 1
+        for eid, ev in (st.get("events") or {}).items():
+            try:
+                if ev["versions"][-1]:                     # en az bir sürümü olmalı; yoksa kullanılamaz
+                    e.events[eid] = ev
+            except Exception:                              # noqa: BLE001
+                atlanan += 1
+        try:
+            e.sources.update(st.get("sources") or {})
+        except Exception:                                  # noqa: BLE001
+            atlanan += 1
+        self.seq = st.get("seq", 0) if isinstance(st.get("seq"), int) else 0
+        e.now_ms = st.get("now_ms", 0) if isinstance(st.get("now_ms"), int) else 0
+        self.restore_skipped = atlanan
+        if atlanan:
+            print(f"[haber] kurtarma dosyasında {atlanan} bozuk kayıt atlandı", flush=True)
 
     def _prune(self, t):
         cut = t - RETENTION_DAYS * 86_400_000
@@ -236,11 +260,21 @@ class NewsActor:
         cov = {s: e.coverage(s, t) for s in ("BTCUSDT", "ETHUSDT", "*")}
         self._write(self.d / "news" / "state.json", {"at_ms": t, "events": e.events, "coverage": cov})
         if self.new_versions:
-            f = self.d / "news" / f"events_{datetime.now(timezone.utc):%Y%m}.jsonl"
-            with open(f, "a", encoding="utf-8") as fh:
-                for v in self.new_versions:
-                    fh.write(json.dumps(v, ensure_ascii=False, default=str) + "\n")
-            self.new_versions = []
+            # Yazılamazsa listeyi SINIRLA: 29.12.2026'ya kadar hata durumunda hiç temizlenmiyordu ve her turda
+            # büyüyordu (bellek sızıntısı). Denetim kaydı önemlidir ama süreci tüketmesine izin verilmez.
+            try:
+                f = self.d / "news" / f"events_{datetime.now(timezone.utc):%Y%m}.jsonl"
+                f.parent.mkdir(parents=True, exist_ok=True)
+                with open(f, "a", encoding="utf-8") as fh:
+                    for v in self.new_versions:
+                        fh.write(json.dumps(v, ensure_ascii=False, default=str) + "\n")
+                self.new_versions = []
+            except OSError as e:
+                if len(self.new_versions) > 5000:
+                    atilan = len(self.new_versions) - 5000
+                    del self.new_versions[:atilan]
+                    print(f"[haber] olay dosyası yazılamıyor ({type(e).__name__}); en eski {atilan} kayıt "
+                          f"bellekten düşürüldü", flush=True)
         self._write(self.d / "status" / "news.json", self.status(t, cov))
 
     def status(self, t, cov=None) -> dict:
@@ -276,7 +310,9 @@ class NewsActor:
         recent.sort(key=lambda x: -(x["available_at_ms"] or 0))
         healthy = [r for r in rows if r["enabled"] and r["health"] == "HEALTHY"]
         failing = [r["source_id"] for r in rows if r["enabled"] and r["health"] in ("CHECK_FAILED", "PARSE_FAILED", "STALE")]
-        okt = [r["last_success_ms"] for r in rows if r["last_success_ms"]]
+        # Yalnız ETKİN kaynaklar: kapalı bir kaynağın günler önceki başarısı "son başarılı kontrol" sayılırsa
+        # panel haber akışını taze gösterir (29.12.2026).
+        okt = [r["last_success_ms"] for r in rows if r["enabled"] and r["last_success_ms"]]
         return {"at_ms": t, "enabled": self.settings["enabled"], "settings": {k: v for k, v in self.settings.items()},
                 "settings_error": self.settings_error, "news_source": "VAR (Haber Actor)" if self.settings["enabled"] else
                 "KAPALI (Haber Kaynakları ayarı)", "sources": rows, "sources_enabled": len(en),
@@ -294,7 +330,10 @@ class NewsActor:
         if getattr(src, "key_required", False):        # NEWS-10: anahtar İSTEK ANINDA eklenir (adreste tutulmaz)
             from nmemobot.news.providers import istek_adresi, istek_parametreleri
             prm = istek_parametreleri(src.id, self.cfg, secrets_dir=self.d / "secrets", backend=self.secret_backend)
-            if prm is None:                            # anahtar yok: istek atılmaz, kaynak kapalı kalır
+            if prm is None:
+                # Anahtar yok: istek atılmaz. next_due YİNE DE ileri alınır — 29.12.2026'ya kadar alınmıyordu ve
+                # anahtarsız kaynak her turda (2 sn) yeniden deneniyordu (boşuna döngü).
+                self.next_due[src.id] = self.clock() / 1000 + S.interval_s(self.cfg, src)
                 return
             url = istek_adresi(src.url, prm)
         p = self.fetch(url, UA + (f" {self.settings['contact']}" if self.settings.get("contact") else ""),
@@ -329,8 +368,25 @@ class NewsActor:
         now_s = self.clock() / 1000
         for src in S.enabled_sources(self.cfg, secrets_dir=self.d / 'secrets', backend=self.secret_backend):
             if self.next_due.get(src.id, 0) <= now_s:
-                self.poll_source(src)
-                n += 1
+                try:
+                    self.poll_source(src)
+                    n += 1
+                except Exception as e:                     # noqa: BLE001
+                    # 29.12.2026: tek bir kaynağın istisnası TÜM turu düşürüyordu; kalan kaynaklar yoklanmıyor,
+                    # persist çağrılmıyor, state.json bayatlıyor ve kapı ON'da her girişi engelliyordu.
+                    # Bir kaynağın arızası diğerlerini durdurmaz: say, geri çekil, devam et.
+                    self.fails[src.id] = self.fails.get(src.id, 0) + 1
+                    bekle = max(S.interval_s(self.cfg, src),
+                                min(self.settings["backoff_max_s"],
+                                    self.settings["backoff_initial_s"] * 2 ** (self.fails[src.id] - 1)))
+                    self.next_due[src.id] = now_s + bekle
+                    st = self.engine._src(src.id)
+                    st["last_status"] = "CHECK_FAILED"
+                    st["last_error"] = f"{type(e).__name__}: {e}"[:200]
+                    st["last_attempt_ms"] = self.clock()
+                    st["consecutive_failures"] = self.fails[src.id]
+                    print(f"[haber] {src.id} yoklanamadı ({type(e).__name__}), {int(bekle)} sn sonra yeniden",
+                          flush=True)
         return n
 
 
@@ -350,6 +406,9 @@ def main(data_dir) -> int:
     # 28.12.2026 dersi: User-Agent hatası yüzünden süreç 9 saat ayakta kaldı ve tek bir kaynak bile yoklamadı;
     # hata yakalandığı için ölmedi, ölmediği için de düzeltilmiş kod yüklenemedi. ~2 sn aralıkla 300 tur = ~10 dk.
     HATA_CIKIS = 300
+    # Hata İMZASINDAN BAĞIMSIZ ardışık sayaç. 29.12.2026: yalnız aynı imza sayılıyordu; dönüşümlü iki hata
+    # (A, B, A, B...) sayacı her turda sıfırlıyor ve süreç hiç çıkmıyordu — oysa hiçbir kaynak yoklanmıyor.
+    ardisik_hata = 0
     while True:
         try:
             if time.time() - last_cfg >= 30:
@@ -363,9 +422,14 @@ def main(data_dir) -> int:
             if n or time.time() - last_write >= 30:
                 last_write = time.time()
                 a.persist()
+            ardisik_hata = 0
+            if son_hata is not None:
+                print(f"[haber] hata durumu bitti ({son_hata_n} tekrardan sonra)", flush=True)
+                son_hata, son_hata_n = None, 0
         except Exception as e:  # noqa: BLE001 - süreç ayakta kalır
             # Aynı hata tekrarlanıyorsa her turda yazma: 28.12'de tek bir hata günlüğü 2,7 MB şişirdi.
             imza = f"{type(e).__name__}: {e}"
+            ardisik_hata += 1
             if imza != son_hata:
                 son_hata, son_hata_n = imza, 1
                 print(f"[haber] hata: {imza}", flush=True)
@@ -373,9 +437,18 @@ def main(data_dir) -> int:
                 son_hata_n += 1
                 if son_hata_n in (10, 100) or son_hata_n % 1000 == 0:
                     print(f"[haber] hata ({son_hata_n} kez, ayn\u0131): {imza}", flush=True)
-                if son_hata_n >= HATA_CIKIS:
-                    print(f"[haber] ayn\u0131 hata {son_hata_n} kez: hi\u00e7bir kaynak yoklanam\u0131yor, "
-                          f"s\u00fcre\u00e7 \u00e7\u0131k\u0131yor (bek\u00e7i yeniden ba\u015flatacak): {imza}",
-                          flush=True)
-                    return 1
+            # Durumu YİNE DE yaz: hata sürerken persist hiç çağrılmıyordu, state.json bayatlıyor ve kapı ON'da
+            # kapsamı UNKNOWN sayıp HER girişi engelliyordu (29.12.2026 sabahı: 100 denetimin 98'i).
+            # Panel böylece "Actor yaşıyor ama yoklayamıyor" ile "Actor ölü"yü ayırt edebilir.
+            if time.time() - last_write >= 30:
+                last_write = time.time()
+                try:
+                    a.persist()
+                except Exception as e2:                   # noqa: BLE001 - yazamıyorsa da süreç ayakta kalır
+                    print(f"[haber] durum yazılamadı: {type(e2).__name__}: {e2}"[:200], flush=True)
+            if ardisik_hata >= HATA_CIKIS:
+                print(f"[haber] {ardisik_hata} tur \u00fcst \u00fcste hata: hi\u00e7bir kaynak yoklanam\u0131yor, "
+                      f"s\u00fcre\u00e7 \u00e7\u0131k\u0131yor (bek\u00e7i yeniden ba\u015flatacak): {imza}",
+                      flush=True)
+                return 1
         time.sleep(2)
