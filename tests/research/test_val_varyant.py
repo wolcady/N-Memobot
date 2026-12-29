@@ -139,7 +139,8 @@ def test_karne_varyant_raporunu_ozetler():
     v = k["varyant_kosulari"]
     assert v["durum"] == "OLCULDU"
     assert v["en_kotu_net_degisim_yuzde"] < -50
-    assert set(v["eksik_gorevler"]) == {"VAL-05"}, "ölçülmeyen yönler gizlenmemeli"
+    assert v["eksik_gorevler"] == [], "VAL-01..06 yazıldı"
+    assert "aynı şey değildir" in v["neden"], "araç varlığı ölçüm sanılmamalı"
 
 
 def test_karne_varyant_hatasini_unrated_yapar():
@@ -579,7 +580,7 @@ def test_tek_karne_uretilir_ve_varyant_bolumu_dolar():
     r = val.tam_kosu(spec(), SID, butce=100, runner=runner_duz(), tf="15m")
     v = r["karne"]["varyant_kosulari"]
     assert v["durum"] in ("OLCULDU", "UNRATED")
-    assert set(v.get("eksik_gorevler", [])) == {"VAL-05"}
+    assert v.get("eksik_gorevler") == []
 
 
 def test_araclar_secilebilir():
@@ -615,3 +616,143 @@ def test_karne_uretilemezse_sebep_yazilir():
     r = val.tam_kosu(spec(), SID, butce=100, runner=lambda sp: {"error": "katalog yok"}, tf="15m")
     assert r["karne"] is None
     assert r["karne_hatasi"] == "katalog yok"
+
+
+# ----------------------------------------------------------------- VAL-05 rastgele giriş / al-tut
+def oynak_mumlar(n=5000, tohum=7, egim=0.0002, oynaklik=0.01):
+    """Gerçekçi dağılım için oynak seri: sabit artışta her rastgele giriş aynı getiriyi verir, dağılım yayılmaz."""
+    import random
+    r = random.Random(tohum)
+    fiyat, out = 100.0, []
+    for _ in range(n):
+        fiyat *= 1.0 + egim + r.gauss(0, oynaklik)
+        out.append({"close": max(1e-6, fiyat)})
+    return out
+
+
+def islemler(net_fn, n=150, bar=8, notional=1000.0, fee=0.5, side="LONG"):
+    return [{"src": SID, "net": net_fn(i), "fees_usdt": fee, "duration_ns": bar * 900_000 * 1e6,
+             "notional_usdt": notional, "side": side} for i in range(n)]
+
+
+def test_vale05_profil_cikarilir():
+    """Rastgele girişin adil olması profile bağlı: sayı, süre, yön, büyüklük, maliyet."""
+    tr = islemler(lambda i: 12.0 if i % 3 else -7.0)
+    p = val._islem_profili(tr, 900_000)
+    assert p["durum"] == "OK"
+    assert p["islem"] == 150 and p["ortalama_bar"] == 8
+    assert p["ortalama_notional"] == 1000.0 and p["ortalama_maliyet"] == 0.5
+    assert p["short_orani"] == 0.0
+
+
+def test_vale05_short_orani_sayilir():
+    tr = islemler(lambda i: 5.0, n=100, side="LONG")[:50] + islemler(lambda i: 5.0, n=100, side="SHORT")[:50]
+    p = val._islem_profili(tr, 900_000)
+    assert p["short_orani"] == 0.5
+
+
+def test_vale05_eksik_alan_tahmin_edilmez():
+    """Süre ya da büyüklük yoksa rastgele giriş adil kurulamaz; uydurulmamalı."""
+    tr = [{"src": SID, "net": 5.0, "fees_usdt": 0.4} for _ in range(150)]
+    p = val._islem_profili(tr, 900_000)
+    assert p["durum"] == "UNRATED"
+    assert "tahmin EDİLMEZ" in p["neden"]
+
+
+def test_vale05_maliyet_rastgele_girise_de_yuklenir():
+    """Maliyet yüklenmezse karşılaştırma rastgele girişin lehine yanlı olur."""
+    tr = islemler(lambda i: 12.0 if i % 3 else -7.0)
+    p = val._islem_profili(tr, 900_000)
+    rg = val.rastgele_giris(oynak_mumlar(), p)
+    assert rg["maliyet_yuklendi"] is True
+    assert rg["maliyet_yuklenmedi_uyari"] is None
+
+
+def test_vale05_maliyetsiz_islemde_uyari_verilir():
+    tr = [{"src": SID, "net": 5.0, "duration_ns": 8 * 900_000 * 1e6, "notional_usdt": 1000.0, "side": "LONG"}
+          for _ in range(150)]
+    p = val._islem_profili(tr, 900_000)
+    rg = val.rastgele_giris(oynak_mumlar(), p)
+    assert rg["maliyet_yuklendi"] is False
+    assert "LEHİNE yanlıdır" in rg["maliyet_yuklenmedi_uyari"]
+
+
+def test_vale05_dagilim_yayilir():
+    """Oynak seride rastgele girişler farklı sonuç vermeli; tek nokta çıkıyorsa ölçüm anlamsızdır."""
+    tr = islemler(lambda i: 12.0 if i % 3 else -7.0)
+    p = val._islem_profili(tr, 900_000)
+    rg = val.rastgele_giris(oynak_mumlar(), p)
+    assert rg["durum"] == "OK"
+    assert rg["en_yuksek"] > rg["y95"] > rg["ortanca"] > rg["y05"] > rg["en_dusuk"]
+
+
+def test_vale05_ayni_tohum_ayni_sonuc():
+    """Tekrarlanabilirlik: aynı veri + aynı tohum = aynı sayı."""
+    tr = islemler(lambda i: 12.0 if i % 3 else -7.0)
+    p = val._islem_profili(tr, 900_000)
+    m = oynak_mumlar()
+    a = val.rastgele_giris(m, p, tohum=123)
+    b = val.rastgele_giris(m, p, tohum=123)
+    c = val.rastgele_giris(m, p, tohum=124)
+    assert a["ortanca"] == b["ortanca"]
+    assert a["ortanca"] != c["ortanca"]
+
+
+def test_vale05_mum_yetersizse_unrated():
+    tr = islemler(lambda i: 5.0)
+    p = val._islem_profili(tr, 900_000)
+    rg = val.rastgele_giris(oynak_mumlar(n=10), p)
+    assert rg["durum"] == "UNRATED" and "mum yetersiz" in rg["neden"]
+
+
+def test_vale05_gecersiz_kapanis_unrated():
+    tr = islemler(lambda i: 5.0)
+    p = val._islem_profili(tr, 900_000)
+    m = oynak_mumlar()
+    m[100]["close"] = 0
+    rg = val.rastgele_giris(m, p)
+    assert rg["durum"] == "UNRATED" and "geçersiz" in rg["neden"]
+
+
+def test_vale05_iyi_strateji_yuksek_yuzdelik():
+    tr = islemler(lambda i: 40.0 if i % 3 else -5.0)        # belirgin kârlı
+    r = val.olcut_karsilastirma({"closed_trades": tr}, SID, oynak_mumlar())
+    assert r["durum"] == "OK"
+    assert r["yuzdelik"] > 90
+    assert r["rastgele_giristen_iyi_mi"] is True
+
+
+def test_vale05_kotu_strateji_dusuk_yuzdelik():
+    tr = islemler(lambda i: -2.0 if i % 3 else -9.0)        # zarar eden
+    r = val.olcut_karsilastirma({"closed_trades": tr}, SID, oynak_mumlar())
+    assert r["yuzdelik"] < 50
+    assert r["rastgele_giristen_iyi_mi"] is False
+
+
+def test_vale05_al_tut_hesabi():
+    tr = islemler(lambda i: 12.0 if i % 3 else -7.0)
+    m = oynak_mumlar()
+    p = val._islem_profili(tr, 900_000)
+    at = val.al_tut(m, p)
+    assert at["durum"] == "OK"
+    beklenen = p["ortalama_notional"] * (m[-1]["close"] / m[0]["close"] - 1) - p["ortalama_maliyet"] * 2
+    assert abs(at["net"] - beklenen) < 0.01
+    assert "kaldıraç ve bileşik getiri YOK" in at["varsayim"]
+
+
+def test_vale05_al_tut_tek_mumla_unrated():
+    tr = islemler(lambda i: 5.0)
+    p = val._islem_profili(tr, 900_000)
+    assert val.al_tut([{"close": 100}], p)["durum"] == "UNRATED"
+
+
+def test_vale05_islem_yoksa_unrated():
+    r = val.olcut_karsilastirma({"closed_trades": []}, SID, oynak_mumlar())
+    assert r["durum"] == "UNRATED" and "işlem yok" in r["neden"]
+
+
+def test_vale05_karar_vermez():
+    tr = islemler(lambda i: 40.0 if i % 3 else -5.0)
+    r = val.olcut_karsilastirma({"closed_trades": tr}, SID, oynak_mumlar())
+    assert "karar vermez" in r["not"]
+    assert "tek başına yetmez" in r["not"], "yüksek yüzdelik tek ölçüt sanılmamalı"

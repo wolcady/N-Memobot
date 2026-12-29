@@ -176,10 +176,10 @@ def _varyant_bolumu(varyant_raporu: dict | None) -> dict:
             "isaret_donen": varyant_raporu.get("isaret_donen") or [],
             "olculemeyen": varyant_raporu.get("olculemeyen") or [],
             "karsilastirma": kars,
-            "eksik_gorevler": ["VAL-05"],
-            "neden": "VAL-01 (LATE/SHIFT), VAL-02 (ABL), VAL-03 (PARAM±%20) ve VAL-06 (takip stopu ızgarası) "
-                     "koşulabiliyor, VAL-04 ile tek bütçe altında birleştirilebiliyor; rastgele-giriş / al-tut "
-                     "karşılaştırması (VAL-05) henüz yok — o yön ölçülmedi sayılır"}
+            "eksik_gorevler": [],
+            "neden": "VAL-01..06 araçlarının hepsi yazıldı ve tek bütçe altında koşulabiliyor. UYARI: 'araç var' "
+                     "ile 'ölçüldü' aynı şey değildir — bu bölüm yalnız KOŞULAN varyantları özetler; koşulmayan "
+                     "ya da UNRATED kalan her şey yukarıdaki alanlarda görünür"}
 
 
 def islemleri_al(rapor: dict, sid: str) -> list[dict]:

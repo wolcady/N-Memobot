@@ -897,8 +897,9 @@
     "id": "VAL-05",
     "task": "Rastgele giriş ve al-tut karşılaştırması (mum verisi gerektirir)",
     "kind": "YENİ",
-    "status": "PLANLANDI",
-    "result": "Aynı sayı/yön/stop-hedef mesafesi ve tutma süresiyle rastgele barlarda giriş (300 çekiliş); stratejinin coinlerini aynı pencerede tutma. Katalogdan mum okunur."
+    "status": "YAZILDI (test) 29.12.2026",
+    "result": "Aynı sayı/yön/stop-hedef mesafesi ve tutma süresiyle rastgele barlarda giriş (300 çekiliş); stratejinin coinlerini aynı pencerede tutma. Katalogdan mum okunur.",
+    "note": "research/val.olcut_karsilastirma: stratejinin profiliyle (işlem sayısı, ortalama tutma barı, yön dağılımı, büyüklük, maliyet) aynı ama zamanlaması rastgele 200 evren kurulur; stratejinin neti bu dağılımın kaçıncı yüzdeliğinde. Maliyet rastgele girişe de yüklenir (yoksa karşılaştırma onun lehine yanlı olur ve rapor bunu uyarı olarak yazar). Al-tut: ortalama pozisyon büyüklüğü, tek pozisyon, kaldıraçsız. Sabit tohum = tekrarlanabilir."
    },
    {
     "id": "VAL-06",

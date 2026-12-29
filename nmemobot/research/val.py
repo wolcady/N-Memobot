@@ -479,3 +479,134 @@ def tam_kosu(spec: BacktestSpec, sid: str, *, butce: int = 40, tf: str | None = 
                "koşulmaz, hiç koşulmaz ve sebebiyle raporda kalır. Atlanan araç ve UNRATED varyant rapordan "
                "DÜŞMEZ — ölçülmeyen şey 'sorun yok' değil 'ölçülmedi'dir.",
     }
+
+
+# ---------------------------------------------------------------- VAL-05: rastgele giriş ve al-tut
+RASTGELE_TUR = 200          # kaç rastgele evren kurulacak (dağılım için; 200 tur yüzdelik için yeterli)
+RASTGELE_TOHUM = 20261229   # sabit tohum: aynı veriyle aynı sonuç (tekrarlanabilirlik)
+
+
+def _islem_profili(trades: list[dict], bar_ms: int) -> dict:
+    """Stratejinin işlem profili: kaç işlem, ne kadar tutuyor, hangi yöne, ne büyüklükte, ne maliyetle.
+
+    Rastgele girişin ADİL olması bu profile bağlı: aynı sayıda, aynı süreyle, aynı yön dağılımıyla, aynı
+    büyüklükte ve aynı maliyetle girilmeli. Maliyet yüklenmezse rastgele giriş haksız avantaj alır.
+    """
+    if not trades:
+        return {"durum": "UNRATED", "neden": "işlem yok"}
+    sureler = [t["duration_ns"] / 1e6 for t in trades if isinstance(t.get("duration_ns"), (int, float))]
+    if not sureler:
+        sureler = [(t["at_ms"] - t["opened_ms"]) for t in trades
+                   if isinstance(t.get("at_ms"), (int, float)) and isinstance(t.get("opened_ms"), (int, float))]
+    notional = [abs(t["notional_usdt"]) for t in trades if isinstance(t.get("notional_usdt"), (int, float))]
+    maliyet = [m for m in (_maliyet_of(t) for t in trades) if m is not None]
+    shortlar = sum(1 for t in trades if str(t.get("side", "")).upper().startswith("S"))
+    eksik = [ad for ad, v in (("süre", sureler), ("büyüklük", notional)) if not v]
+    if eksik:
+        return {"durum": "UNRATED", "neden": f"işlem kaydında {', '.join(eksik)} alanı yok: "
+                                             f"rastgele giriş adil kurulamaz (tahmin EDİLMEZ)"}
+    ort_bar = max(1, round(sum(sureler) / len(sureler) / bar_ms))
+    return {"durum": "OK", "islem": len(trades), "ortalama_bar": ort_bar,
+            "ortalama_notional": round(sum(notional) / len(notional), 4),
+            "short_orani": round(shortlar / len(trades), 4),
+            "ortalama_maliyet": (round(sum(maliyet) / len(maliyet), 6) if maliyet else None),
+            "maliyeti_olmayan_islem": len(trades) - len(maliyet)}
+
+
+def _maliyet_of(t: dict):
+    from nmemobot.research.proof import _maliyet
+    return _maliyet(t)
+
+
+def rastgele_giris(mumlar: list[dict], profil: dict, *, tur: int = RASTGELE_TUR,
+                   tohum: int = RASTGELE_TOHUM) -> dict:
+    """Stratejinin profiliyle aynı ama ZAMANLAMASI rastgele evrenler kurar.
+
+    Her turda `islem` adet rastgele giriş noktası seçilir, `ortalama_bar` kadar tutulur, yön `short_orani` ile
+    atanır, büyüklük ve maliyet stratejininkiyle aynıdır. Çıktı bir DAĞILIMDIR: stratejinin neti bu dağılımın
+    neresinde duruyor? Yüzdelik 50 ise strateji rastgele girişten ayırt edilemiyor demektir.
+    """
+    import random
+
+    if profil.get("durum") != "OK":
+        return {"durum": "UNRATED", "neden": profil.get("neden", "profil yok")}
+    n_bar = len(mumlar)
+    gerekli = profil["ortalama_bar"] + 1
+    if n_bar < gerekli * 2:
+        return {"durum": "UNRATED", "neden": f"mum yetersiz: {n_bar} bar, en az {gerekli * 2} gerekiyor"}
+    kapanis = [m["close"] for m in mumlar]
+    if any(not isinstance(c, (int, float)) or c <= 0 for c in kapanis):
+        return {"durum": "UNRATED", "neden": "mum kapanışlarında geçersiz değer var (sıfır/negatif/eksik)"}
+
+    rnd = random.Random(tohum)
+    T, N = profil["ortalama_bar"], profil["islem"]
+    notional, maliyet = profil["ortalama_notional"], (profil.get("ortalama_maliyet") or 0.0)
+    netler = []
+    for _ in range(tur):
+        toplam = 0.0
+        for _ in range(N):
+            i = rnd.randrange(0, n_bar - T)
+            yon = -1.0 if rnd.random() < profil["short_orani"] else 1.0
+            toplam += yon * notional * (kapanis[i + T] / kapanis[i] - 1.0) - maliyet
+        netler.append(toplam)
+    netler.sort()
+    return {"durum": "OK", "tur": tur, "tohum": tohum, "islem_basina_bar": T,
+            "maliyet_yuklendi": maliyet > 0,
+            "maliyet_yuklenmedi_uyari": (None if maliyet > 0 else
+                                         "işlem kaydında maliyet yok: rastgele girişe maliyet yüklenmedi, "
+                                         "karşılaştırma rastgele girişin LEHİNE yanlıdır"),
+            "ortanca": round(netler[tur // 2], 4), "en_dusuk": round(netler[0], 4),
+            "en_yuksek": round(netler[-1], 4),
+            "y05": round(netler[int(tur * 0.05)], 4), "y95": round(netler[int(tur * 0.95)], 4),
+            "_netler": netler}
+
+
+def al_tut(mumlar: list[dict], profil: dict) -> dict:
+    """Dönem başında al, sonunda sat. Stratejinin ortalama büyüklüğü ve iki işlemlik maliyetiyle."""
+    if profil.get("durum") != "OK":
+        return {"durum": "UNRATED", "neden": profil.get("neden", "profil yok")}
+    if len(mumlar) < 2:
+        return {"durum": "UNRATED", "neden": "en az iki mum gerekiyor"}
+    ilk, son = mumlar[0].get("close"), mumlar[-1].get("close")
+    if not all(isinstance(x, (int, float)) and x > 0 for x in (ilk, son)):
+        return {"durum": "UNRATED", "neden": "ilk/son kapanış geçersiz"}
+    getiri = son / ilk - 1.0
+    maliyet = (profil.get("ortalama_maliyet") or 0.0) * 2          # giriş + çıkış
+    return {"durum": "OK", "getiri_yuzde": round(getiri * 100, 3),
+            "net": round(profil["ortalama_notional"] * getiri - maliyet, 4),
+            "varsayim": "stratejinin ortalama pozisyon büyüklüğü, tek pozisyon, iki işlemlik maliyet; "
+                        "kaldıraç ve bileşik getiri YOK"}
+
+
+def olcut_karsilastirma(rapor: dict, sid: str, mumlar: list[dict], *, bar_ms: int = 900_000,
+                        tur: int = RASTGELE_TUR, tohum: int = RASTGELE_TOHUM) -> dict:
+    """VAL-05: stratejinin netini rastgele giriş dağılımı ve al-tut ile karşılaştırır.
+
+    `yuzdelik`: stratejinin neti rastgele dağılımın kaçıncı yüzdeliğinde. 50 civarı "rastgele girişten ayırt
+    edilemiyor" demektir; yüksek yüzdelik tek başına yeterli değildir (dağılımın genişliğine de bakılır).
+    Bu fonksiyon da ölçer, karar vermez.
+    """
+    trades = _trades(rapor, sid)
+    profil = _islem_profili(trades, bar_ms)
+    if profil.get("durum") != "OK":
+        return {"strategy_id": sid, "durum": "UNRATED", "neden": profil["neden"], "profil": profil}
+    strateji_net = sum(_netler(trades))
+    rg = rastgele_giris(mumlar, profil, tur=tur, tohum=tohum)
+    at = al_tut(mumlar, profil)
+    out = {"strategy_id": sid, "durum": "OK", "profil": profil,
+           "strateji_net": round(strateji_net, 4), "rastgele_giris": {k: v for k, v in rg.items()
+                                                                     if k != "_netler"},
+           "al_tut": at,
+           "not": "Ölçer, karar vermez. Yüzdelik 50 civarı: strateji rastgele girişten ayırt edilemiyor. Yüksek "
+                  "yüzdelik tek başına yetmez — dağılımın genişliğine ve örneklem sayısına da bakılır. Al-tut "
+                  "karşılaştırması tek pozisyon ve kaldıraçsız varsayımla yapılır.",
+           }
+    if rg.get("durum") == "OK":
+        netler = rg["_netler"]
+        altta = sum(1 for x in netler if x < strateji_net)
+        out["yuzdelik"] = round(altta / len(netler) * 100, 1)
+        out["rastgele_giristen_iyi_mi"] = strateji_net > rg["ortanca"]
+        out["y95_uzerinde_mi"] = strateji_net > rg["y95"]
+    if at.get("durum") == "OK":
+        out["al_tuttan_iyi_mi"] = strateji_net > at["net"]
+    return out
