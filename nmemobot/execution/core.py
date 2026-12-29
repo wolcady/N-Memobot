@@ -455,8 +455,11 @@ class ExecutionCore(GroupMixin, Strategy):
             # ÖLÇÜLÜR. Asenkron hale getirmek mimari değişikliktir ve sahada ölçmeden yapılmaz.
             t0 = time.monotonic()
             try:
-                from nmemobot.data.binance_rest import BinanceRest
-                r = BinanceRest("DEMO", timeout_s=3.0).get("/fapi/v1/ticker/bookTicker", {"symbol": symbol})
+                from nmemobot.data.binance_rest import OLAY_DONGUSU_MAX_BEKLE_S, BinanceRest
+                # max_bekle: hız sınırı freni burada UYUMAMALI (olay döngüsü). Hata hâlinde aşağıdaki except
+                # girişi engellemez -- fiyat okunamazsa engelleme yok kuralı; koruma bekçisi devrede kalır.
+                r = BinanceRest("DEMO", timeout_s=3.0).get("/fapi/v1/ticker/bookTicker", {"symbol": symbol},
+                                                          max_bekle=OLAY_DONGUSU_MAX_BEKLE_S)
                 hit = (now, Decimal(str(r["bidPrice"])), Decimal(str(r["askPrice"])))
                 self._venue_px[symbol] = hit
             except Exception as e:  # noqa: BLE001

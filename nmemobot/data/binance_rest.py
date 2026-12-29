@@ -25,6 +25,11 @@ WEIGHT_YAZ_S = 10                                            # ağırlık dosyas
 # değil istek sayısından toslanmıştı ve bu hiç izlenmiyordu.
 REQ_PER_MIN = 1200
 REQ_SOFT = int(REQ_PER_MIN * 0.7)
+# Nautilus olay döngüsünden (tek thread) çağrılan yollar için fren tavanı: bundan uzun beklemek gerekiyorsa
+# UYUNMAZ, hata atılır ve çağıran yeni girişi reddeder. 29.12.2026: hız sınırı freni eklenince emir yolu
+# 61 sn'ye kadar donabiliyordu; karar gecikmesi kabulü (P95 < 3 sn) buna dayanmaz. Kapanış ve koruma
+# yolları bu çağrılardan geçmez, bu yüzden hızlı başarısızlık yalnız yeni girişi durdurur.
+OLAY_DONGUSU_MAX_BEKLE_S = 2.0
 # Yasak bittikten sonra bu kadar süre daha istek atılmaz. 28.12.2026: yasağın bitmesi beklendi (22:52), bot
 # açıldı ve ilk isteğini attı — Binance yasağı 2 dakikadan 6557 saniyeye (1 sa 49 dk) UZATTI. Bitiş anı kesin
 # değil (saat farkı, son isteklerin tahsili), bu yüzden kenarda beklenir: tek erken istek saatlere mal oluyor.
@@ -54,7 +59,8 @@ class BinanceRest:
         # Yasağı yiyen uç tam olarak /fapi/v1/time'dı. Ağırlıkta dün düzeltilen kusurun birebir aynısı;
         # sapma IP başına değil MAKİNE başına aynıdır, o yüzden taban adresi başına sınıf düzeyinde tutulur.
 
-    def get_signed(self, path: str, api_key: str, api_secret: str, params: dict | None = None, method: str = "GET"):
+    def get_signed(self, path: str, api_key: str, api_secret: str, params: dict | None = None,
+                   method: str = "GET", max_bekle: float | None = None):
         """İmzalı GET/POST (HMAC-SHA256).  Yalnız DEMO ortamında (exec ortamı kilitli); anahtar günlüğe yazılmaz.
         Binance hata gövdesindeki kod RestError.code'a konur (ör. -4046 'zaten bu marjin türü')."""
         import hashlib
@@ -67,8 +73,8 @@ class BinanceRest:
         # Erken istek yasağı UZATIYOR: 28/29 gecesi 2 dk -> 6557 sn ölçüldü, sebebi buydu. Yasak sırasında
         # imzalı istek de gönderilmez; kontrol imza hesabından ÖNCE, boşa HMAC yapılmasın diye.
         self._ban_kontrol(path)
-        self._fren()                                         # ağırlık + istek sayısı: imzalı yol da frenlenir
-        self._check_clock()
+        self._fren(max_bekle, path)                          # ağırlık + istek sayısı: imzalı yol da frenlenir
+        self._check_clock(max_bekle)
         q = dict(params or {})
         q["timestamp"] = int(self._clock() * 1000)
         q["recvWindow"] = 10000
@@ -243,7 +249,7 @@ class BinanceRest:
             raise RestError(f"{path}: Binance IP yasağı yeni bitti, {int(kalan)} sn daha beklenecek "
                             f"(erken istek yasağı uzatıyor); istek gönderilmedi")
 
-    def _check_clock(self) -> None:
+    def _check_clock(self, max_bekle: float | None = None) -> None:
         """İmzalı istekten önce saat sapması: ölçülebiliyorsa ve sınırı aşıyorsa istek gönderilmez (uydurma yok).
         Ölçülemiyorsa engelleme yapılmaz; sapma bilgisi yok sayılır."""
         now = self._clock()
@@ -251,7 +257,11 @@ class BinanceRest:
         if now - olculdu >= CLOCK_CHECK_EVERY_S:
             type(self)._offset[self.base] = (sapma, now)      # önce işaretle: eşzamanlı çağrılar aynı anda ölçmesin
             try:
-                sapma = measure_clock_offset_ms(self, samples=1, clock=self._clock)["offset_ms"]
+                # 29.12.2026: ölçüm /fapi/v1/time isteği atar, yani frene takılıp uyuyabilir. Olay
+                # döngüsünden gelen çağrıda (max_bekle dolu) beklemek yerine ölçümden VAZGEÇİLİR; sapma
+                # None kalır ve engelleme yapılmaz — "ölçülemiyorsa engelleme yok" kuralının aynısı.
+                sapma = measure_clock_offset_ms(self, samples=1, clock=self._clock,
+                                                max_bekle=max_bekle)["offset_ms"]
             except (RestError, KeyError, TypeError):
                 sapma = None
             type(self)._offset[self.base] = (sapma, now)
@@ -275,29 +285,40 @@ class BinanceRest:
                 "oran": round(w / WEIGHT_LIMIT_1M, 3), "yas_s": round(yas, 1),
                 "gecerli": yas < 60, "base": self.base}
 
-    def _fren(self) -> None:
+    def _fren(self, max_bekle: float | None = None, path: str = "") -> None:
         """İstek göndermeden önce iki sınıra da bak: ağırlık ve istek SAYISI. Eşiği aşan varsa pencere dolana
         kadar beklenir.
 
         29.12.2026: eskiden yalnız ağırlık frenliyordu. İstek sayısı hiç sayılmadığı için fren de yoktu ve
         açılış patlaması (margin.py: sembol başına 3 imzalı istek) sınırı sessizce aşıyordu. Uyku kilit
         DIŞINDA: diğer parçalar da sayaçları okuyabilsin.
+
+        ``max_bekle``: gereken bekleme bundan uzunsa UYUNMAZ, ``RestError`` atılır. Olay döngüsünden çağrılan
+        yollar (emir öncesi ``_ensure_margin``) için zorunlu: fren 61 sn uyursa bot o süre boyunca hiçbir şey
+        yapamaz ve karar gecikmesi kabulü (P95 < 3 sn) çöker. Hızlı başarısızlık burada doğru davranış —
+        çağıran tarafta sonuç "yeni girişi reddet" olur, kapanış ve koruma yollarını etkilemez. ``None``
+        (varsayılan) arka plan/toplu işler içindir; orada beklemek doğru geri basınçtır.
         """
         with type(self)._weight_lock:
+            simdi = self._clock()
             w, at = type(self)._weight.get(self.base, (0, 0.0))
-            gecen = self._clock() - at
+            gecen = simdi - at
             bekle = max(0.0, 61 - gecen) if (w >= WEIGHT_SOFT and gecen < 60) else 0.0
             q = type(self)._req_times.get(self.base) or []
-            pencere = [t for t in q if t >= self._clock() - 60.0]
+            pencere = [t for t in q if t >= simdi - 60.0]
             if len(pencere) >= REQ_SOFT:
                 # en eski istek pencereden çıkana kadar bekle (tümünü beklemek gereksiz)
-                bekle = max(bekle, 61 - (self._clock() - pencere[0]))
-        if bekle > 0:
-            self._sleep(bekle)
+                bekle = max(bekle, 61 - (simdi - pencere[0]))
+        if bekle <= 0:
+            return
+        if max_bekle is not None and bekle > max_bekle:
+            raise RestError(f"{path or 'istek'}: hız sınırına yaklaşıldı, {bekle:.1f} sn beklemek gerekiyor "
+                            f"(izin verilen {max_bekle:.1f} sn); istek gönderilmedi")
+        self._sleep(bekle)
 
-    def get(self, path: str, params: dict | None = None):
+    def get(self, path: str, params: dict | None = None, max_bekle: float | None = None):
         self._ban_kontrol(path)                              # 418/429: ban bitene kadar İSTEK ATILMAZ
-        self._fren()
+        self._fren(max_bekle, path)
         url = self.base + path + ("?" + urllib.parse.urlencode(params) if params else "")
         req = urllib.request.Request(url, headers={"User-Agent": "N-Memobot/0 (+public data)"})
         try:
@@ -356,8 +377,8 @@ class BinanceRest:
     def tickers_24h(self) -> list:
         return self.get("/fapi/v1/ticker/24hr")
 
-    def server_time_ms(self) -> int:
-        return int(self.get("/fapi/v1/time")["serverTime"])
+    def server_time_ms(self, max_bekle: float | None = None) -> int:
+        return int(self.get("/fapi/v1/time", max_bekle=max_bekle)["serverTime"])
 
     def premium_index_all(self) -> list:
         return self.get("/fapi/v1/premiumIndex")
@@ -389,13 +410,14 @@ def parse_leverage_brackets(resp) -> dict:
     return out
 
 
-def measure_clock_offset_ms(rest: BinanceRest, samples: int = 3, clock=time.time) -> dict:
+def measure_clock_offset_ms(rest: BinanceRest, samples: int = 3, clock=time.time,
+                            max_bekle: float | None = None) -> dict:
     """Sunucu saati - yerel saat (ms), en düşük gidiş-dönüşlü örnekten (NTP benzeri orta nokta).
     Pozitif = yerel saat Binance'in GERİSİNDE."""
     best = None
     for _ in range(samples):
         t0 = clock()
-        srv = rest.server_time_ms()
+        srv = rest.server_time_ms(max_bekle=max_bekle)
         t1 = clock()
         rtt = (t1 - t0) * 1000
         off = srv - (t0 + t1) / 2 * 1000

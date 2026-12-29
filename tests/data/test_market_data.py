@@ -103,7 +103,7 @@ def test_clock_offset_midpoint():
     class R:
         calls = iter([100_005 + 112, 200_050 + 999])
 
-        def server_time_ms(self):
+        def server_time_ms(self, **kw):
             return next(self.calls)
     off = measure_clock_offset_ms(R(), samples=2, clock=lambda: next(ticks))
     assert off == {"offset_ms": 112.0, "rtt_ms": 10.0}        # düşük rtt'li örnek seçildi; yerel 112 ms geride

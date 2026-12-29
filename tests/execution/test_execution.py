@@ -466,7 +466,7 @@ def test_entry_blocked_when_venue_price_makes_stop_invalid(tmp_path, monkeypatch
         def __init__(self, *a, **k):
             pass
 
-        def get(self, path, params=None):
+        def get(self, path, params=None, **kw):
             return {"bidPrice": "49000", "askPrice": "49010"}       # LONG stop 49500 > bid: yanlış taraf
     monkeypatch.setattr(br, "BinanceRest", FakeRest)
 

@@ -7,7 +7,7 @@ class FakeRest:
     def __init__(self, mt="CROSSED", lev=20, fail=None):
         self.mt, self.lev, self.fail, self.calls = mt, lev, fail or {}, []
 
-    def get_signed(self, path, key, sec, params=None, method="GET"):
+    def get_signed(self, path, key, sec, params=None, method="GET", **kw):
         self.calls.append((method, path, dict(params or {})))
         if path in self.fail:
             e = RestError(path)
