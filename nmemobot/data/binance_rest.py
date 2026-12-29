@@ -20,6 +20,11 @@ BASE = {"MAINNET": "https://fapi.binance.com", "DEMO": "https://demo-fapi.binanc
 WEIGHT_LIMIT_1M = 2400
 WEIGHT_SOFT = int(WEIGHT_LIMIT_1M * 0.7)
 WEIGHT_YAZ_S = 10                                            # ağırlık dosyası en çok bu sıklıkta yazılır
+# Binance ağırlıktan AYRI olarak dakikadaki ham istek sayısını da sınırlar (IP başına ~1200/dk) ve 418 bundan
+# da gelir. 29.12.2026'da ölçüldü: panel ağırlığı %11 gösterirken IP 2 sa 40 dk yasaklandı — duvara ağırlıktan
+# değil istek sayısından toslanmıştı ve bu hiç izlenmiyordu.
+REQ_PER_MIN = 1200
+REQ_SOFT = int(REQ_PER_MIN * 0.7)
 # Yasak bittikten sonra bu kadar süre daha istek atılmaz. 28.12.2026: yasağın bitmesi beklendi (22:52), bot
 # açıldı ve ilk isteğini attı — Binance yasağı 2 dakikadan 6557 saniyeye (1 sa 49 dk) UZATTI. Bitiş anı kesin
 # değil (saat farkı, son isteklerin tahsili), bu yüzden kenarda beklenir: tek erken istek saatlere mal oluyor.
@@ -44,8 +49,10 @@ class BinanceRest:
         self._clock, self._sleep = clock, sleep
         self.data_dir = data_dir                 # 418/429 yasak durumunu parçalar arasında paylaşmak için (ops.)
         self._lock = threading.Lock()
-        self._offset_ms: float | None = None     # sunucu - yerel saat; WSL2'de uyku/kayma sonrası imzalı istek bozulur
-        self._offset_at = 0.0
+        # 29.12.2026: _offset_ms/_offset_at ÖRNEK düzeyindeydi ve BinanceRest 10 ayrı yerde ayrı örnek olarak
+        # kuruluyor; her örnek kendi saat kontrolünü yapıyordu, yani dakikada 10 ayrı /fapi/v1/time isteği.
+        # Yasağı yiyen uç tam olarak /fapi/v1/time'dı. Ağırlıkta dün düzeltilen kusurun birebir aynısı;
+        # sapma IP başına değil MAKİNE başına aynıdır, o yüzden taban adresi başına sınıf düzeyinde tutulur.
 
     def get_signed(self, path: str, api_key: str, api_secret: str, params: dict | None = None, method: str = "GET"):
         """İmzalı GET/POST (HMAC-SHA256).  Yalnız DEMO ortamında (exec ortamı kilitli); anahtar günlüğe yazılmaz.
@@ -54,6 +61,13 @@ class BinanceRest:
         import hmac
         if self.environment != "DEMO":
             raise RestError("imzalı istek yalnız DEMO ortamında")
+        # 29.12.2026 — KRİTİK: burada _ban_kontrol YOKTU. get() yasak boyunca istek göndermiyordu ama imzalı
+        # istekler kontrolsüz çıkmaya devam ediyordu: hesap sorgusu, mutabakat, ve asıl ağır olan margin.py
+        # (her sembol için symbolConfig + marginType + leverage; 35 sembollük evrende 100'ün üzerinde istek).
+        # Erken istek yasağı UZATIYOR: 28/29 gecesi 2 dk -> 6557 sn ölçüldü, sebebi buydu. Yasak sırasında
+        # imzalı istek de gönderilmez; kontrol imza hesabından ÖNCE, boşa HMAC yapılmasın diye.
+        self._ban_kontrol(path)
+        self._fren()                                         # ağırlık + istek sayısı: imzalı yol da frenlenir
         self._check_clock()
         q = dict(params or {})
         q["timestamp"] = int(self._clock() * 1000)
@@ -64,7 +78,12 @@ class BinanceRest:
                                      headers={"User-Agent": "N-Memobot/0", "X-MBX-APIKEY": api_key})
         try:
             with self._open(req, timeout=self.timeout_s) as r:
-                return json.loads(r.read())
+                body = r.read()
+                # 29.12.2026: imzalı yanıtın ağırlık başlığı HİÇ okunmuyordu, yalnız get() okuyordu. Yani imzalı
+                # trafik (kademeler, margin kurulumu, hesap) ağırlık sayacına görünmez haldeydi: panel 257/2400
+                # (%11) gösterirken gerçek kullanım çok daha yüksekti ve duvara aynı körlükle toslandı.
+                self._kayit_at(r, path)
+            return json.loads(body)
         except urllib.error.HTTPError as e:
             if e.code in (418, 429):
                 self._ban_kaydet(e, path)
@@ -91,12 +110,64 @@ class BinanceRest:
     # KENDİ son isteğinden sonra güncelleniyordu: biri ağırlığı 2000'e çıkardığında diğeri hâlâ eski düşük değeri
     # biliyor ve beklemeden istek atıyordu. Sonuç: 429 → 418 → IP yasağı (o gün 22:52'ye kadar).
     _weight: dict = {}
+    # Son 60 sn'deki istek zamanları, taban adresi (ortam) başına: {base: [zaman, ...]}. _weight_lock altında.
+    _req_times: dict = {}
+    # Saat sapması, taban adresi başına: {base: (sapma_ms | None, olcum_ani)}
+    _offset: dict = {}
     _weight_lock = threading.Lock()
     _weight_yaz_at: float = 0.0
 
     def _ban_dosyasi(self):
         d = getattr(self, "data_dir", None)
         return (Path(d) / "control" / "binance_ban.json") if d else None
+
+    def _kayit_at(self, r, path: str) -> None:
+        """Başarılı yanıt: ağırlık başlığını oku, istek sayısını say, bayat yasak kaydını temizle.
+
+        29.12.2026 — hem get() hem get_signed() buradan geçer. Eskiden yalnız get() ağırlığı okuyordu.
+        """
+        self._istek_say()                                    # SIRA önemli: ağırlık dosyası istek sayısını da
+        w = r.headers.get("X-MBX-USED-WEIGHT-1M") if getattr(r, "headers", None) else None
+        if w is not None:                                    # yazıyor, o yüzden sayım ondan önce gelmeli
+            try:
+                wi = int(w)
+            except ValueError:
+                wi = None
+            if wi is not None:
+                with type(self)._weight_lock:
+                    type(self)._weight[self.base] = (wi, self._clock())
+                self._weight_yaz(wi)
+        self._ban_bitti()
+
+    def _istek_say(self) -> int:
+        """Son 60 sn'de bu IP'den giden istek SAYISI (ortam/taban adresi başına, sınıf düzeyinde).
+
+        29.12.2026 — niçin eklendi: Binance ağırlıktan AYRI olarak dakikadaki ham istek sayısını da sınırlar
+        (IP başına ~1200/dk) ve 418 bundan da gelir. Bu hiç izlenmiyordu. Ölçülen vaka: panel ağırlığı
+        257/2400 (%11) gösterirken IP 2 saat 40 dakika yasaklandı — yani duvara ağırlıktan değil, istek
+        sayısından tosladık ve gösterge o yüzden sakin görünüyordu. Açılışta margin.py tek başına sembol
+        başına 3 imzalı istek gönderebiliyor (35 sembol = 105+).
+
+        Döner: pencereye eklendikten sonraki sayı.
+        """
+        simdi = self._clock()
+        with type(self)._weight_lock:                        # aynı kilit: iki sayaç birlikte tutarlı kalsın
+            q = type(self)._req_times.setdefault(self.base, [])
+            kesim = simdi - 60.0
+            if q and q[0] < kesim:
+                type(self)._req_times[self.base] = q = [t for t in q if t >= kesim]
+            q.append(simdi)
+            return len(q)
+
+    def req_state(self) -> dict:
+        """Panel/rapor için istek sayısı durumu. Hiç istek yoksa sıfır değil, 'veri yok' döner."""
+        with type(self)._weight_lock:
+            q = type(self)._req_times.get(self.base)
+            n = len([t for t in q if t >= self._clock() - 60.0]) if q else None
+        if n is None:
+            return {"durum": "VERI_YOK", "sayi": None, "sinir": REQ_PER_MIN, "oran": None}
+        return {"durum": "OLCULDU", "sayi": n, "sinir": REQ_PER_MIN,
+                "oran": round(n / REQ_PER_MIN, 3), "esik_asildi": n >= REQ_SOFT}
 
     def _ban_kaydet(self, e, path: str) -> None:
         ra = None
@@ -116,10 +187,45 @@ class BinanceRest:
                 f.parent.mkdir(parents=True, exist_ok=True)
                 f.write_text(json.dumps({"until_ms": int(type(self)._ban_until * 1000), "http": e.code,
                                          "retry_after_s": ra, "varsayilan_mi": ra is None, "path": path,
+                                         # 29.12.2026: yazılma anı eklendi. Yoksa "bu kayıt ne zaman kondu" sorusu
+                                         # yanıtlanamıyor ve yasağın sebebi tahmine kalıyor (bir kez yaşandı).
+                                         "yazildi_ms": int(self._clock() * 1000),
                                          "not": "Binance IP yasağı; süre Retry-After'dan, yoksa en kısa ban (120 sn) "
                                                 "alt sınır olarak varsayıldı"}, ensure_ascii=False), encoding="utf-8")
             except OSError:
                 pass
+
+    def _ban_bitti(self) -> None:
+        """Başarılı yanıt geldi: bu IP şu an yasaklı DEĞİL, yani bayat kayıt silinir.
+
+        29.12.2026 — niçin: `_ban_until` yalnız `max()` ile büyüyordu ve kaydı silen hiçbir yol yoktu. Yasak
+        gerçekten bitse bile dosya `until_ms`'i taşımaya devam ediyor; bekçi ve panel onu okuyup "yasak sürüyor"
+        diyor. Ölçülen sonuç: veri akarken (99 bin kotasyon, evren GÜNCEL, 35 sembol abone) panel "istek
+        gönderilmiyor, evren taranamıyor" yazıyordu — ikisi aynı anda doğru olamaz. Daha kötüsü, yeni bir süreç
+        açılışta dosyayı okuyup bayat yasağı ÜSTLENİYOR (`_ban_kontrol` max alıyor), yani bot kendini saatlerce
+        kilitleyebiliyordu.
+
+        Yalnız SÜRESİ GEÇMİŞ kayıt silinir. Gelecek tarihli kayda dokunulmaz: parçalar ayrı süreçlerdir ve biri
+        yasağı yeni görmüş olabilirken diğerinin uçuştaki isteği 200 dönebilir; o yasağı silmek erken istek
+        demek olurdu ve erken istek yasağı uzatıyor (dün gece 2 dk -> 6557 sn ölçüldü).
+        """
+        if type(self)._ban_until > self._clock():
+            return                                           # bu süreç hâlâ yasaklı sayıyor: dokunma
+        type(self)._ban_until = 0.0
+        f = self._ban_dosyasi()
+        if f is None or not f.exists():
+            return
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+            until = d.get("until_ms") if isinstance(d, dict) else None
+            if isinstance(until, (int, float)) and not isinstance(until, bool) and until / 1000.0 > self._clock():
+                return                                       # başka bir parça yasağı yeni yazmış: bırak
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass                                             # okunamayan kayıt zaten güvenilmez: silinir
+        try:
+            f.unlink()
+        except OSError:
+            pass
 
     def _ban_kontrol(self, path: str) -> None:
         f = self._ban_dosyasi()
@@ -141,14 +247,16 @@ class BinanceRest:
         """İmzalı istekten önce saat sapması: ölçülebiliyorsa ve sınırı aşıyorsa istek gönderilmez (uydurma yok).
         Ölçülemiyorsa engelleme yapılmaz; sapma bilgisi yok sayılır."""
         now = self._clock()
-        if now - self._offset_at >= CLOCK_CHECK_EVERY_S:
-            self._offset_at = now
+        sapma, olculdu = type(self)._offset.get(self.base, (None, 0.0))
+        if now - olculdu >= CLOCK_CHECK_EVERY_S:
+            type(self)._offset[self.base] = (sapma, now)      # önce işaretle: eşzamanlı çağrılar aynı anda ölçmesin
             try:
-                self._offset_ms = measure_clock_offset_ms(self, samples=1, clock=self._clock)["offset_ms"]
+                sapma = measure_clock_offset_ms(self, samples=1, clock=self._clock)["offset_ms"]
             except (RestError, KeyError, TypeError):
-                self._offset_ms = None
-        if self._offset_ms is not None and abs(self._offset_ms) > CLOCK_MAX_OFFSET_MS:
-            raise RestError(f"saat sapması {self._offset_ms:.0f} ms (>{CLOCK_MAX_OFFSET_MS}): imzalı istek gönderilmedi")
+                sapma = None
+            type(self)._offset[self.base] = (sapma, now)
+        if sapma is not None and abs(sapma) > CLOCK_MAX_OFFSET_MS:
+            raise RestError(f"saat sapması {sapma:.0f} ms (>{CLOCK_MAX_OFFSET_MS}): imzalı istek gönderilmedi")
 
     @property
     def used_weight(self) -> int:
@@ -167,35 +275,41 @@ class BinanceRest:
                 "oran": round(w / WEIGHT_LIMIT_1M, 3), "yas_s": round(yas, 1),
                 "gecerli": yas < 60, "base": self.base}
 
-    def get(self, path: str, params: dict | None = None):
-        self._ban_kontrol(path)                              # 418/429: ban bitene kadar İSTEK ATILMAZ
+    def _fren(self) -> None:
+        """İstek göndermeden önce iki sınıra da bak: ağırlık ve istek SAYISI. Eşiği aşan varsa pencere dolana
+        kadar beklenir.
+
+        29.12.2026: eskiden yalnız ağırlık frenliyordu. İstek sayısı hiç sayılmadığı için fren de yoktu ve
+        açılış patlaması (margin.py: sembol başına 3 imzalı istek) sınırı sessizce aşıyordu. Uyku kilit
+        DIŞINDA: diğer parçalar da sayaçları okuyabilsin.
+        """
         with type(self)._weight_lock:
             w, at = type(self)._weight.get(self.base, (0, 0.0))
             gecen = self._clock() - at
             bekle = max(0.0, 61 - gecen) if (w >= WEIGHT_SOFT and gecen < 60) else 0.0
-        if bekle:                                            # kilit DIŞINDA uyu: diğer parçalar da okuyabilsin
+            q = type(self)._req_times.get(self.base) or []
+            pencere = [t for t in q if t >= self._clock() - 60.0]
+            if len(pencere) >= REQ_SOFT:
+                # en eski istek pencereden çıkana kadar bekle (tümünü beklemek gereksiz)
+                bekle = max(bekle, 61 - (self._clock() - pencere[0]))
+        if bekle > 0:
             self._sleep(bekle)
+
+    def get(self, path: str, params: dict | None = None):
+        self._ban_kontrol(path)                              # 418/429: ban bitene kadar İSTEK ATILMAZ
+        self._fren()
         url = self.base + path + ("?" + urllib.parse.urlencode(params) if params else "")
         req = urllib.request.Request(url, headers={"User-Agent": "N-Memobot/0 (+public data)"})
         try:
             with self._open(req, timeout=self.timeout_s) as r:
                 body = r.read()
-                w = r.headers.get("X-MBX-USED-WEIGHT-1M") if getattr(r, "headers", None) else None
+                self._kayit_at(r, path)
         except urllib.error.HTTPError as e:
             if e.code in (418, 429):
                 self._ban_kaydet(e, path)
             raise RestError(f"{path}: HTTP {e.code}") from e
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise RestError(f"{path}: {type(e).__name__}: {e}") from e
-        if w is not None:
-            try:
-                wi = int(w)
-            except ValueError:
-                wi = None
-            if wi is not None:
-                with type(self)._weight_lock:
-                    type(self)._weight[self.base] = (wi, self._clock())
-                self._weight_yaz(wi)
         try:
             return json.loads(body)
         except ValueError as e:
@@ -208,8 +322,10 @@ class BinanceRest:
         """
         if self.data_dir is None:
             return
-        if self._clock() - type(self)._weight_yaz_at < WEIGHT_YAZ_S and w < WEIGHT_SOFT:
-            return                                           # eşiği aşınca yaş bakılmaz: hemen yaz
+        rs = self.req_state()
+        asildi = w >= WEIGHT_SOFT or bool(rs.get("esik_asildi"))
+        if self._clock() - type(self)._weight_yaz_at < WEIGHT_YAZ_S and not asildi:
+            return                                           # iki eşikten biri aşılınca yaş bakılmaz: hemen yaz
         type(self)._weight_yaz_at = self._clock()
         try:
             d = Path(self.data_dir) / "control"
@@ -217,6 +333,10 @@ class BinanceRest:
             tmp = d / "binance_weight.tmp"
             tmp.write_text(json.dumps({"base": self.base, "weight": w, "limit": WEIGHT_LIMIT_1M,
                                        "soft": WEIGHT_SOFT, "oran": round(w / WEIGHT_LIMIT_1M, 3),
+                                       # 29.12.2026: istek SAYISI da yazılır. Ağırlık %11'deyken IP 2 sa 40 dk
+                                       # yasaklandı: duvara istek sayısından toslanmıştı ve panel bunu
+                                       # göstermediği için gösterge sakin görünüyordu.
+                                       "istek": rs,
                                        "at_ms": int(time.time() * 1000)}, ensure_ascii=False), encoding="utf-8")
             os.replace(tmp, d / "binance_weight.json")
         except OSError:

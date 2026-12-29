@@ -25,3 +25,27 @@ def _binance_erisim_yoklamasi_kapali(monkeypatch):
     supervisor._binance_hazir_gercek = supervisor.binance_hazir
     monkeypatch.setattr(supervisor, "binance_hazir", lambda clock=None: (True, "test: yoklama kapalı"),
                         raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _rest_sinif_durumu_sifirla():
+    """BinanceRest'in SINIF düzeyindeki durumu testler arasında sızmasın.
+
+    29.12.2026: ağırlık, istek sayısı, yasak ve saat sapması bilinçli olarak sınıf düzeyinde tutuluyor —
+    Binance bunları IP başına sayar, örnek başına değil (10 ayrı örnek ayrı sayarsa duvara körlemesine
+    toslanıyor; 28.12'de öyle oldu). Ama bu, test sızıntısı demek: saat sapması sınıf düzeyine alınınca
+    bir testin bıraktığı 4999 ms'lik sapma başka bir testi düşürdü. Dört test bunu tek tek `_ban_until = 0`
+    yazarak çözmeye çalışıyordu; hepsi yerine tek yer.
+    """
+    try:
+        from nmemobot.data.binance_rest import BinanceRest
+    except Exception:                                  # noqa: BLE001
+        yield
+        return
+
+    def _sifirla():
+        BinanceRest._weight, BinanceRest._req_times, BinanceRest._offset = {}, {}, {}
+        BinanceRest._ban_until, BinanceRest._weight_yaz_at = 0.0, 0.0
+    _sifirla()
+    yield
+    _sifirla()

@@ -655,6 +655,7 @@ class Api:
         try:
             d = json.loads((self.d / "control" / "binance_weight.json").read_text(encoding="utf-8"))
             yas_s = (now_ms() - d.get("at_ms", 0)) / 1000.0
+            out["istek"] = d.get("istek")                # istek SAYISI (29.12.2026: ağırlık %11'ken yasak yedik)
             out["weight"] = {"durum": "RATED", "weight": d.get("weight"), "limit": d.get("limit"),
                              "soft": d.get("soft"), "oran": d.get("oran"), "yas_s": round(yas_s, 1),
                              "gecerli": yas_s < 60,
