@@ -139,7 +139,7 @@ def test_karne_varyant_raporunu_ozetler():
     v = k["varyant_kosulari"]
     assert v["durum"] == "OLCULDU"
     assert v["en_kotu_net_degisim_yuzde"] < -50
-    assert set(v["eksik_gorevler"]) == {"VAL-02", "VAL-04", "VAL-05"}, "ölçülmeyen yönler gizlenmemeli"
+    assert set(v["eksik_gorevler"]) == {"VAL-04", "VAL-05"}, "ölçülmeyen yönler gizlenmemeli"
 
 
 def test_karne_varyant_hatasini_unrated_yapar():
@@ -301,3 +301,112 @@ def test_rapor_ham_islem_yaziyor():
     assert '"closed_trades"' in src
     assert "closed_trades_kirpildi" in src
     assert B.TRADE_KAYIT_MAX >= 100
+
+
+# ----------------------------------------------------------------- VAL-02 ABL
+S18 = "S18_INTRADAY_MOMENTUM"
+
+
+def runner_abl(kurallar: dict, islem: int = 150, islem_degis: dict | None = None):
+    """param/filter override'a göre sonuç veren sahte koşucu. kurallar: {(ad, deger): kayip}"""
+    def runner(sp):
+        ov = dict((sp.param_overrides or {}).get(S18) or {})
+        for fid, v in ((sp.filter_overrides or {}).get(S18) or {}).items():
+            ov[f"opt_filters.{fid}"] = v.get("enabled")
+        k, n = 0.0, islem
+        for (ad, deger), kayip in kurallar.items():
+            if ov.get(ad) == deger:
+                k = kayip
+                n = (islem_degis or {}).get(ad, islem)
+        return {"closed_trades": [{"src": S18, "net": 10.0 * (1 - k) if i % 3 else -6.0, "fees_usdt": 0.4}
+                                  for i in range(n)]}
+    return runner
+
+
+def test_abl_bool_parametreleri_bulur():
+    b = val._boolean_parametreler(S18)
+    assert b, "S18'de aç/kapa parametresi bulunamadı"
+    assert all(isinstance(v, bool) for v in b.values())
+
+
+def test_abl_kapatilabilir_kural_yoksa_durum_yok():
+    """Çoğu stratejide aç/kapa parametresi yok; bu sessizce 'sorun yok' diye geçilmemeli."""
+    r = val.ablasyon(spec(), SID, runner=runner_abl({}))
+    assert r["durum"] == "YOK"
+    assert "kapatılabilir kural yok" in r["neden"]
+
+
+def test_abl_etkisiz_kural_bildirilir():
+    """Kapatınca net ve işlem sayısı BİREBİR aynıysa kural hiç tetiklenmemiş demektir."""
+    r = val.ablasyon(spec(), S18, runner=runner_abl({}), tf="15m")
+    assert r["etkisiz_kurallar"], "hiçbir kural etkisiz görünmedi"
+    assert len(r["etkisiz_kurallar"]) == len(val._boolean_parametreler(S18))
+
+
+def test_abl_kapatinca_iyilesen_kural_bildirilir():
+    """Kapatınca sonuç iyileşiyorsa o kural o dönemde zarar vermiştir."""
+    ad = sorted(val._boolean_parametreler(S18))[0]
+    d = val._boolean_parametreler(S18)[ad]
+    r = val.ablasyon(spec(), S18, runner=runner_abl({(ad, not d): -0.5}), tf="15m")
+    iy = [x["kural"] for x in r["kapatinca_iyilesen"]]
+    assert ad in iy, f"{ad} kapatılınca iyileşme bildirilmedi: {r['kapatinca_iyilesen']}"
+
+
+def test_abl_islem_sayisi_degisirse_etkisiz_sayilmaz():
+    """Net aynı ama işlem sayısı farklıysa kural tetiklenmiştir; 'etkisiz' denmemeli."""
+    ad = sorted(val._boolean_parametreler(S18))[0]
+    d = val._boolean_parametreler(S18)[ad]
+    r = val.ablasyon(spec(), S18, runner=runner_abl({(ad, not d): 0.0}, islem_degis={ad: 140}), tf="15m")
+    assert ad not in r["etkisiz_kurallar"]
+
+
+def test_abl_kosu_sayisi_rapor_edilir():
+    r = val.ablasyon(spec(), S18, runner=runner_abl({}), tf="15m")
+    assert r["kosu_sayisi"] == 1 + len(val._boolean_parametreler(S18))
+
+
+def test_abl_base_hatasi_durdurur():
+    r = val.ablasyon(spec(), S18, runner=lambda sp: {"error": "veri yok"})
+    assert "BASE koşusu başarısız" in r["error"]
+
+
+def test_abl_bir_kural_hata_verse_digerleri_surer():
+    adlar = sorted(val._boolean_parametreler(S18))
+
+    def runner(sp):
+        ov = (sp.param_overrides or {}).get(S18) or {}
+        if adlar[0] in ov:
+            return {"error": "bu koşu patladı"}
+        return runner_abl({})(sp)
+
+    r = val.ablasyon(spec(), S18, runner=runner, tf="15m")
+    assert r["hatalar"][adlar[0]] == "bu koşu patladı"
+    assert len(r["kurallar"]) == len(adlar) - 1
+
+
+def test_abl_karar_vermez():
+    r = val.ablasyon(spec(), S18, runner=runner_abl({}), tf="15m")
+    assert "karar vermez" in r["not"] and "önermez" in r["not"]
+    assert "başka dönemde koruyabilir" in r["not"], "tek dönemden genelleme yapılmamalı"
+
+
+def test_abl_filtre_override_speci_tasir():
+    """Filtre kapatma backtest spec'ine doğru biçimde geçmeli."""
+    gorulen = {}
+
+    def runner(sp):
+        if sp.filter_overrides:
+            gorulen.update(sp.filter_overrides)
+        return runner_abl({})(sp)
+
+    val.ablasyon(spec(), S18, runner=runner, tf="15m")
+    # S18'de açık filtre yok (settings_dir sahte), bu yüzden filter_overrides hiç kullanılmamalı
+    assert gorulen == {}
+
+
+def test_backtest_filter_overrides_alani_var():
+    import inspect
+
+    import nmemobot.research.backtest as B
+    assert "filter_overrides" in inspect.getsource(B.BacktestSpec)
+    assert 'cfg["opt_filters"] = flt' in inspect.getsource(B.run)

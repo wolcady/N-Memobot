@@ -873,8 +873,9 @@
     "id": "VAL-02",
     "task": "Varyant: ABL (bir kuralı kaldır/değiştir — açık/kapalı ayarı çevir, hedefi kaldır)",
     "kind": "YENİ",
-    "status": "PLANLANDI (28.12 kullanıcı: kesin kaydet)",
-    "result": "Yalnız stratejinin ayar olarak açtığı kurallarda; kaldırılamayan kural 'ölçülmedi' kalır."
+    "status": "YAZILDI (test) 29.12.2026",
+    "result": "Yalnız stratejinin ayar olarak açtığı kurallarda; kaldırılamayan kural 'ölçülmedi' kalır.",
+    "note": "research/val.ablasyon: aç/kapa parametreleri çevrilir, açık isteğe bağlı filtreler kapatılır (BacktestSpec.filter_overrides). 'Etkisiz' yalnız net VE işlem sayısı birebir aynıysa yazılır; kapatınca iyileşen kurallar ayrıca listelenir. KAPSAM SINIRI: yalnız S01 (1) ve S18 (5) stratejisinde aç/kapa parametresi var, diğerlerinde ABL yalnız filtreler üzerinden işler."
    },
    {
     "id": "VAL-03",

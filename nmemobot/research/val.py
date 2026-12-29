@@ -236,3 +236,89 @@ def param_taramasi(spec: BacktestSpec, sid: str, *, yuzde: float = 20.0, tf: str
                "(özellikle işaretin dönmesi) kârın o değere aşırı uyumlu olduğunu düşündürür. Örneklem yetersizse "
                "UNRATED 'uçurum yok' DEĞİL 'ölçülemedi' demektir.",
     }
+
+
+# ---------------------------------------------------------------- VAL-02: ABL (kuralı kapat, katkısını ölç)
+def _boolean_parametreler(sid: str) -> dict:
+    """Stratejinin aç/kapa parametreleri: {ad: varsayilan}. ABL bunları ÇEVİRİR."""
+    import importlib
+
+    from nmemobot.strategies.host import PORTED
+    yol = PORTED.get(sid)
+    if not yol:
+        return {}
+    mod, cls = yol.split(":")
+    C = getattr(importlib.import_module(mod), cls)
+    return {ad: p["default"] for ad, p in (getattr(C, "PARAMS", {}) or {}).items()
+            if isinstance(p, dict) and isinstance(p.get("default"), bool)}
+
+
+def _etkin_filtreler(spec: BacktestSpec, sid: str) -> dict:
+    """Kullanıcının ayarında bu strateji için AÇIK olan isteğe bağlı filtreler."""
+    import json
+
+    from nmemobot.strategies import optfilters as OF
+    try:
+        d = json.loads((Path(spec.settings_dir) / "strategy_settings.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    cfg = (d.get("strategies") or {}).get(sid) or {}
+    return OF.enabled(cfg.get("opt_filters"))
+
+
+def ablasyon(spec: BacktestSpec, sid: str, *, tf: str | None = None, runner=backtest_run) -> dict:
+    """VAL-02: her kuralı tek tek kapatıp katkısını ölçer.
+
+    İki bulgu da değerlidir ve ikisi de yorumsuz bildirilir:
+      - Kapatınca sonuç DEĞİŞMİYORSA o kural pratikte ölüdür (ya hiç tetiklenmiyor ya da etkisiz).
+      - Kapatınca sonuç İYİLEŞİYORSA o kural zarar veriyordur.
+    Karar yine kullanıcınındır: bu fonksiyon eşik önermez, kural kaldırmayı ÖNERMEZ, yalnız ölçer.
+    """
+    bools = _boolean_parametreler(sid)
+    filtreler = _etkin_filtreler(spec, sid)
+    if not bools and not filtreler:
+        return {"strategy_id": sid, "durum": "YOK",
+                "neden": f"{sid} için kapatılabilir kural yok (aç/kapa parametresi ve açık filtre bulunamadı)"}
+
+    n_kosu = 1 + len(bools) + len(filtreler)
+    base_rapor = runner(replace(spec, variant="BASE", strategies=[sid],
+                                param_overrides=None, filter_overrides=None))
+    if base_rapor.get("error"):
+        return {"strategy_id": sid, "error": f"BASE koşusu başarısız: {base_rapor['error']}"}
+    base = _ozet(_trades(base_rapor, sid), tf, n_kosu)
+
+    bulgular, hatalar = {}, {}
+    for ad, d in sorted(bools.items()):
+        rapor = runner(replace(spec, variant="BASE", strategies=[sid], param_overrides={sid: {ad: not d}},
+                               filter_overrides=None))
+        if rapor.get("error"):
+            hatalar[ad] = rapor["error"]
+            continue
+        k = karsilastir(base, _ozet(_trades(rapor, sid), tf, n_kosu), f"{ad}={not d}")
+        bulgular[ad] = {"tur": "parametre", "varsayilan": d, "denenen": not d, **k}
+    for fid in sorted(filtreler):
+        rapor = runner(replace(spec, variant="BASE", strategies=[sid], param_overrides=None,
+                               filter_overrides={sid: {fid: {"enabled": False}}}))
+        if rapor.get("error"):
+            hatalar[f"opt_filters.{fid}"] = rapor["error"]
+            continue
+        k = karsilastir(base, _ozet(_trades(rapor, sid), tf, n_kosu), f"{fid}=kapalı")
+        bulgular[f"opt_filters.{fid}"] = {"tur": "filtre", "varsayilan": True, "denenen": False, **k}
+
+    olculen = {k: v for k, v in bulgular.items() if v["durum"] == "OLCULDU"}
+    # "Etkisiz" eşiği YOK: net ve işlem sayısı BİREBİR aynıysa kural hiç tetiklenmemiş demektir — bu bir yorum
+    # değil, gözlemdir. Küçük farklar yoruma açıktır ve kullanıcıya bırakılır.
+    etkisiz = [k for k, v in olculen.items()
+               if v["net_degisim_yuzde"] == 0 and v["varyant_islem"] == v["base_islem"]]
+    iyilesen = sorted(((k, v["net_degisim_yuzde"]) for k, v in olculen.items() if v["net_degisim_yuzde"] > 0),
+                      key=lambda x: -x[1])
+    return {
+        "strategy_id": sid, "kosu_sayisi": n_kosu, "base": base,
+        "kurallar": bulgular, "hatalar": hatalar,
+        "etkisiz_kurallar": etkisiz,
+        "kapatinca_iyilesen": [{"kural": k, "net_degisim_yuzde": y} for k, y in iyilesen],
+        "olculemeyen": [k for k, v in bulgular.items() if v["durum"] == "UNRATED"],
+        "not": "Ablasyon ölçer, karar vermez: kural kaldırmayı önermez, eşik koymaz. 'Etkisiz' yalnız net ve "
+               "işlem sayısı BİREBİR aynı olduğunda yazılır (kural hiç tetiklenmemiş); küçük farklar yoruma "
+               "açıktır. Kapatınca iyileşen kural, o dönemde zarar vermiş demektir — başka dönemde koruyabilir.",
+    }

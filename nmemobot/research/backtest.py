@@ -51,6 +51,8 @@ class BacktestSpec:
     # VAL-03 parametre komşuluğu: {strateji_kodu: {parametre: deger}}. Kullanıcının ayar dosyası DEĞİŞMEZ —
     # koşu geçici bir kopya üzerinde yapılır. Bilinmeyen parametre adı sessizce yok sayılmaz, raporda görünür.
     param_overrides: dict | None = None
+    # VAL-02 ABL: isteğe bağlı filtreleri aç/kapat. {strateji: {filtre: {"enabled": False}}}
+    filter_overrides: dict | None = None
 
 
 VARYANTLAR = ("BASE", "LATE", "SHIFT_S", "SHIFT_E")
@@ -193,6 +195,16 @@ def run(spec: BacktestSpec) -> dict:
             prm[k] = v
             uygulanan_param.setdefault(sid, {})[k] = v
         cfg["params"] = prm
+    for sid, fv in (spec.filter_overrides or {}).items():
+        cfg = (ss.get("strategies") or {}).get(sid)
+        if cfg is None:
+            bilinmeyen_param[sid] = "ayarlarda böyle bir strateji yok"
+            continue
+        flt = dict(cfg.get("opt_filters") or {})
+        for fid, v in (fv or {}).items():
+            flt[fid] = {**(flt.get(fid) or {}), **(v or {})}
+            uygulanan_param.setdefault(sid, {})[f"opt_filters.{fid}"] = v
+        cfg["opt_filters"] = flt
     (work / "settings" / "strategy_settings.json").write_text(json.dumps(ss, ensure_ascii=False), encoding="utf-8")
 
     xi = spec.exchange_info
