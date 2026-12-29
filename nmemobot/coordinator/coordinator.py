@@ -39,6 +39,7 @@ TEXT = {
     "DATA_QUALITY": "İşlem açılmadı: veri kalitesi yetersiz.",
     "NEWS_BLOCKED": "İşlem açılmadı: haber politikası bu yöne izin vermiyor.",
     "NO_ELIGIBLE": "İşlem açılmadı: uygun sinyal yok.",
+    "UNKNOWN_STRATEGY": "İşlem açılmadı: strateji koordinatör sırasında kayıtlı değil (yapılandırma eksik).",
 }
 
 
@@ -97,9 +98,16 @@ def load_policy(path: Path) -> tuple[dict, list[str]]:
     if path.exists():
         try:
             d = json.loads(path.read_text(encoding="utf-8"))
-            p.update(d.get("policy", d))
-        except (OSError, ValueError) as e:
-            return p, [f"politika okunamadı: {e}"]
+            if not isinstance(d, dict):
+                raise ValueError("politika dosyası bir nesne değil")
+            blok = d.get("policy", d)
+            if not isinstance(blok, dict):
+                raise ValueError("'policy' alanı bir nesne değil")
+            p.update(blok)
+        # 29.12.2026: except yalnız (OSError, ValueError) yakalıyordu; dosya bir LİSTE ise d.get()
+        # AttributeError atıyor ve kaçıyordu. Geçersiz politika = otomatik karar yok (fail-closed), çökme değil.
+        except (OSError, ValueError, AttributeError, TypeError) as e:
+            return p, [f"politika okunamadı: {type(e).__name__}: {e}"]
     return p, validate(p)
 
 
@@ -109,8 +117,14 @@ def decide_pure(inp: dict, policy: dict) -> dict:
     challenge state, time, mode)."""
     sym, t, pos = inp["symbol"], inp["t"], inp["position"]
     order = {sid: i for i, sid in enumerate(ORDER)}
+    # 29.12.2026: ORDER'da olmayan bir strateji kodu KeyError ile koordinatörü KARAR ANINDA çökertiyordu —
+    # yani yeni bir strateji eklenip bu listeye yazılmazsa bot sinyal geldiği anda düşüyordu. Artık o sinyal
+    # REDDEDİLİR (sessizce atlanmaz, sebebi yazılır) ve kalan sinyallerle karar sürer. Sıra sonuna konur ki
+    # kanonik sıralama bozulmasın.
+    bilinmeyen = [s for s in inp["signals"] if s["strategy_id"] not in order]
+    taninan = [s for s in inp["signals"] if s["strategy_id"] in order]
     # canonical order: the result never depends on the order in which signals arrived
-    sigs = sorted(inp["signals"], key=lambda s: (order[s["strategy_id"]], s["direction"]))
+    sigs = sorted(taninan, key=lambda s: (order[s["strategy_id"]], s["direction"]))
     elig = [s for s in sigs if not s["reason_codes"]]
 
     def rank(s):                     # rated first by score desc, then the fixed strategy order (no randomness)
@@ -125,6 +139,13 @@ def decide_pure(inp: dict, policy: dict) -> dict:
         base["rejected"].append({"strategy_id": s["strategy_id"], "direction": s["direction"], "reason": why,
                                  "score": s["score"].get("score"), "score_status": s["score"]["status"]})
 
+    for s in bilinmeyen:                 # ORDER'da yok: karara giremez ama kaybolmaz da
+        base["rejected"].append({"strategy_id": s["strategy_id"], "direction": s.get("direction"),
+                                 "reason": "UNKNOWN_STRATEGY", "score": (s.get("score") or {}).get("score"),
+                                 "score_status": (s.get("score") or {}).get("status")})
+    if bilinmeyen and not taninan:       # hepsi bilinmiyorsa karar verilecek bir şey yok
+        base.update(decision_status="REJECTED", reason_codes=["UNKNOWN_STRATEGY"])
+        return base
     if inp.get("config_problems"):
         base.update(reason_codes=["CONFIG_INVALID"])
         return base

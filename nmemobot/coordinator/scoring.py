@@ -58,14 +58,16 @@ def validate_scoring(sc: dict) -> list[str]:
             err.append(f"scoring.normalization.{a}/{b} sayı ve farklı olmalı")
     g = sc.get("gates") or {}
     for k in ("min_trades", "min_windows", "min_period_days", "full_sample_trades", "windows", "min_trades_per_window"):
-        if not isinstance(g.get(k), int) or g.get(k) < 1:
+        # bool da int sayılır: `min_trades: true` eşiği sessizce 1 yapardı (29.12.2026)
+        if isinstance(g.get(k), bool) or not isinstance(g.get(k), int) or g.get(k) < 1:
             err.append(f"scoring.gates.{k} pozitif tam sayı olmalı")
     if not isinstance(sc.get("cost_stress_bps_per_side"), (int, float)) or sc.get("cost_stress_bps_per_side") < 0:
         err.append("scoring.cost_stress_bps_per_side >= 0 olmalı")
     if sc.get("source") not in ("BACKTEST", "PAPER"):
         err.append("scoring.source BACKTEST veya PAPER olmalı (LIVE sonucu yok)")
     c = sc.get("confidence") or {}
-    if not (isinstance(c.get("medium_trades"), int) and isinstance(c.get("high_trades"), int)
+    if not (isinstance(c.get("medium_trades"), int) and not isinstance(c.get("medium_trades"), bool)
+            and isinstance(c.get("high_trades"), int) and not isinstance(c.get("high_trades"), bool)
             and 0 < c["medium_trades"] <= c["high_trades"]):
         err.append("scoring.confidence.medium_trades <= high_trades pozitif tam sayılar olmalı")
     return err

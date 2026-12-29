@@ -62,14 +62,27 @@ def build(trades: list[dict], settings: dict, scoring: dict | None = None,
 
 
 def score_for(book: dict | None, sid: str, sym: str, entry: dict) -> dict:
-    r = (book or {}).get(f"{sid}|{sym}")
-    if r is None or r.get("strategy_config_version") != SC.config_version(entry):
+    """Bir (strateji, sembol) için kayıtlı puan. Bilinmiyorsa UNRATED — asla tahmin edilmez.
+
+    29.12.2026: bozuk bir defter kaydı burada AttributeError/KeyError atıyordu ve bu HER KARARDA çağrılıyor
+    (strategies/host.py), yani bozuk defter botu sinyal geldiği anda düşürürdü. Artık tanınmayan kayıt UNRATED
+    sayılır: puansız strateji karara giremez, bu yüzden fail-closed yön güvenli taraftır.
+    """
+    if not isinstance(book, dict):
         return {"status": "UNRATED", "score": None}
-    return {"status": r["status"], "score": r["score"]}
+    r = book.get(f"{sid}|{sym}")
+    if not isinstance(r, dict) or r.get("strategy_config_version") != SC.config_version(entry):
+        return {"status": "UNRATED", "score": None}
+    st, scv = r.get("status"), r.get("score")
+    if st not in ("RATED", "UNRATED") or (st == "RATED" and not isinstance(scv, (int, float))):
+        return {"status": "UNRATED", "score": None}      # tutarsız kayıt: puanlı sayılmaz
+    return {"status": st, "score": scv}
 
 
 def load(path: Path) -> dict | None:
+    """Puan defterini okur. Bozuk ya da nesne olmayan dosya None döner (puanlar bilinmiyor sayılır)."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        d = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+    return d if isinstance(d, dict) else None
