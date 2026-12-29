@@ -44,6 +44,10 @@ PROTECT_GRACE_S = 30           # N2-04: kendi pozisyonumuz bu süreden uzun koru
 # Kapatma emri reddedilirse (ör. borsada pozisyon yok: -2022 ReduceOnly) eskiden sonsuz denenirdi: 28.12.2026'da
 # ZILUSDT'de çift kayıt (BOTH + EXTERNAL, zıt yön, net sıfır) yüzünden 7,5 saatte ~900 reddedilen emir oluştu.
 # Bu sayıdan sonra denemeyi bırak, durumu yaz ve uyar: emir akışını boşa harcamaktansa kullanıcı karar versin.
+# Giriş emri gönderildi ama cache'te hiç görünmediyse bu kadar sonra kayıt yetim sayılır.
+# Kısa tutulmaz: emrin cache'e düşmesi ve borsa yanıtı gecikebilir; 180 sn hem güvenli hem
+# bir sembolü saatlerce kilitlemeyecek kadar kısa.
+PROTECT_YETIM_S = 180
 UNPROTECTED_MAX_TRIES = 3          # ROUND_TRIP: giriş dolduktan sonra bu kadar bekle, sonra elle kapat
 
 
@@ -853,6 +857,7 @@ class ExecutionCore(GroupMixin, Strategy):
                                      "pozisyon beklenir); bot yeniden başlatılınca kayıt borsadan taze okunur"})
         for sym in [x for x in self._dup_pos_seen if len(say.get(x) or []) <= 1]:
             self._dup_pos_seen.discard(sym)             # düzeldi: tekrar olursa yeniden bildirilsin
+        self._protect_temizle(now, say)
         for pos in acik:
             sym = pos.instrument_id.symbol.value.removesuffix("-PERP")
             own = pos.strategy_id == self.id
@@ -896,6 +901,62 @@ class ExecutionCore(GroupMixin, Strategy):
             self._unprotected_since.pop(sym, None)
 
     # ---- N2-09: Add Trade (elle işlem) ve Manuel Teyit
+    def _giris_meta_temizle(self, event) -> None:
+        """Giriş emri reddedildiyse o sembolün planlanan risk / kaynak kaydını düşür.
+
+        29.12.2026: `_planned_risk` ve `_entry_meta` yalnız pozisyon KAPANINCA temizleniyordu. Emir reddedilince
+        pozisyon hiç açılmadığı için kayıt kalıyordu; `_adopt_positions` `setdefault` kullandığından sonradan
+        benimsenen bir dış pozisyona reddedilmiş girişin kaynağı atfedilebiliyordu (status_snapshot bunu okur).
+        Pozisyon açıksa DOKUNULMAZ: o kayıt gerçek pozisyona aittir.
+        """
+        try:
+            iid = event.instrument_id
+            sym = iid.symbol.value.removesuffix("-PERP")
+        except Exception:                                # noqa: BLE001 - olay biçimi beklenmedikse bırakılır
+            return
+        if self.cache.positions_open(instrument_id=iid):
+            return
+        self._planned_risk.pop(sym, None)
+        self._entry_meta.pop(sym, None)
+
+    def _protect_temizle(self, now_ns: int, acik_say: dict) -> None:
+        """Yetim koruma kaydı: giriş emri gönderildi ama hiçbir olay dönmedi (ağ koptu, yanıt kayboldu).
+
+        29.12.2026: `_protect` beş yoldan temizleniyordu (dolum, iptal, süre dolması, ret, reddetme) ama hiçbir
+        olay gelmezse kayıt SONSUZA KADAR kalıyordu. account_view bu kayıtları açık pozisyon gibi saydığı için
+        (26.12 düzeltmesi, doğru) o sembol kalıcı olarak slot tutar ve yeni giriş DUPLICATE_OR_EXISTING_POSITION
+        ya da POSITION_LIMIT ile reddedilir — sessizce, sebebi görünmeden.
+
+        Zaman aşımına körü körüne güvenilmez: önce emir borsadan (cache'ten) doğrulanır. Emir hâlâ açık ya da
+        yolda ise kayıt KORUNUR, çünkü dolarsa koruma emri ondan üretilecek. Yalnız emir kapanmış ve pozisyon
+        yoksa, ya da emir hiç görünmüyor ve kayıt eskimişse temizlenir.
+        """
+        if not self._protect:
+            return
+        from nautilus_trader.model.identifiers import ClientOrderId
+        for cid, spec in list(self._protect.items()):
+            sym = spec["iid"].symbol.value.removesuffix("-PERP")
+            if acik_say.get(sym):
+                continue                                 # pozisyon açıldı: dolum yolu zaten kaydı kaldıracak
+            try:
+                o = self.cache.order(ClientOrderId(cid))
+            except Exception:                            # noqa: BLE001 - kimlik biçimi beklenmedikse kayıt bırakılır
+                continue
+            yas_s = (now_ns - spec.get("at_ns", now_ns)) / 1e9
+            if o is not None:
+                if not o.is_closed or o.filled_qty > 0:
+                    continue                             # açık/yolda ya da kısmi dolu: koruma hâlâ gerekli
+                neden = f"emir kapandı ({o.status.name}), pozisyon yok"
+            elif yas_s < PROTECT_YETIM_S:
+                continue                                 # emir henüz cache'e düşmemiş olabilir: bekle
+            else:
+                neden = f"emir cache'te hiç görünmedi, {int(yas_s)} sn geçti"
+            self._protect.pop(cid, None)
+            self.log.warning(f"[YETİM KORUMA KAYDI] {sym} ({cid}): {neden}; kayıt temizlendi "
+                             f"(aksi halde bu sembol kalıcı olarak slot tutardı)")
+            self._ledger({"t": "orphan_protect_cleared", "s": sym, "entry": cid, "why": neden,
+                          "age_s": round(yas_s, 1)})
+
     def _process_manual(self) -> None:
         for sub in (INTENT_DIR, APPROVE_DIR):
             d = self.control_dir / sub
@@ -1150,6 +1211,7 @@ class ExecutionCore(GroupMixin, Strategy):
 
     # ---- koruma (bağsız): giriş dolunca stop + hedef ayrı reduce-only emirler
     def submit_protected(self, entry, spec: dict) -> None:
+        spec["at_ns"] = self.clock.timestamp_ns()        # yetim kayıt temizliği için (bkz. _protect_temizle)
         self._protect[str(entry.client_order_id)] = spec
         self.submit_order(entry)
 
@@ -1185,6 +1247,7 @@ class ExecutionCore(GroupMixin, Strategy):
     def on_order_rejected(self, event) -> None:
         self.log.error(f"[EMİR REDDİ] {event.client_order_id}: {event.reason}")
         self._ledger({"t": "order_rejected", "order": str(event.client_order_id), "why": str(event.reason)})
+        self._giris_meta_temizle(event)
         self._protect.pop(str(event.client_order_id), None)
         self._stop_replace_event(str(event.client_order_id), False)
         self._group_leg_failed(str(event.client_order_id), str(event.reason))
@@ -1192,6 +1255,7 @@ class ExecutionCore(GroupMixin, Strategy):
     def on_order_denied(self, event) -> None:
         self.log.warning(f"[RİSK REDDİ] {event.client_order_id}: {event.reason}")
         self._ledger({"t": "order_denied", "order": str(event.client_order_id), "why": str(event.reason)})
+        self._giris_meta_temizle(event)
         self._protect.pop(str(event.client_order_id), None)
         self._stop_replace_event(str(event.client_order_id), False)
         self._group_leg_failed(str(event.client_order_id), str(event.reason))
