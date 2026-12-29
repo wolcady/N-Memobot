@@ -170,3 +170,134 @@ def test_late_disinda_gecikme_verilmez():
         # gecikme yalnız LATE'te uygulanır (backtest.run içindeki koşul)
         assert (sp.variant_bars if sp.variant == "LATE" else 0) == 0
     assert (replace(spec(), variant="LATE", variant_bars=3).variant_bars) == 3
+
+
+# ----------------------------------------------------------------- VAL-03 parametre komşuluğu
+def runner_param(kurallar: dict, islem: int = 150):
+    """param_overrides'a göre kâr kaybı veren sahte koşucu. kurallar: {(param, deger): kayip}"""
+    def runner(sp):
+        ov = (sp.param_overrides or {}).get(SID) or {}
+        k = 0.0
+        for (ad, deger), kayip in kurallar.items():
+            if ov.get(ad) == deger:
+                k = kayip
+        return {"closed_trades": [{"src": SID, "net": 10.0 * (1 - k) if i % 3 else -6.0, "fees_usdt": 0.4}
+                                  for i in range(islem)]}
+    return runner
+
+
+def test_sayisal_parametreler_okunur():
+    p = val._sayisal_parametreler(SID)
+    assert p, "S20'de sayısal parametre bulunamadı"
+    assert all(isinstance(v[0], (int, float)) and not isinstance(v[0], bool) for v in p.values())
+
+
+def test_int_parametre_tam_sayi_taranir():
+    """P() kind'ı varsayılanda 'float' ama default=10 tam sayıdır; 8.0/12.0 taramak stratejiye float periyot verir."""
+    p = val._sayisal_parametreler(SID)
+    assert p["period"][3] == "int"
+    k = val._komsu_degerler(10, None, None, "int", 20)
+    assert k == {"asagi": 8, "yukari": 12}
+    assert all(isinstance(v, int) for v in k.values())
+
+
+def test_kucuk_int_en_az_bir_birim_oynar():
+    """±%20'si bir birimden küçükse değer varsayılana eşit kalır ve tarama anlamsızlaşır."""
+    k = val._komsu_degerler(3, None, None, "int", 20)
+    assert k["asagi"] == 2 and k["yukari"] == 4
+
+
+def test_sinir_kirpmasi_taranamayan_olarak_bildirilir():
+    """Sınıra dayanan yön sessizce atlanmaz: 'taranamadı' diye görünür."""
+    k = val._komsu_degerler(10, 10, 12, "int", 20)
+    assert k["asagi"] == 10                      # lo'ya kırpıldı
+    r = val.param_taramasi(spec(), SID, runner=runner_param({}), tf="15m",
+                           parametreler=["period"])
+    assert isinstance(r.get("taranamayan"), dict)
+
+
+def test_ucurum_bulunur_ve_siralanir():
+    """Bir parametrenin komşusunda sonucun çökmesi aşırı uyumun en net işaretidir."""
+    r = val.param_taramasi(spec(), SID, runner=runner_param({("mult", 2.4): 1.7}), tf="15m")
+    assert r["en_kotu"]["parametre"] == "mult"
+    assert r["en_kotu"]["deger"] == 2.4
+    assert r["en_kotu"]["isaret_dondu"] is True
+    assert [u["parametre"] for u in r["isaret_donen"]] == ["mult"]
+    assert r["siralama"][0] == r["en_kotu"], "en kötü, sıralamanın başı olmalı"
+
+
+def test_ucurum_yoksa_degisim_kucuk():
+    r = val.param_taramasi(spec(), SID, runner=runner_param({}), tf="15m")
+    assert all(abs(u["net_degisim_yuzde"]) < 1e-6 for u in r["siralama"])
+    assert r["isaret_donen"] == []
+
+
+def test_kosu_sayisi_parametre_sayisina_bagli():
+    """1 BASE + 2×parametre. Pahalı olduğu için raporda açıkça görünmeli."""
+    p = val._sayisal_parametreler(SID)
+    r = val.param_taramasi(spec(), SID, runner=runner_param({}), tf="15m")
+    assert r["kosu_sayisi"] == 1 + 2 * len(p)
+
+
+def test_parametre_daraltilabilir():
+    r = val.param_taramasi(spec(), SID, runner=runner_param({}), tf="15m", parametreler=["mult"])
+    assert set(r["parametreler"]) == {"mult"}
+    assert r["kosu_sayisi"] == 3
+
+
+def test_bilinmeyen_parametre_reddedilir():
+    r = val.param_taramasi(spec(), SID, runner=runner_param({}), parametreler=["uydurma_param"])
+    assert "böyle sayısal parametre yok" in r["error"]
+    assert "taranabilenler" in r["error"]
+
+
+def test_base_hatasi_taramayi_durdurur():
+    r = val.param_taramasi(spec(), SID, runner=lambda sp: {"error": "katalogda mum yok"})
+    assert "BASE koşusu başarısız" in r["error"]
+
+
+def test_ornek_yetersizse_unrated():
+    r = val.param_taramasi(spec(), SID, runner=runner_param({}, islem=10), tf="15m")
+    assert r["en_kotu"] is None
+    assert r["olculemeyen"], "yetersiz örneklem UNRATED olarak görünmeli"
+
+
+def test_tarama_karar_vermez():
+    r = val.param_taramasi(spec(), SID, runner=runner_param({("mult", 2.4): 1.7}), tf="15m")
+    assert "karar vermez" in r["not"] and "eşik önermez" in r["not"]
+
+
+# ----------------------------------------------------------------- Kanıt Masası ham işlem bağlantısı
+def test_kanit_masasi_gercek_rapor_bicimini_okur():
+    """29.12.2026: karne `closed_trades` bekliyordu ama backtest raporu bu anahtarı HİÇ yazmıyordu;
+    gerçek raporlarda beş testin beşi de UNRATED dönüyordu — masa hiçbir şey ölçmüyordu."""
+    tr = [{"src": SID, "net": 8.0 if i % 3 else -5.0, "fees_usdt": 0.45} for i in range(150)]
+    k = karne({"closed_trades": tr}, SID, tf="15m")
+    assert k["islem"] == 150 and k["ornek_yeterli"] is True
+    assert k["olculemeyen"] == [], f"hâlâ ölçülemeyen var: {k['olculemeyen']}"
+    assert k["testler"]["maliyet_x2"]["durum"] == "OK"
+
+
+def test_ledger_maliyet_alani_taninir():
+    """Ledger 'fees_usdt' yazıyor; Kanıt Masası 'fee_usdt' arıyordu ve maliyet hiç bulunamıyordu."""
+    from nmemobot.research.proof import _maliyet
+    assert _maliyet({"fees_usdt": 1.25}) == 1.25
+    assert _maliyet({"fee_usdt": 1.25}) == 1.25
+    assert _maliyet({}) is None, "maliyet yoksa tahmin edilmemeli"
+
+
+def test_islemleri_al_src_filtreler():
+    tr = [{"src": SID, "net": 5.0}, {"src": "S01_ALPHATREND", "net": -99.0}]
+    from nmemobot.research.proof import islemleri_al
+    assert [t["net"] for t in islemleri_al({"closed_trades": tr}, SID)] == [5.0]
+
+
+def test_rapor_ham_islem_yaziyor():
+    """Backtest raporunun sözleşmesi: closed_trades + kırpma sayacı."""
+    import inspect
+
+    import nmemobot.research.backtest as B
+    src = inspect.getsource(B.report)
+    assert '"closed_trades"' in src
+    assert "closed_trades_kirpildi" in src
+    assert B.TRADE_KAYIT_MAX >= 100

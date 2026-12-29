@@ -51,7 +51,9 @@ def _maliyet(t: dict) -> float | None:
     """Bir işlemin kaydedilmiş toplam maliyeti: komisyon + funding. Kayıtta yoksa None (tahmin edilmez)."""
     top = 0.0
     bulundu = False
-    for k in ("fee_usdt", "commission_usdt", "funding_usdt"):
+    # 29.12.2026: ledger "fees_usdt" yazıyor (execution/core.py position_closed), burada "fee_usdt" aranıyordu;
+    # hiçbir işlemde maliyet bulunamadığı için maliyet ×2 testi gerçek raporlarda hep UNRATED dönüyordu.
+    for k in ("fees_usdt", "fee_usdt", "commission_usdt", "funding_usdt"):
         v = t.get(k)
         if v is None:
             continue
@@ -179,10 +181,26 @@ def _varyant_bolumu(varyant_raporu: dict | None) -> dict:
                      "karşılaştırması henüz yok — o yönler ölçülmedi sayılır"}
 
 
+def islemleri_al(rapor: dict, sid: str) -> list[dict]:
+    """Bir stratejinin HAM işlemleri. Biçim bilgisi tek yerde.
+
+    29.12.2026: karne `closed_trades` bekliyor ama backtest raporu bu anahtarı HİÇ yazmıyordu
+    (`by_strategy[sid]["trades"]` işlem SAYISIDIR, liste değil). Sonuç: gerçek raporlarda beş testin beşi de
+    UNRATED — Kanıt Masası hiçbir şey ölçmüyordu, oysa olgunluk kapıları DSR ve PBO istiyor.
+    """
+    if not isinstance(rapor, dict):
+        return []
+    for t in (rapor.get("closed_trades"), (rapor.get("trades_by_strategy") or {}).get(sid)):
+        if isinstance(t, list):
+            return [x for x in t if not sid or (x.get("src") or x.get("strategy_id") or sid) == sid]
+    d = (rapor.get("by_strategy") or rapor.get("by") or {}).get(sid) or {}
+    return d["trades"] if isinstance(d.get("trades"), list) else []
+
+
 def karne(rapor: dict, sid: str, *, denenen_varyant: int = 1, tf: str | None = None,
           varyant_raporu: dict | None = None) -> dict:
     """Bir stratejinin kanıt karnesi. `rapor` koşmuş bir backtest raporudur; burada hiçbir koşu tekrarlanmaz."""
-    trades = [t for t in (rapor.get("closed_trades") or []) if (t.get("src") or t.get("strategy_id")) == sid]
+    trades = islemleri_al(rapor, sid)
     yeter, n, esik = ornegi_yeterli(trades, tf)
     testler = {"maliyet_x2": maliyet_x2(trades), "en_iyiler_cik": en_iyiler_cikarilinca(trades),
                "monte_carlo": monte_carlo(trades), "seri_bagimli": seri_bagimlilik(trades),

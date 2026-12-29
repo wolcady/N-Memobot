@@ -48,9 +48,13 @@ class BacktestSpec:
     variant: str = "BASE"
     variant_bars: int = 1
     variant_days: int = 7
+    # VAL-03 parametre komşuluğu: {strateji_kodu: {parametre: deger}}. Kullanıcının ayar dosyası DEĞİŞMEZ —
+    # koşu geçici bir kopya üzerinde yapılır. Bilinmeyen parametre adı sessizce yok sayılmaz, raporda görünür.
+    param_overrides: dict | None = None
 
 
 VARYANTLAR = ("BASE", "LATE", "SHIFT_S", "SHIFT_E")
+TRADE_KAYIT_MAX = 20_000        # rapora yazılacak en fazla ham işlem (Kanıt Masası eşiği 100; bu fazlasıyla yeter)
 
 
 def _decimals(step: str) -> int:
@@ -178,6 +182,17 @@ def run(spec: BacktestSpec) -> dict:
         cfg["active"] = sid in sids
         if spec.symbols and cfg.get("symbols"):
             cfg["symbols"] = [s for s in cfg["symbols"] if s in syms]
+    uygulanan_param, bilinmeyen_param = {}, {}
+    for sid, kv in (spec.param_overrides or {}).items():
+        cfg = (ss.get("strategies") or {}).get(sid)
+        if cfg is None:
+            bilinmeyen_param[sid] = "ayarlarda böyle bir strateji yok"
+            continue
+        prm = dict(cfg.get("params") or {})
+        for k, v in (kv or {}).items():
+            prm[k] = v
+            uygulanan_param.setdefault(sid, {})[k] = v
+        cfg["params"] = prm
     (work / "settings" / "strategy_settings.json").write_text(json.dumps(ss, ensure_ascii=False), encoding="utf-8")
 
     xi = spec.exchange_info
@@ -299,7 +314,7 @@ def gate_rows(by: dict, days: int, mdd: float, work: Path, funding_included: boo
     return by
 
 
-def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
+def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped, param_bilgi=None) -> dict:
     ledger = [json.loads(x) for f in sorted((work / "ledger").glob("*.jsonl")) for x in f.read_text(encoding="utf-8").splitlines()]
     closed = [r for r in ledger if r["t"] == "position_closed"]
     by = {}
@@ -364,6 +379,15 @@ def report(eng, work: Path, spec: BacktestSpec, sids, used, skipped) -> dict:
     return {"spec": {k: v for k, v in spec.__dict__.items() if k != "exchange_info"}, "strategies": sids,
             "symbols_used": used, "symbols_skipped": skipped, "coverage": coverage(used, skipped),
             "trades": len(closed), "by_strategy": gate_rows(by, days, mdd, work, bool(spec.funding)),
+            # HAM işlemler: Kanıt Masası (research/proof.py) bunlar olmadan hiçbir şey ölçemez — 29.12.2026'ya
+            # kadar yazılmıyordu ve beş testin beşi de UNRATED dönüyordu. Yalnız ölçüm için gereken alanlar;
+            # çok uzun koşularda rapor şişmesin diye TRADE_KAYIT_MAX ile sınırlı (aşılırsa raporda belirtilir).
+            "closed_trades": [{"src": r.get("src"), "sym": r.get("sym"), "net": r.get("net"),
+                               "fees_usdt": r.get("fees_usdt"), "realized_pnl": r.get("realized_pnl"),
+                               "opened_ms": r.get("opened_ms"), "at_ms": r.get("at_ms"),
+                               "side": r.get("side"), "why": r.get("why")}
+                              for r in closed[:TRADE_KAYIT_MAX]],
+            "closed_trades_kirpildi": max(0, len(closed) - TRADE_KAYIT_MAX),
             "net_usdt": round(sum(float(r.get("net") or 0) for r in closed), 4), "end_balance_usdt": end_bal,
             "max_drawdown_pct_closed": round(mdd, 4), "risk_rejections": rej, "trade_window": window, "drawdown_lock_shadow": sh,
             "signal_funnel": huni_c or {"durum": "SAYAC_YOK", "not": "koşu sırasında aşama sayacı yazılmadı"},

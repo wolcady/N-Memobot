@@ -880,8 +880,9 @@
     "id": "VAL-03",
     "task": "Varyant: PARAM ±%20 — her sayısal parametrenin komşuluğu ('uçurum var mı')",
     "kind": "YENİ",
-    "status": "PLANLANDI (28.12 kullanıcı: en değerli testlerden biri)",
-    "result": "Komşu değerlerde sonuç çöküyorsa parametre aşırı uyumludur; karnede uçurum raporu."
+    "status": "YAZILDI (test) 29.12.2026",
+    "result": "Komşu değerlerde sonuç çöküyorsa parametre aşırı uyumludur; karnede uçurum raporu.",
+    "note": "research/val.param_taramasi: her sayısal parametrenin ±%20 komşuluğu (int/float ayrımı varsayılandan, sınır kırpması 'taranamayan' olarak bildirilir). Uçurumlar net değişimine göre sıralanır, işaret dönmesi ayrıca listelenir. Koşu sayısı 1+2×parametre. Ölçer, karar vermez."
    },
    {
     "id": "VAL-04",

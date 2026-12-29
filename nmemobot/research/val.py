@@ -21,19 +21,15 @@ from pathlib import Path
 
 from nmemobot.research.backtest import VARYANTLAR, BacktestSpec
 from nmemobot.research.backtest import run as backtest_run
-from nmemobot.research.proof import _netler, karne, ornegi_yeterli
+from nmemobot.research.proof import _netler, islemleri_al, karne, ornegi_yeterli
 
 # Varsayılan varyant kümesi: BASE önce koşar (ölçüt), diğerleri onunla karşılaştırılır.
 VARSAYILAN = ("BASE", "LATE", "SHIFT_S", "SHIFT_E")
 
 
 def _trades(rapor: dict, sid: str) -> list[dict]:
-    """Rapordan bir stratejinin işlemleri. Biçim değişirse sessizce boş dönmez — anahtarlar burada tek yerde."""
-    if not isinstance(rapor, dict):
-        return []
-    by = rapor.get("by_strategy") or rapor.get("by") or {}
-    d = by.get(sid) or {}
-    return d.get("trades") or []
+    """Rapordan bir stratejinin ham işlemleri (biçim bilgisi proof.islemleri_al içinde, tek yerde)."""
+    return islemleri_al(rapor, sid)
 
 
 def _ozet(trades: list[dict], tf: str | None, denenen_varyant: int) -> dict:
@@ -45,8 +41,9 @@ def _ozet(trades: list[dict], tf: str | None, denenen_varyant: int) -> dict:
 
 
 def _dsr(k: dict):
+    """DSR değeri. statlib `durum` alanı döndürmüyor; UNRATED ise `neden` yazıyor — ölçüt o."""
     d = (k.get("testler") or {}).get("dsr") or {}
-    return d.get("dsr") if d.get("durum") == "OK" else None
+    return None if d.get("durum") == "UNRATED" else d.get("dsr")
 
 
 def _cift_maliyet_net(k: dict):
@@ -128,3 +125,114 @@ def yaz(rapor: dict, yol: str | Path) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(rapor, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     return p
+
+
+# ---------------------------------------------------------------- VAL-03: parametre komşuluğu
+def _sayisal_parametreler(sid: str) -> dict:
+    """Stratejinin ayarlanabilir SAYISAL parametreleri: {ad: (varsayilan, lo, hi, kind)}.
+
+    Seçimlik (choices) ve boolean parametreler taranmaz: onların "±%20 komşuluğu" yoktur — onlar VAL-02 (ABL,
+    kuralı aç/kapat) işidir.
+    """
+    import importlib
+
+    from nmemobot.strategies.host import PORTED
+    yol = PORTED.get(sid)
+    if not yol:
+        return {}
+    mod, cls = yol.split(":")
+    C = getattr(importlib.import_module(mod), cls)
+    out = {}
+    for ad, p in (getattr(C, "PARAMS", {}) or {}).items():
+        d = p.get("default") if isinstance(p, dict) else None
+        if isinstance(d, bool) or not isinstance(d, (int, float)):
+            continue
+        if isinstance(p, dict) and p.get("choices"):
+            continue
+        # kind verilmemişse VARSAYILANIN tipinden çıkar: P() varsayılanı "float" ama default=10 bir tam sayıdır
+        # ve 8.0/12.0 diye taranırsa strateji float periyot alır (29.12.2026).
+        kind = (p.get("kind") if isinstance(p, dict) else None) or ("int" if isinstance(d, int) else "float")
+        out[ad] = (d, p.get("lo") if isinstance(p, dict) else None,
+                   p.get("hi") if isinstance(p, dict) else None, kind)
+    return out
+
+
+def _komsu_degerler(varsayilan, lo, hi, kind, yuzde: float) -> dict:
+    """Varsayılanın ±yüzde komşusu. Sınır varsa KIRPILIR; tam sayıda en az 1 birim oynatılır.
+
+    Kırpma sessizce yapılmaz: değer varsayılana eşit kalırsa o yön "taranamadı" olarak bildirilir.
+    """
+    out = {}
+    for yon, carpan in (("asagi", 1 - yuzde / 100.0), ("yukari", 1 + yuzde / 100.0)):
+        v = varsayilan * carpan
+        if kind == "int":
+            v = int(round(v))
+            if v == varsayilan:                       # ±%20 bir birimden küçükse en az 1 birim oynat
+                v = varsayilan - 1 if yon == "asagi" else varsayilan + 1
+        else:
+            v = round(v, 6)
+        if lo is not None and v < lo:
+            v = lo
+        if hi is not None and v > hi:
+            v = hi
+        out[yon] = v
+    return out
+
+
+def param_taramasi(spec: BacktestSpec, sid: str, *, yuzde: float = 20.0, tf: str | None = None,
+                   runner=backtest_run, parametreler=None) -> dict:
+    """VAL-03: her sayısal parametrenin ±%yuzde komşuluğunda sonuç nasıl değişiyor.
+
+    Bir parametrenin tek bir değerinde kâr edip komşusunda çökmesi aşırı uyumun en net işaretidir ("uçurum").
+    Bu fonksiyon da ÖLÇER, karar VERMEZ: eşik önermez. Koşu sayısı 1 + 2×parametre olduğu için pahalıdır;
+    `parametreler` ile daraltılabilir.
+    """
+    prm = _sayisal_parametreler(sid)
+    if parametreler:
+        bilinmeyen = [p for p in parametreler if p not in prm]
+        if bilinmeyen:
+            return {"strategy_id": sid, "error": f"bu stratejide böyle sayısal parametre yok: {bilinmeyen}; "
+                                                 f"taranabilenler: {sorted(prm)}"}
+        prm = {k: v for k, v in prm.items() if k in parametreler}
+    if not prm:
+        return {"strategy_id": sid, "durum": "YOK",
+                "neden": f"{sid} için taranacak sayısal parametre yok (seçimlik/boolean parametreler VAL-02 işidir)"}
+
+    n_kosu = 1 + 2 * len(prm)
+    base_rapor = runner(replace(spec, variant="BASE", strategies=[sid], param_overrides=None))
+    if base_rapor.get("error"):
+        return {"strategy_id": sid, "error": f"BASE koşusu başarısız: {base_rapor['error']}"}
+    base = _ozet(_trades(base_rapor, sid), tf, n_kosu)
+
+    bulgular, hatalar, taranamayan = {}, {}, {}
+    for ad, (d, lo, hi, kind) in sorted(prm.items()):
+        komsu = _komsu_degerler(d, lo, hi, kind, yuzde)
+        satir = {"varsayilan": d, "lo": lo, "hi": hi, "kind": kind, "denenen": komsu, "yonler": {}}
+        for yon, v in komsu.items():
+            if v == d:
+                taranamayan[f"{ad}.{yon}"] = f"sınır nedeniyle varsayılana eşit kaldı ({v})"
+                continue
+            rapor = runner(replace(spec, variant="BASE", strategies=[sid], param_overrides={sid: {ad: v}}))
+            if rapor.get("error"):
+                hatalar[f"{ad}.{yon}"] = rapor["error"]
+                continue
+            satir["yonler"][yon] = karsilastir(base, _ozet(_trades(rapor, sid), tf, n_kosu), f"{ad}={v}")
+        bulgular[ad] = satir
+
+    olculen = [k for s in bulgular.values() for k in s["yonler"].values() if k["durum"] == "OLCULDU"]
+    ucurumlar = sorted(({"parametre": ad, "yon": yon, "deger": s["denenen"][yon],
+                         "net_degisim_yuzde": k["net_degisim_yuzde"], "isaret_dondu": k["isaret_dondu"]}
+                        for ad, s in bulgular.items() for yon, k in s["yonler"].items()
+                        if k["durum"] == "OLCULDU"), key=lambda x: x["net_degisim_yuzde"])
+    return {
+        "strategy_id": sid, "yuzde": yuzde, "kosu_sayisi": n_kosu, "base": base,
+        "parametreler": bulgular, "hatalar": hatalar, "taranamayan": taranamayan,
+        "en_kotu": ucurumlar[0] if ucurumlar else None,
+        "siralama": ucurumlar,
+        "isaret_donen": [u for u in ucurumlar if u["isaret_dondu"]],
+        "olculemeyen": [k["varyant"] for s in bulgular.values() for k in s["yonler"].values()
+                        if k["durum"] == "UNRATED"],
+        "not": "Komşuluk taraması ölçer, karar vermez: eşik önermez. Bir parametrenin komşusunda sonucun çökmesi "
+               "(özellikle işaretin dönmesi) kârın o değere aşırı uyumlu olduğunu düşündürür. Örneklem yetersizse "
+               "UNRATED 'uçurum yok' DEĞİL 'ölçülemedi' demektir.",
+    }
