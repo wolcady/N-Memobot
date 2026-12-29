@@ -18,6 +18,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 import numpy as np
 
 from nmemobot.research.statlib import core as C
@@ -50,7 +52,7 @@ def settings_path(d) -> Path:
 
 def read_settings(d) -> dict:
     try:
-        v = json.loads(settings_path(d).read_text(encoding="utf-8"))
+        v = oku_nesne(settings_path(d), ad="strategy_settings.json")
         return {"enabled": bool(v.get("enabled")), "by": v.get("by"), "updated_at_ms": v.get("updated_at_ms"),
                 "history": v.get("history") or []}
     except (OSError, ValueError):
@@ -395,7 +397,7 @@ class RiskShadow:
 
     def latest(self) -> dict:
         try:
-            return json.loads((self.out / "shadow_latest.json").read_text(encoding="utf-8"))
+            return oku_nesne(self.out / "shadow_latest.json", ad="shadow_latest.json")
         except (OSError, ValueError):
             return {}
 

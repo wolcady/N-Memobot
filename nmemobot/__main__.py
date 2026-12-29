@@ -17,6 +17,8 @@ import os
 import sys
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 STOP_FLAG_NAME = "durdur.flag"   # data/control/durdur.flag: bekçi / durdur betiği temiz kapanış ister
 
 
@@ -195,7 +197,7 @@ def _history_targets(args, s):
     if args.semboller == "evren":
         p = s.paths.data_dir / "universe_archive" / "last_members.json"
         try:
-            syms = sorted(set(_json.loads(p.read_text(encoding="utf-8"))["members"]) | set(s.binance.symbols))
+            syms = sorted(set(oku_nesne(p, ad="last_members.json")["members"]) | set(s.binance.symbols))
         except (OSError, ValueError, KeyError):
             print("[UYARI] evren arşivi yok (bot henüz evren çekmedi); yalnız çekirdek semboller")
             syms = list(s.binance.symbols)
@@ -204,7 +206,7 @@ def _history_targets(args, s):
                    Path(s.execution.strategy_import_from) if s.execution.strategy_import_from else None):
             if sp is not None and sp.exists():
                 try:
-                    st = _json.loads(sp.read_text(encoding="utf-8")).get("strategies") or {}
+                    st = oku_nesne(sp, ad="strategy_settings.json").get("strategies") or {}
                     syms = sorted(set(syms) | {x for c in st.values() for x in (c.get("symbols") or [])})
                 except (OSError, ValueError):
                     pass

@@ -19,6 +19,8 @@ import os
 from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 from nautilus_trader.model.enums import OrderSide, OrderType, TimeInForce, TriggerType
 from nautilus_trader.model.identifiers import InstrumentId
 
@@ -33,7 +35,7 @@ class GroupMixin:
         self.groups: dict[str, dict] = {}
         self._leg_group: dict[str, str] = {}
         try:
-            d = json.loads(self.groups_path.read_text(encoding="utf-8")) if self.groups_path.exists() else {}
+            d = oku_nesne(self.groups_path, ad="groups.json") if self.groups_path.exists() else {}
         except (OSError, ValueError):
             d = {}
         for gid, g in (d.get("groups") or {}).items():

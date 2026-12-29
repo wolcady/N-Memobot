@@ -18,6 +18,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 PROFILE = "BINANCE_DEMO"
 
 # alan: (etiket, tür, en az, en çok) — eski arayüzün aralıkları
@@ -65,7 +67,13 @@ def validate(lim: dict) -> list[str]:
 
 
 def read_profiles(path: Path) -> dict:
-    d = json.loads(path.read_text(encoding="utf-8"))
+    """29.12.2026: ``json.loads`` doğrudan çağrılıyordu.  Dosya nesne değilse (``[1,2]``) ``d.get`` satırı
+    ``AttributeError`` atıyordu ve ÇAĞIRANLARIN HİÇBİRİ onu yakalamıyordu — ``effective`` ``(ValueError,
+    OSError)``, ``_user_leverage`` yalnız ``LimitsError``.  Sonuç: bozuk bir risk_limits.json ile bot
+    açılışta düşüyor (bekçi yeniden başlatıyor, aynı dosyayı okuyor: kurtulamayacağı döngü) ve kontrol
+    döngüsünde ``limits_error`` yazılmadığı için "bozuk ayar = yeni giriş durur" kuralı devre dışı
+    kalıyordu.  ``oku_nesne`` biçim hatasını ``ValueError`` olarak verir; aşağıdaki akış değişmez."""
+    d = oku_nesne(path, ad="risk_limits.json")
     if d.get("schema") != 2 or not isinstance(d.get("profiles"), dict):
         raise LimitsError("risk_limits.json şema 2 değil")
     return d
@@ -137,7 +145,7 @@ def import_legacy(path: Path, legacy: str | None) -> str | None:
         return None
     read_profiles(src)                      # biçim doğrulaması: bozuksa aktarılmaz
     path.parent.mkdir(parents=True, exist_ok=True)
-    d = json.loads(src.read_text(encoding="utf-8"))
+    d = oku_nesne(src, ad="risk_limits.json (eski bot)")
     prof = d["profiles"].get(PROFILE)
     if prof is not None:
         prof = copy.deepcopy(prof)

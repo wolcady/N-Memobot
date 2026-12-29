@@ -14,6 +14,8 @@ import ssl
 from email.message import EmailMessage
 from pathlib import Path
 
+from nmemobot.core.jsonio import coz_nesne
+
 TAG = "SMTP"
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 HOST_RE = re.compile(r"^[A-Za-z0-9.-]{3,253}$")
@@ -53,7 +55,7 @@ class PasswordStore:
     def load(self) -> str | None:
         if self.backend is None or not self.path.exists():
             return None
-        d = json.loads(self.backend.decrypt(self.path.read_bytes(), TAG).decode())
+        d = coz_nesne(self.backend.decrypt(self.path.read_bytes(), TAG).decode(), ad="posta kimliği")
         return d.get("pw") if d.get("tag") == TAG else None
 
     def save(self, pw: str) -> None:

@@ -25,6 +25,8 @@ from datetime import datetime, timezone
 from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 from nautilus_trader.config import StrategyConfig
 from nautilus_trader.model.enums import OrderSide, OrderType, TimeInForce, TradingState, TriggerType
 from nautilus_trader.model.identifiers import ClientOrderId, InstrumentId
@@ -109,9 +111,13 @@ DEFAULT_MODES = {"operator_confirm": False, "external_policy": "REPORT", "multil
 def load_modes(path: Path) -> dict:
     """N2-09 / N2-05 çalışma modları (data/settings/execution_modes.json, kullanıcı ayarlar).  operator_confirm:
     strateji niyetleri onay bekler (varsayılan KAPALI).  external_policy: bot dışı pozisyon REPORT ya da CLOSE."""
+    # 29.12.2026: try/except yoktu ve dosya nesne değilse `.items()` AttributeError atıyordu.  Bu işlev
+    # `_reload_limits` içinden çağrılıyor; oradaki except (LimitsError, ValueError, OSError) onu
+    # yakalamadığı için bozuk execution_modes.json botu AÇILIŞTA düşürüyordu (on_start:497 bilerek
+    # korumasız: hatası limits_error'a yazılsın diye).  oku_nesne biçim hatasını ValueError verir.
     out = dict(DEFAULT_MODES)
     if path.exists():
-        for k, v in json.loads(path.read_text(encoding="utf-8")).items():
+        for k, v in oku_nesne(path, ad="execution_modes.json").items():
             if k in ("updated_at", "updated_by"):
                 continue
             if k not in MODES or v not in MODES[k]:
@@ -621,7 +627,7 @@ class ExecutionCore(GroupMixin, Strategy):
         if not rr.exists():
             return
         try:
-            req = json.loads(rr.read_text(encoding="utf-8"))
+            req = oku_nesne(rr, ad="risk/reset.json")
             if not isinstance(req, dict):
                 raise ValueError("istek bir nesne değil")
         except (OSError, ValueError) as e:
@@ -1072,13 +1078,13 @@ class ExecutionCore(GroupMixin, Strategy):
             for f in sorted(d.glob("*.json")) if d.exists() else []:
                 try:
                     if sub == INTENT_DIR:                       # elle işlem: kullanıcı kendisi istedi -> onay gerekmez
-                        it = intent_from_json(json.loads(f.read_text(encoding="utf-8")))
+                        it = intent_from_json(oku_nesne(f, ad="niyet dosyası"))
                         self._ledger({"t": "manual_intent", **intent_to_json(it)})
                         self.submit_entry(it, confirmed=True)
                     else:                                        # onay: pending/<ad>.json -> gönder
                         p = self.control_dir / PENDING_DIR / f.name
                         if p.exists():
-                            it = intent_from_json(json.loads(p.read_text(encoding="utf-8")))
+                            it = intent_from_json(oku_nesne(p, ad="niyet dosyası"))
                             self._ledger({"t": "intent_approved", "id": f.stem, "s": it.symbol})
                             p.unlink()
                             self.submit_entry(it, confirmed=True)
@@ -1155,7 +1161,7 @@ class ExecutionCore(GroupMixin, Strategy):
         if not f.exists():
             return
         done_f = self.ledger_dir / "tests_done.json"
-        done = json.loads(done_f.read_text(encoding="utf-8")) if done_f.exists() else {}
+        done = oku_nesne(done_f, varsayilan={}, ad="tests_done.json")
         for t in (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("tests", []):
             if t.get("id") in done or t.get("test") != "round-trip":
                 continue
@@ -1169,7 +1175,7 @@ class ExecutionCore(GroupMixin, Strategy):
         if tid:
             done_f = self.ledger_dir / "tests_done.json"
             self.ledger_dir.mkdir(parents=True, exist_ok=True)
-            done = json.loads(done_f.read_text(encoding="utf-8")) if done_f.exists() else {}
+            done = oku_nesne(done_f, varsayilan={}, ad="tests_done.json")
             done[tid] = {"result": result, "why": why, "at": datetime.now(timezone.utc).isoformat()}
             done_f.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding="utf-8")
             self._pending_test_id = None

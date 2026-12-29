@@ -27,6 +27,8 @@ from collections import deque
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from nmemobot.core.jsonio import coz_nesne
+
 DEFAULTS = {"enabled": False, "stops_in_row": 3, "stops_in_row_cooldown_min": 120, "daily_stop_limit": 8,
             "low_profit_lookback": 6, "low_profit_block_h": 12,
             # --- OPT-003 B1 / B2 (daily stop counting)
@@ -93,8 +95,8 @@ def read_file(path):
         return None, None
     try:
         with open(path, encoding="utf-8") as fh:
-            d = json.load(fh)
-        s = d.get("settings") if isinstance(d, dict) else None
+            d = coz_nesne(fh.read(), ad="entry_guards.json")
+        s = d.get("settings")
         errs = validate(s or {})
         if not isinstance(s, dict) or errs:
             return None, "; ".join(errs) or "biçim hatalı"
@@ -117,8 +119,8 @@ def file_meta(path) -> dict:
     import json
     try:
         with open(path, encoding="utf-8") as fh:
-            d = json.load(fh)
-        return {"updated_at_ms": d.get("updated_at_ms"), "by": d.get("by")} if isinstance(d, dict) else {}
+            d = coz_nesne(fh.read(), ad="entry_guards.json")
+        return {"updated_at_ms": d.get("updated_at_ms"), "by": d.get("by")}
     except (OSError, ValueError, TypeError):
         return {}
 

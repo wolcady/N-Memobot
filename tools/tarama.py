@@ -26,6 +26,9 @@ ASSIGN = re.compile(
     \s*[:=]\s*["']?([A-Za-z0-9/+_\-]{16,})["']?""")
 PRIVKEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
 ALLOW = "tarama: ornek"          # bu işareti taşıyan satır atlanır (test/şablon örnekleri)
+# Diskten korumasız JSON okuma (bkz. scan_json_okuma).  json.loads(<...>.read_text(...)) ve
+# json.load(<dosya nesnesi>); json.loads(json.dumps(x)) derin kopyalama deyimi ile ağ gövdeleri hariç.
+JSON_DISK = re.compile(r"json\.loads?\s*\([^)]*\b(read_text|read_bytes)\s*\(|json\.load\s*\(\s*\w*(fh|fp|f)\b")
 PLACEHOLDER = re.compile(r"(?i)^(x{3,}|y{3,}|<.*>|\$\{.*\}|changeme|ornek|example|test|sahte|placeholder|none|null|)$")
 
 
@@ -60,6 +63,35 @@ def scan_text(path: str, text: str) -> list[str]:
     return hits
 
 
+def scan_json_okuma(path: str, text: str) -> list[str]:
+    """Diskten korumasız JSON okuma: ``json.loads(<dosya>.read_text(...))`` ve ``json.load(<dosya nesnesi>)``.
+
+    29.12.2026 eklendi.  Bir günde dört ayrı modülde aynı kusur bulundu (haber ``engine.json``, risk
+    ``state.json``, koordinatör politikası, puan defteri): dosya JSON olarak geçerli ama NESNE değilse
+    (``[1,2]``, ``"metin"``, ``3``) ``json.loads`` sorunsuz döner ve patlama bir satır sonra
+    ``.get``/``.items`` çağrısında ``AttributeError`` olarak gelir — çağrı yerindeki
+    ``except (OSError, ValueError)`` onu yakalamaz.  Ölçülen sonuç: bozuk bir ``risk_limits.json`` ile bot
+    açılışta düşüyordu (bekçi yeniden başlatıyor, aynı dosyayı okuyor: kurtulamayacağı döngü) ve kontrol
+    döngüsünde ``limits_error`` yazılmadığı için "bozuk ayar = yeni giriş durur" kuralı devre dışı kalıyordu.
+
+    Kural: diskten JSON okumak için ``nmemobot.core.jsonio`` kullanılır (``oku_nesne`` / ``oku_liste`` /
+    ``coz_nesne`` / ``satirlar``); bunlar biçim hatasını ``ValueError`` olarak verir, böylece mevcut
+    ``except`` blokları değişmeden doğru çalışır.  Bilinçli istisnalar ``# tarama: json-ham`` ile işaretlenir.
+    """
+    hits = []
+    rel = path.replace("\\", "/")
+    if not rel.endswith(".py") or rel.startswith("tests/") or rel.startswith("tools/"):
+        return hits
+    if rel.endswith("nmemobot/core/jsonio.py"):          # yardımcının kendisi ham okur
+        return hits
+    for i, line in enumerate(text.splitlines(), 1):
+        if "tarama: json-ham" in line:
+            continue
+        if JSON_DISK.search(line):
+            hits.append(f"{path}:{i}: korumasız json okuma (nmemobot.core.jsonio kullan)")
+    return hits
+
+
 def scan(root: Path = Path(".")) -> list[str]:
     findings: list[str] = []
     for f in tracked_files(root):
@@ -74,9 +106,11 @@ def scan(root: Path = Path(".")) -> list[str]:
             findings.append(f"{rel}: büyük dosya ({size // 1024} KB > {MAX_FILE_BYTES // 1024} KB)")
             continue
         try:
-            findings += scan_text(rel, f.read_text(encoding="utf-8"))
+            metin = f.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
+        findings += scan_text(rel, metin)
+        findings += scan_json_okuma(rel, metin)
     return findings
 
 

@@ -22,6 +22,8 @@ from pathlib import Path
 
 from nmemobot.research.optimize import gates as G
 
+from nmemobot.core.jsonio import oku_nesne
+
 
 def _now_ms() -> int:
     return int(time.time() * 1000)
@@ -89,7 +91,7 @@ class Tuner:
 
     def _write_params(self, sid, params, by, note) -> tuple[bool, str | None]:
         try:
-            ss = json.loads(self.sset.read_text(encoding="utf-8"))
+            ss = oku_nesne(self.sset, ad="strategy_settings.json")
         except (OSError, ValueError) as e:
             return False, f"strategy_settings.json okunamadı: {e}"
         cur = (ss.get("strategies") or {}).get(sid)

@@ -24,6 +24,8 @@ from pathlib import Path
 
 from nmemobot.reports.redact import redact
 
+from nmemobot.core.jsonio import oku_nesne
+
 OLCULMEDI = "ölçülmedi"
 SON_HATA = 25
 HATA_OLAYLARI = ("order_rejected", "order_denied", "unprotected_close", "unprotected_close_gaveup",
@@ -33,7 +35,7 @@ HATA_OLAYLARI = ("order_rejected", "order_denied", "unprotected_close", "unprote
 
 def _json(f: Path):
     try:
-        return json.loads(f.read_text(encoding="utf-8"))
+        return oku_nesne(f)
     except (OSError, ValueError):
         return None
 

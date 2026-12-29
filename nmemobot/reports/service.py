@@ -23,6 +23,8 @@ from nmemobot.reports.mailer import EMAIL_RE, HOST_RE, Mailer, MailError, Passwo
 from nmemobot.reports.redact import redact
 from nmemobot.reports.store import ReportStore
 
+from nmemobot.core.jsonio import oku_nesne
+
 DEFAULTS = {"daily_time": "00:05", "email_enabled": False, "sender": "", "recipient": "", "smtp_host": "smtp.gmail.com",
             "smtp_port": 587, "attach_md": True, "attach_json": False, "attach_chatgpt": False, "auto_send": True}
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
@@ -59,7 +61,7 @@ class ReportService:
     # ------------------------------------------------------------------ ayarlar
     def settings(self) -> dict:
         try:
-            return {**DEFAULTS, **json.loads(self.settings_path.read_text(encoding="utf-8"))}
+            return {**DEFAULTS, **oku_nesne(self.settings_path, ad="rapor ayarları")}
         except (OSError, ValueError):
             return dict(DEFAULTS)
 

@@ -26,6 +26,8 @@ from nmemobot.news import providers as P
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+
+from nmemobot.core.jsonio import oku_nesne
 from types import SimpleNamespace
 
 from nmemobot.news import sources as S
@@ -55,7 +57,7 @@ def now_ms() -> int:
 def read_settings(d: Path) -> tuple[dict, str | None]:
     p = Path(d) / "settings" / "news_sources.json"
     try:
-        v = json.loads(p.read_text(encoding="utf-8"))
+        v = oku_nesne(p, ad="news settings")
     except FileNotFoundError:
         return dict(DEFAULT), None
     except (OSError, ValueError) as e:
@@ -189,7 +191,7 @@ class NewsActor:
         dosyası en iyi çabadır: okunabileni al, okunamayanı atla ve say.
         """
         try:
-            st = json.loads((self.d / "news" / "engine.json").read_text(encoding="utf-8"))
+            st = oku_nesne(self.d / "news" / "engine.json", ad="engine.json")
             if not isinstance(st, dict):
                 raise ValueError("engine.json bir nesne değil")
         except (OSError, ValueError) as e:

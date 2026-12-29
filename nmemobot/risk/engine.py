@@ -23,6 +23,8 @@ from zoneinfo import ZoneInfo
 from nmemobot.risk.limits import REDUCED
 from nmemobot.risk.sizing import bracket_for, cost_model, liquidation_price, round_down
 
+from nmemobot.core.jsonio import oku_nesne
+
 DAY_TZ = ZoneInfo("Europe/Istanbul")
 
 # eski bot varsayılanları (config risk.costs / liquidation ile değiştirilebilir)
@@ -96,9 +98,7 @@ class RiskState:
             # kaybolursa risk SIFIRDAN sayılır (zirve/kilit bilinmez) ve bu açıkça kaydedilir; sessizce
             # "kilit yok" sayılmaz, çünkü kullanıcı kilidin durduğunu sanabilir.
             try:
-                d = json.loads(path.read_text(encoding="utf-8"))
-                if not isinstance(d, dict):
-                    raise ValueError("risk durumu bir nesne değil")
+                d = oku_nesne(path, ad="risk durumu (state.json)")
                 for k in ("day_key", "day_start", "peak", "dd_lock", "daily_lock_day", "mode"):
                     setattr(self, k, d.get(k, getattr(self, k)))
                 if self.mode not in ("NORMAL", "REDUCED"):

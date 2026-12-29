@@ -22,6 +22,8 @@ from pathlib import Path
 
 from nmemobot.core.secret_store import SecretStoreError, pick_backend
 
+from nmemobot.core.jsonio import coz_nesne, oku_nesne
+
 WORKFLOW = "bulut-backtest.yml"
 ART_PREFIX = "nm-opt-"
 API = "https://api.github.com"
@@ -80,7 +82,7 @@ class CloudSync:
         self.state = {"repo": "wolcady/N-Memobot", "enabled": False, "imported": [], "last_check_ms": None,
                       "last_error": None, "last_import": None, "plan": None, "plan_pushed": None}
         try:
-            self.state.update(json.loads(self.state_path.read_text(encoding="utf-8")))
+            self.state.update(oku_nesne(self.state_path, ad="sync durumu"))
         except (OSError, ValueError):
             pass
         self.busy = False
@@ -95,7 +97,7 @@ class CloudSync:
     def _secrets(self) -> dict:
         if self.backend is None or not self.cred.exists():
             return {}
-        d = json.loads(self.backend.decrypt(self.cred.read_bytes(), TAG).decode())
+        d = coz_nesne(self.backend.decrypt(self.cred.read_bytes(), TAG).decode(), ad="bulut kimliği")
         if d.get("tag") != TAG:
             raise SecretStoreError("kayıt bulut senkronuna ait değil")
         return d
@@ -263,7 +265,7 @@ class CloudSync:
                             res["file"] = str(f)
                             lp = td / f"latest_{sid}.json"
                             try:
-                                prev = json.loads(lp.read_text(encoding="utf-8")).get("created_utc") or ""
+                                prev = oku_nesne(lp).get("created_utc") or ""
                             except (OSError, ValueError):
                                 prev = ""
                             if (res.get("created_utc") or "") >= prev:

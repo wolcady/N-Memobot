@@ -15,6 +15,8 @@ Kaynak: wolcady/Memobot tools/supervisor.py + tools/bekci.py @ 4513deb (TAŞI). 
 from __future__ import annotations
 
 import json
+
+from nmemobot.core.jsonio import coz_nesne
 import os
 import subprocess
 import sys
@@ -69,7 +71,7 @@ def log(msg: str) -> None:
 def load_state() -> dict:
     try:
         with open(STATE, encoding="utf-8") as fh:
-            return json.load(fh)
+            return coz_nesne(fh.read(), ad="bekci_state.json")
     except (OSError, ValueError):
         return {}
 
@@ -487,7 +489,7 @@ def ban_kalan_s(clock=time.time) -> float:
     f = os.path.join(CONTROL, "binance_ban.json")
     try:
         with open(f, encoding="utf-8") as fh:
-            d = json.load(fh)
+            d = coz_nesne(fh.read(), ad="bekci durumu")
         until_ms = d.get("until_ms")
         if not isinstance(until_ms, (int, float)):
             return 0.0

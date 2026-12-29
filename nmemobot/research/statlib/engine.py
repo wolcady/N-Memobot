@@ -20,6 +20,8 @@ from collections import OrderedDict
 
 from . import registry as R
 
+from nmemobot.core.jsonio import coz_nesne
+
 MODES = ("OFF", "OBSERVE", "SHADOW")
 # OPT-003.1 G5: strategy-link connection modes.  Legacy OBSERVE / SHADOW are accepted as OBSERVE_ONLY / SHADOW_SCORE.
 # Decision-affecting modes are REFUSED until (a) the decision path is wired in code and (b) economic validation is
@@ -70,7 +72,7 @@ class StatEngine:
             return
         try:
             with open(self.path, encoding="utf-8") as fh:
-                d = json.load(fh)
+                d = coz_nesne(fh.read())
             errs = self._validate_full(d)
             if errs:
                 self.load_error = "; ".join(errs)[:300]

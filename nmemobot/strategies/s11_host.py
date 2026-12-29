@@ -17,6 +17,8 @@ from collections import deque
 from datetime import timedelta
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 from nautilus_trader.common.actor import Actor
 from nautilus_trader.config import ActorConfig
 from nautilus_trader.model.data import Bar, BarType
@@ -73,7 +75,7 @@ class S11Host(Actor):
     # ---- ayar / evren
     def _load(self) -> dict | None:
         try:
-            d = json.loads(self.settings_path.read_text(encoding="utf-8"))
+            d = oku_nesne(self.settings_path, ad="strategy_settings.json")
             return (d.get("strategies") or {}).get(SID)
         except (OSError, ValueError):
             return None
@@ -116,7 +118,7 @@ class S11Host(Actor):
     def _subscribe_universe(self) -> None:
         f = Path(self.config.data_dir) / "universe_archive" / "last_members.json"
         try:
-            members = json.loads(f.read_text(encoding="utf-8")).get("members") or []
+            members = oku_nesne(f, ad="last_members.json").get("members") or []
         except (OSError, ValueError):
             members = []
         members = members[: int(self.engine.p["universe_size"])]

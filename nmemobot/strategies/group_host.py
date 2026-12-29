@@ -17,6 +17,8 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 from nautilus_trader.common.actor import Actor
 from nautilus_trader.config import ActorConfig
 from nautilus_trader.model.data import Bar, BarType
@@ -82,15 +84,15 @@ class GroupHost(Actor):
 
     def enabled(self) -> bool:
         try:
-            return bool(json.loads(self.modes_path.read_text(encoding="utf-8")).get("multileg_enabled")) \
+            return bool(oku_nesne(self.modes_path, ad="execution_modes.json").get("multileg_enabled")) \
                 if self.modes_path.exists() else False
         except (OSError, ValueError):
             return False
 
     def _members(self, n: int) -> list[str]:
         try:
-            m = json.loads((Path(self.config.data_dir) / "universe_archive" / "last_members.json")
-                           .read_text(encoding="utf-8")).get("members") or []
+            m = oku_nesne(Path(self.config.data_dir) / "universe_archive" / "last_members.json",
+                          ad="last_members.json").get("members") or []
         except (OSError, ValueError):
             m = []
         return list(m)[:n]
@@ -101,7 +103,7 @@ class GroupHost(Actor):
             return
         self._mtime = m
         try:
-            d = json.loads(self.settings_path.read_text(encoding="utf-8")) if m else {}
+            d = oku_nesne(self.settings_path, ad="strategy_settings.json") if m else {}
         except (OSError, ValueError) as e:
             self.log.error(f"[GRUP] strateji ayarı okunamadı, servisler aynen sürüyor: {e}")
             return
@@ -144,7 +146,7 @@ class GroupHost(Actor):
     def _restore(self, sid, svc) -> None:
         """Yeniden başlatma: ExecutionCore'un açık grupları servis durumuna geri yüklenir (çift giriş yok)."""
         try:
-            gs = json.loads(self.groups_path.read_text(encoding="utf-8")).get("groups") or {} \
+            gs = oku_nesne(self.groups_path, ad="groups.json").get("groups") or {} \
                 if self.groups_path.exists() else {}
         except (OSError, ValueError):
             gs = {}

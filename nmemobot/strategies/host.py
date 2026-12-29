@@ -18,6 +18,8 @@ from collections import Counter
 from datetime import timedelta
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 from nautilus_trader.common.actor import Actor
 from nautilus_trader.config import ActorConfig
 from nautilus_trader.model.data import Bar, BarType
@@ -78,7 +80,7 @@ def read_market_ctx(data_dir, allowed: tuple | None) -> dict:
     f = Path(data_dir) / "settings" / "market_context.json"
     if f.exists():
         try:
-            d = json.loads(f.read_text(encoding="utf-8"))
+            d = oku_nesne(f)
             if not isinstance(d, dict):
                 raise ValueError("nesne değil")
             out["enabled"] = bool(d.get("enabled", True))
@@ -120,7 +122,7 @@ def read_allowed(data_dir, fallback: tuple | None) -> tuple[tuple[str, ...] | No
     if not f.exists():
         return (tuple(fallback) if fallback is not None else None), "config"
     try:
-        d = json.loads(f.read_text(encoding="utf-8"))
+        d = oku_nesne(f)
         a = d.get("allowed")
         if a is None:
             return None, "dosya (hepsi)"
@@ -134,7 +136,7 @@ def read_allowed(data_dir, fallback: tuple | None) -> tuple[tuple[str, ...] | No
 def import_settings(path: Path, legacy: str | None) -> str | None:
     if path.exists() or not legacy or not Path(legacy).exists():
         return None
-    json.loads(Path(legacy).read_text(encoding="utf-8"))       # biçim kontrolü
+    oku_nesne(Path(legacy), ad="strategy_settings.json (eski bot)")   # biçim kontrolü: nesne değilse aktarılmaz
     path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(legacy, path)
     return legacy
@@ -215,7 +217,7 @@ class StrategyHost(Actor):
             self.log.info("[STRATEJİ] ayar dosyası yok: strateji çalışmıyor")
             return
         try:
-            d = json.loads(self.settings_path.read_text(encoding="utf-8"))
+            d = oku_nesne(self.settings_path, ad="strategy_settings.json")
         except (OSError, ValueError) as e:
             self.log.error(f"[STRATEJİ] ayar okunamadı, mevcut stratejiler aynen sürüyor: {e}")
             return

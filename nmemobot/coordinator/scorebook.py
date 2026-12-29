@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 from nmemobot.coordinator import scoring as SC
 
 
@@ -82,7 +84,7 @@ def score_for(book: dict | None, sid: str, sym: str, entry: dict) -> dict:
 def load(path: Path) -> dict | None:
     """Puan defterini okur. Bozuk ya da nesne olmayan dosya None döner (puanlar bilinmiyor sayılır)."""
     try:
-        d = json.loads(path.read_text(encoding="utf-8"))
+        d = oku_nesne(path, ad="scorebook.json")
     except (OSError, ValueError):
         return None
     return d if isinstance(d, dict) else None

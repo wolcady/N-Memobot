@@ -13,6 +13,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 PASS, FAIL, WARN, INFO, MANUAL, NODATA = "GEÇTİ", "KALDI", "UYARI", "BİLGİ", "KULLANICI", "VERİ YOK"
 STALE_S = 120
 # mutabakat/yürütme hatası sayılan defter olayları (her biri incelenmeli)
@@ -24,7 +26,7 @@ ERROR_EVENTS = ("external_position", "duplicate_position_records", "unprotected_
 
 def _json(p: Path):
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
+        return oku_nesne(p)
     except (OSError, ValueError):
         return None
 

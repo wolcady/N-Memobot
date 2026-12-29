@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import copy
 import json
+
+from nmemobot.core.jsonio import coz_nesne
 import math
 import os
 import threading
@@ -202,8 +204,12 @@ class TrailingSettings:
         self.default_problems = validate_general(self.general)
         if path and os.path.exists(path):
             try:
+                # 29.12.2026: json.load + raw.get(...) idi; dosya nesne değilse (liste) AttributeError atıyor
+                # ve except (OSError, ValueError) onu yakalamıyordu.  Bu sınıf ExecutionCore.__init__ içinde
+                # kuruluyor (core.py:290), yani bozuk trailing_stop.json botu HİÇ KURULAMAZ yapıyordu —
+                # bekçi yeniden başlatır, aynı dosyayı okur: kurtulamayacağı döngü.
                 with open(path, encoding="utf-8") as fh:
-                    raw = json.load(fh)
+                    raw = coz_nesne(fh.read(), ad="trailing_stop.json")
                 g = {**self.general, **{k: v for k, v in (raw.get("general") or {}).items() if k in GENERAL_FIELDS or k in EXT_FIELDS}}
                 errs = validate_general(g)
                 st = raw.get("strategies") or {}

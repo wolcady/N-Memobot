@@ -28,6 +28,8 @@ from urllib.parse import urlencode
 
 from nmemobot.news.parse import FeedItem, ParseError, TimeValue
 
+from nmemobot.core.jsonio import coz_nesne
+
 TAG = "nmemobot:news_provider"             # şifreli kaydın AAD etiketi (başka kayıtla karışmaz)
 
 # Sorgu dizesinde asla dışarı verilmeyecek parametre adları (maskelenir).
@@ -59,7 +61,7 @@ def _depodan(source_id: str, secrets_dir, backend) -> str | None:
     if not f.exists():
         return None
     try:
-        d = json.loads(backend.decrypt(f.read_bytes(), TAG).decode())
+        d = coz_nesne(backend.decrypt(f.read_bytes(), TAG).decode(), ad="haber anahtarları")
     except Exception:                                  # noqa: BLE001 — bozuk/yabancı kayıt: anahtar yok say
         return None
     return d.get("key") if d.get("source_id") == source_id else None

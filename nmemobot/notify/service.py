@@ -18,6 +18,8 @@ import os
 import time
 from pathlib import Path
 
+from nmemobot.core.jsonio import coz_nesne, oku_nesne
+
 from nmemobot.core.secret_store import SecretStoreError, pick_backend
 from nmemobot.notify.telegram import TOKEN_RE, TelegramClient, TelegramError
 
@@ -106,13 +108,13 @@ class NotifyService:
         self.state_path = self.d / "notify" / "state.json"
         self.settings = dict(DEFAULT)
         try:
-            self.settings.update(json.loads(self.settings_path.read_text(encoding="utf-8")))
+            self.settings.update(oku_nesne(self.settings_path, ad="notify settings"))
         except (OSError, ValueError):
             pass
         self.state = {"offsets": {}, "bekci_seen_ms": None, "queue": [], "sent": 0, "last_error": None,
                       "feed_alert": False, "unprot": [], "initialized": False}
         try:
-            self.state.update(json.loads(self.state_path.read_text(encoding="utf-8")))
+            self.state.update(oku_nesne(self.state_path, ad="notify state"))
         except (OSError, ValueError):
             pass
 
@@ -126,7 +128,7 @@ class NotifyService:
     def _token(self) -> str | None:
         if self.backend is None or not self.cred.exists():
             return None
-        d = json.loads(self.backend.decrypt(self.cred.read_bytes(), TAG).decode())
+        d = coz_nesne(self.backend.decrypt(self.cred.read_bytes(), TAG).decode(), ad="telegram kimlik")
         return d.get("token") if d.get("tag") == TAG else None
 
     def save_token(self, token) -> tuple[int, dict]:
@@ -253,7 +255,7 @@ class NotifyService:
             offs[f.name] = pos + end
         # bekçi olayları
         try:
-            bs = json.loads((self.d / "bekci_state.json").read_text(encoding="utf-8"))
+            bs = oku_nesne(self.d / "bekci_state.json", ad="bekci_state.json")
         except (OSError, ValueError):
             bs = {}
         seen = self.state.get("bekci_seen_ms")
@@ -273,7 +275,7 @@ class NotifyService:
     def _quant(self, first_run: bool) -> None:
         """REP-005: data/status/drift.json (bildirim süreci 15 dk'da bir yazar) -> yeni onay adayı / sapma uyarısı."""
         try:
-            dr = json.loads((self.d / "status" / "drift.json").read_text(encoding="utf-8"))
+            dr = oku_nesne(self.d / "status" / "drift.json", ad="drift.json")
         except (OSError, ValueError):
             return
         day = time.strftime("%Y-%m-%d", time.gmtime((dr.get("at_ms") or 0) / 1000))
@@ -299,7 +301,7 @@ class NotifyService:
         stopped = (self.d / "control" / "durdur.flag").exists()
         bad = age is not None and age > FEED_STALE_S and not stopped
         try:
-            ex = json.loads((self.d / "status" / "execution.json").read_text(encoding="utf-8"))
+            ex = oku_nesne(self.d / "status" / "execution.json", ad="execution.json")
         except (OSError, ValueError):
             ex = {}
         poss = ex.get("positions") or []
@@ -332,7 +334,7 @@ class NotifyService:
             return
         f = self.d / "news" / "state.json"
         try:
-            st = json.loads(f.read_text(encoding="utf-8"))
+            st = oku_nesne(f)
             at = st.get("at_ms")
             yas_s = (self.clock() - at) / 1000.0 if isinstance(at, (int, float)) else None
         except (OSError, ValueError, TypeError):

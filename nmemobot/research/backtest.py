@@ -19,6 +19,8 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 SETTINGS_FILES = ("risk_limits.json", "strategy_settings.json", "trailing_stop.json", "coordinator_policy.json")
 
 
@@ -211,7 +213,7 @@ def run(spec: BacktestSpec) -> dict:
     if spec.trailing_overrides:
         tp = work / "settings" / "trailing_stop.json"
         try:
-            ts = json.loads(tp.read_text(encoding="utf-8")) if tp.exists() else {}
+            ts = oku_nesne(tp, varsayilan={}, ad="trailing_stop.json")
         except ValueError:
             ts = {}
         if not isinstance(ts, dict):

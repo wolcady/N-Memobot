@@ -20,6 +20,8 @@ import os
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
+
+from nmemobot.core.jsonio import oku_nesne
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Istanbul")
@@ -81,7 +83,7 @@ def read(path) -> tuple[dict, dict, str | None]:
     if not path.exists():
         return dict(DEFAULTS), {"version": 0, "history": []}, None
     try:
-        d = json.loads(path.read_text(encoding="utf-8"))
+        d = oku_nesne(path, ad="risk_policy.json")
         s = {**DEFAULTS, **{k: v for k, v in (d.get("settings") or {}).items() if k in DEFAULTS}}
         unknown = set((d.get("settings") or {})) - set(DEFAULTS)
         p = validate(s) + ([f"bilinmeyen alan: {', '.join(sorted(unknown))}"] if unknown else [])
@@ -168,7 +170,7 @@ class PolicyState:
         self.weekly_lock = self.monthly_lock = None             # {"key", "since_ms", "loss_pct", "until_ms"}
         if self.path.exists():
             try:
-                d = json.loads(self.path.read_text(encoding="utf-8"))
+                d = oku_nesne(self.path, ad="risk_policy.json")
                 for k in self.KEYS:
                     setattr(self, k, d.get(k))
             except (OSError, ValueError):

@@ -27,6 +27,8 @@ import os
 import sys
 import time
 
+from nmemobot.core.jsonio import coz_nesne
+
 ENVS = ("DEMO",)          # N-Memobot: mainnet/testnet kaydı yok
 MASTER_ENV = "NMEMOBOT_SECRET_KEY"
 
@@ -158,7 +160,7 @@ class SecretStore:
         if os.path.exists(blob) and os.path.exists(meta):
             try:
                 with open(meta, encoding="utf-8") as fh:
-                    m = json.load(fh)
+                    m = coz_nesne(fh.read(), ad="secret store meta")
                 out.update(stored=True, masked_key=m.get("masked_key"), saved_at_ms=m.get("saved_at_ms"),
                            backend=m.get("backend"))
             except (OSError, ValueError):
@@ -191,7 +193,7 @@ class SecretStore:
         if not os.path.exists(blob):
             return None
         with open(blob, "rb") as fh:
-            d = json.loads(self.backend.decrypt(fh.read(), env).decode())
+            d = coz_nesne(self.backend.decrypt(fh.read(), env).decode(), ad="secret store")
         if d.get("env") != env:
             raise SecretStoreError("kayıt başka bir ortama ait")
         return d["api_key"], d["api_secret"]

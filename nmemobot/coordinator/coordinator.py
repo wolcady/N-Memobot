@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 ORDER = ["S01_ALPHATREND", "S02_EMA_TREND", "S03_FVG", "S04_DONCHIAN", "S05_RANGE_MEANREV", "S06_VWAP_RECLAIM",
          "S07_SQUEEZE", "S08_FUNDING_OI", "S09_PREV_DAY_FAIL", "S10_CVD_DIVERGENCE", "S11_CROSS_CRYPTO_LEAD_LAG",
          "S12_FIBONACCI_TREND_PULLBACK", "S13_ORDER_BLOCK_BOS_RETEST", "S14_SUPPLY_DEMAND_RETEST",
@@ -97,9 +99,7 @@ def load_policy(path: Path) -> tuple[dict, list[str]]:
     p = dict(DEFAULT_POLICY)
     if path.exists():
         try:
-            d = json.loads(path.read_text(encoding="utf-8"))
-            if not isinstance(d, dict):
-                raise ValueError("politika dosyası bir nesne değil")
+            d = oku_nesne(path, ad="coordinator_policy.json")
             blok = d.get("policy", d)
             if not isinstance(blok, dict):
                 raise ValueError("'policy' alanı bir nesne değil")

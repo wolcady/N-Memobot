@@ -19,6 +19,8 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 from nmemobot.news.policy import SCENARIOS, NewsPolicy
 
 MODES = ("OFF", "SHADOW", "ON")
@@ -41,7 +43,7 @@ class NewsStore:
     @classmethod
     def load(cls, path: Path):
         try:
-            return cls(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else None
+            return cls(oku_nesne(path, ad="news_state.json")) if path.exists() else None
         except (OSError, ValueError):
             return None
 
@@ -82,7 +84,7 @@ def read(path: Path) -> tuple[dict, str | None]:
     if not path.exists():
         return dict(DEFAULT), None
     try:
-        d = {**DEFAULT, **json.loads(path.read_text(encoding="utf-8"))}
+        d = {**DEFAULT, **oku_nesne(path, ad="news_gate.json")}
     except (OSError, ValueError) as e:
         return dict(DEFAULT), f"okunamadı: {e}"
     err = validate(d)

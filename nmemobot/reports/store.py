@@ -12,6 +12,8 @@ import os
 import time
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 LOCK_STALE_S = 900
 
 
@@ -25,7 +27,7 @@ class ReportStore:
     # ---- durum
     def state(self) -> dict:
         try:
-            return json.loads(self.state_path.read_text(encoding="utf-8"))
+            return oku_nesne(self.state_path, ad="rapor durumu")
         except (OSError, ValueError):
             return {}
 
@@ -56,7 +58,7 @@ class ReportStore:
         try:
             day, v = rid.removeprefix("RPT-").rsplit("-v", 1)
             p = self.dd / f"{day}_v{int(v)}.json"
-            rec = json.loads(p.read_text(encoding="utf-8"))
+            rec = oku_nesne(p)
         except (OSError, ValueError):
             return None
         if full:
@@ -78,7 +80,7 @@ class ReportStore:
         out = []
         for p in sorted(self.dd.glob("*_v*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]:
             try:
-                r = json.loads(p.read_text(encoding="utf-8"))
+                r = oku_nesne(p)
             except (OSError, ValueError):
                 continue
             r.pop("json", None)

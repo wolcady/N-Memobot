@@ -26,6 +26,8 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+from nmemobot.core.jsonio import oku_nesne
+
 from nmemobot.api.figures import trade_figure
 from nmemobot.api.overlay import default_tf, need_bars_15m, strategy_overlay
 
@@ -120,7 +122,7 @@ class Api:
         if c and c[0] == (st.st_mtime_ns, st.st_size):
             return c[1]
         try:
-            v = json.loads(p.read_text(encoding="utf-8"))
+            v = oku_nesne(p)
         except (OSError, ValueError):
             return None
         self._jcache[key] = ((st.st_mtime_ns, st.st_size), v)
