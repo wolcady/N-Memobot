@@ -35,7 +35,17 @@ def _watch_stop_flag(loop, node, flag: Path, every_s: float = 2.0) -> None:
 
 def _settings(args):
     from nmemobot.core.settings import load_settings
-    return load_settings(args.config, args.local)
+    s = load_settings(args.config, args.local)
+    # 29.12.2026: her CLI komutu (backtest, val, optimize, gecmis...) ayrı süreçtir ve yasak kaydı süreçler
+    # arası TEK kanaldır. BinanceRest sekiz yerde data_dir VERİLMEDEN kuruluyordu; o örnekler kaydı ne okuyup
+    # ne yazabildiği için yasak sürerken istek göndermeye devam ediyordu — ve erken istek yasağı UZATIYOR.
+    # Ölçüldü: 21:12'de VAL koşusu yasak sürerken /fapi/v1/exchangeInfo gönderip 418 yedi.
+    try:
+        from nmemobot.data.binance_rest import BinanceRest
+        BinanceRest.varsayilan_data_dir(str(s.paths.data_dir))
+    except Exception:                                    # noqa: BLE001 - ayar okunduysa komut yine de koşsun
+        pass
+    return s
 
 
 def cmd_kontrol(args) -> int:

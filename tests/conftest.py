@@ -46,6 +46,7 @@ def _rest_sinif_durumu_sifirla():
     def _sifirla():
         BinanceRest._weight, BinanceRest._req_times, BinanceRest._offset = {}, {}, {}
         BinanceRest._ban_until, BinanceRest._weight_yaz_at = 0.0, 0.0
+        BinanceRest._varsayilan_data_dir = None
     _sifirla()
     yield
     _sifirla()

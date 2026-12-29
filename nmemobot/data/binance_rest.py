@@ -120,11 +120,29 @@ class BinanceRest:
     _req_times: dict = {}
     # Saat sapması, taban adresi başına: {base: (sapma_ms | None, olcum_ani)}
     _offset: dict = {}
+    # Süreç genelinde yasak/ağırlık dosyalarının yeri (varsayilan_data_dir ile kurulur).
+    _varsayilan_data_dir: str | None = None
     _weight_lock = threading.Lock()
     _weight_yaz_at: float = 0.0
 
+    @classmethod
+    def varsayilan_data_dir(cls, d: str | None) -> None:
+        """Süreç genelinde yasak/ağırlık dosyalarının yeri. Süreç başında bir kez çağrılır.
+
+        29.12.2026 — niçin: `BinanceRest` sekiz ayrı yerde `data_dir` VERİLMEDEN kuruluyordu
+        (`backtest.py`, `api.py`, `market_extras.py`, `__main__.py` ve emir yolunda `core.py`'nin üç yeri).
+        `data_dir` yoksa `_ban_dosyasi()` None dönüyor, yani o örnek paylaşılan yasak kaydını ne okuyabiliyor
+        ne yazabiliyor. Süreçler arası tek kanal o dosyadır (parçalar ayrı süreçtir), dolayısıyla böyle bir
+        örnek yasak sürerken istek göndermeye devam ediyordu — **ve erken istek yasağı UZATIYOR**.
+
+        Ölçülen vaka: 21:12'de VAL koşusu (ayrı süreç, `data_dir` yok) yasak sürerken `/fapi/v1/exchangeInfo`
+        gönderdi, 418 yedi ve bunu kaydedemedi bile. Aynı körlük emir yolunda da vardı: margin kurulumu,
+        borsa fiyatı ve kademeler.
+        """
+        cls._varsayilan_data_dir = d
+
     def _ban_dosyasi(self):
-        d = getattr(self, "data_dir", None)
+        d = getattr(self, "data_dir", None) or type(self)._varsayilan_data_dir
         return (Path(d) / "control" / "binance_ban.json") if d else None
 
     def _kayit_at(self, r, path: str) -> None:
@@ -341,7 +359,8 @@ class BinanceRest:
 
         Panel bunu okur: 28.12.2026'ya kadar ağırlık hiçbir yerde görünmüyordu, bu yüzden aynı duvara toslandı.
         """
-        if self.data_dir is None:
+        kok = self.data_dir or type(self)._varsayilan_data_dir
+        if kok is None:
             return
         rs = self.req_state()
         asildi = w >= WEIGHT_SOFT or bool(rs.get("esik_asildi"))
@@ -349,7 +368,7 @@ class BinanceRest:
             return                                           # iki eşikten biri aşılınca yaş bakılmaz: hemen yaz
         type(self)._weight_yaz_at = self._clock()
         try:
-            d = Path(self.data_dir) / "control"
+            d = Path(kok) / "control"
             d.mkdir(parents=True, exist_ok=True)
             tmp = d / "binance_weight.tmp"
             tmp.write_text(json.dumps({"base": self.base, "weight": w, "limit": WEIGHT_LIMIT_1M,

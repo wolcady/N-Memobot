@@ -81,6 +81,14 @@ def shard_trader_id(base: str, shard: int) -> str:
 
 
 def build_node_config(settings: Settings, shard: int = 0) -> TradingNodeConfig:
+    # Bot süreci (her parça ayrı süreç): yasak/ağırlık dosyalarının yeri süreç genelinde kurulur, çünkü
+    # execution/core.py emir yolunda BinanceRest'i data_dir VERMEDEN kuruyor (margin kurulumu, borsa fiyatı,
+    # kademeler) ve o örnekler yasak kaydını göremiyordu — yasak sürerken istek atıp yasağı uzatıyorlardı.
+    try:
+        from nmemobot.data.binance_rest import BinanceRest
+        BinanceRest.varsayilan_data_dir(str(settings.paths.data_dir))
+    except Exception:                                    # noqa: BLE001
+        pass
     b = settings.binance
     k = settings.market_data.shards
     if not 0 <= shard < k:
