@@ -26,6 +26,10 @@ MAX_ATTEMPTS = 6
 MIN_GAP_S = 1.1
 TAG = "TELEGRAM"
 FEED_STALE_S = 120
+# Haber kapsamı bu süreden eski yazıldıysa Actor yanıt vermiyor sayılır. En yavaş kaynak 1 saatte bir yoklanıyor
+# ve persist 30 sn'de bir yazıyor; 20 dakika hem yanlış alarm vermeyecek kadar geniş, hem 29.12 sabahındaki
+# 6 saatlik sessizliği erken yakalayacak kadar dar.
+HABER_BAYAT_S = 1200
 CATEGORIES = {"trade": ("İşlemler (giriş / kapanış)", True), "risk": ("Risk ve kill switch", True),
               "system": ("Sistem (bekçi, güncelleme, limit hatası)", True), "health": ("Sağlık (bot yanıt vermiyor, korumasız)", True),
               "rejects": ("Reddedilen niyetler", False), "quant": ("Onay adayı / sapma (drift)", True)}
@@ -207,7 +211,8 @@ class NotifyService:
                 "token": {"stored": bool(tok), "masked": (tok.split(":")[0] + ":…" + tok[-4:]) if tok else None, "error": terr},
                 "queue": [x["id"] for x in (self.state.get("queue") or [])][-50:], "sent": self.state.get("sent", 0),
                 "last_error": self.state.get("last_error"), "persistent_available": self.backend is not None,
-                "feed_alert": self.state.get("feed_alert")}
+                "feed_alert": self.state.get("feed_alert"),
+                "haber_alert": bool(self.state.get("haber_alert"))}
 
     # ------------------------------------------------------------------ olay toplama
     def _enqueue(self, eid, cat, text):
@@ -313,6 +318,47 @@ class NotifyService:
             for s in set(unp) - set(self.state.get("unprot") or []):
                 self._enqueue(f"H:unprot:{s}:{int(time.time() // 60)}", "health", f"⚠️ {s} pozisyonunda STOP YOK (bekçi 30 sn sonra kapatır)")
             self.state["unprot"] = unp
+        self._haber_sagligi(stopped)
+
+    def _haber_sagligi(self, stopped: bool) -> None:
+        """Haber Actor'ü yanıt vermiyorsa bildir — kapı ON ise bu YENİ GİRİŞ YOK demektir.
+
+        29.12.2026 sabahı: Actor 01:50'den beri ölüydü, bot 07:48'de açıldı ve 6 saat boyunca kimse fark etmedi.
+        Panel doğru gösteriyordu ama bakılmadıkça görünmüyor; kapı ON olduğu için 100 denetimin 98'i engellendi
+        ve bot boşuna koştu. Panelde yazmak yetmez, haber verilmeli.
+        """
+        if stopped:
+            self.state["haber_alert"] = False
+            return
+        f = self.d / "news" / "state.json"
+        try:
+            st = json.loads(f.read_text(encoding="utf-8"))
+            at = st.get("at_ms")
+            yas_s = (self.clock() - at) / 1000.0 if isinstance(at, (int, float)) else None
+        except (OSError, ValueError, TypeError):
+            at, yas_s = None, None
+        # Kapı modu: ON ise kapsam bayatlığı doğrudan "giriş yok" demektir (news/gate.py sözleşmesi).
+        try:
+            kapi = (json.loads((self.d / "settings" / "news_gate.json").read_text(encoding="utf-8"))
+                    .get("mode", "OFF"))
+        except (OSError, ValueError, AttributeError):
+            kapi = "OFF"
+        dosya_var = f.exists()
+        bad = dosya_var and (yas_s is None or yas_s > HABER_BAYAT_S)
+        if not dosya_var:
+            bad = False                                  # hiç kurulmamış kurulum: susturma yerine sessiz kal
+        if bad and not self.state.get("haber_alert"):
+            ek = ("\n⛔ Kapı ON: kapsam bayat sayıldığı için YENİ GİRİŞ AÇILMIYOR."
+                  if str(kapi).upper() == "ON" else
+                  "\nℹ️ Kapı OFF: girişler engellenmiyor, ama haber bağlamı olmadan karar veriliyor.")
+            sure = f"{int(yas_s // 60)} dk" if yas_s is not None else "bilinmiyor"
+            self._enqueue(f"H:haber:{int(time.time() // 60)}", "health",
+                          f"🚨 HABER AJANI YANIT VERMİYOR: son kapsam yazımı {sure} önce.{ek}")
+            self.state["haber_alert"] = True
+        elif not bad and self.state.get("haber_alert") and dosya_var:
+            self._enqueue(f"H:haberok:{int(time.time() // 60)}", "health",
+                          "✅ Haber ajanı yeniden yanıt veriyor (kapsam güncel)")
+            self.state["haber_alert"] = False
 
     # ------------------------------------------------------------------ gönderim
     def send_due(self, sleep=time.sleep) -> int:
