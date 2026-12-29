@@ -1,5 +1,8 @@
 """WSL2 taşıma dosyaları: servis birimi anahtar içermez, kurulum betiği Linux kilidini kullanır (N9/WSL2)."""
+import sys
 from pathlib import Path
+
+import pytest
 
 UNIT = Path("tools/wsl/nmemobot-bekci.service").read_text(encoding="utf-8")
 KUR = Path("tools/wsl/kur.sh").read_text(encoding="utf-8")
@@ -54,6 +57,9 @@ def test_catalog_unit_resumes_and_runs_low_priority():
 IS = Path("tools/wsl/is.sh").read_text(encoding="utf-8")
 
 
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="is.sh bir WSL/Linux betiği; Windows koşucusunda `bash` WSL saplamasına düşüyor "
+                           "('no installed distributions') ve betik hiç çalışmıyor.")
 def test_job_helper_guards_dates_and_catalog(tmp_path):
     """is.sh: bozuk tarihi reddeder, katalog koşarken backtest'i kendiliğinden başlatmaz, puan yazmaz."""
     import os

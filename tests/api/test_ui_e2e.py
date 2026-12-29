@@ -185,6 +185,11 @@ def test_open_position_opens_detail_with_plotly_chart(env):
     assert row.count() == 1 and "clk" in (row.get_attribute("class") or "")
     row.click()
     page.wait_for_selector("#modal-trade.show", timeout=5000)
+    # 29.12.2026: burada yalnız modalın AÇILMASI bekleniyordu ve CI'da kırılgandı (`tmSym` boş geliyordu).
+    # `renderPositionModal` async: /api/trades yanıtı gelmeden alanları doldurmuyor, yani modal göründüğünde
+    # içerik henüz boş olabilir. Ürün hatası değil, yarış durumu — içeriğin DOLMASI beklenir.
+    # Pozisyon bulunamasaydı '—' yazardı, boş string tam da doldurmanın hiç koşmadığını gösteriyordu.
+    page.wait_for_function("document.getElementById('tmSym').textContent.trim() !== ''", timeout=8000)
     assert "BTCUSDT" in page.inner_text("#tmSym")
     assert "AÇIK" in page.inner_text("#tmOv")                       # kapalı işlem modalı değil
     txt = page.inner_text("#tmOv")                                  # etiketler CSS ile büyük harfe çevriliyor

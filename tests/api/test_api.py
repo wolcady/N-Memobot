@@ -41,16 +41,20 @@ def test_ui_jobs_survive_bot_restart_and_cannot_double_start(tmp_path):
     kayboluyordu) ve çakışma kontrolü yalnız süreç nesnesine bakıyordu (nesne kaybolunca iki iş aynı dosyaya yazardı)."""
     import json as _j
     import os
+    import sys
     from nmemobot.api.api import Api, ApiError
     a = Api(str(tmp_path))
     d = tmp_path / "tuning"
     d.mkdir(parents=True, exist_ok=True)
 
+    # Windows'ta /proc yok: _job_alive sürecin kimliğini doğrulayamaz ve bilinçli olarak None ("bilinmiyor")
+    # döner -- "ölmüş" demek yanlış olurdu, yaşayan bir işi yarıda kalmış ilan ederdi. Linux'ta False beklenir.
+    olu = None if sys.platform == "win32" else False
     assert a._job_alive(d, "opt_job") is None                      # PID dosyası yok -> bilinmiyor
     a._job_pid(d, os.getpid(), "opt_job")                          # bu süreç yaşıyor ama cmdline'ında opt_job yok
-    assert a._job_alive(d, "opt_job") is False
+    assert a._job_alive(d, "opt_job") is olu
     a._job_pid(d, 2_147_483_000, "opt_job")                        # var olmayan PID
-    assert a._job_alive(d, "opt_job") is False
+    assert a._job_alive(d, "opt_job") is olu
     assert a._job_alive(d, "bt_job") is None                       # başka işin PID'i sayılmaz
 
     (d / "_ui_status.json").write_text(_j.dumps({"state": "RUNNING", "strategy": "S20_SUPERTREND"}), encoding="utf-8")
@@ -171,6 +175,8 @@ def test_restart_keeps_watchdog_alive(tmp_path):
 
 def test_start_bot_and_bot_state(tmp_path, monkeypatch):
     """Arayüz kendi servisindeyken bot kapalı olabilir: durum okunur ve buradan başlatılır (yalnız yerel + onay)."""
+    import sys
+
     from nmemobot.api.api import Api, ApiError
     a = Api(str(tmp_path))
     cagri = []
@@ -197,6 +203,17 @@ def test_start_bot_and_bot_state(tmp_path, monkeypatch):
 
     (tmp_path / "control").mkdir(parents=True, exist_ok=True)      # eski durdurma bayrağı temizlenmeli
     (tmp_path / "control" / "durdur.flag").write_text("KULLANICI", encoding="utf-8")
+    if sys.platform == "win32":
+        # Bot WSL'de systemd kullanıcı servisi olarak koşuyor; Windows kurulumunda arayüzden başlatma
+        # BİLİNÇLİ olarak kapalı (scripts\N_MEMOBOT_WSL_BASLAT.bat ile açılır). Davranışı atlamak yerine
+        # doğrula: sessizce bir şey yapmış gibi dönmemeli.
+        try:
+            a.start_bot({"confirm": True, "by": "ui"}, True)
+            raise AssertionError("Windows'ta arayüzden başlatma olmamalı")
+        except ApiError as e:
+            assert "arayüzden başlatma yok" in str(e)
+        assert cagri == []
+        return
     r = a.start_bot({"confirm": True, "by": "ui"}, True)
     assert r["ok"] and cagri == [["systemctl", "--user", "start", "nmemobot-bekci.service"]]
     assert not (tmp_path / "control" / "durdur.flag").exists()

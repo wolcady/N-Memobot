@@ -81,6 +81,10 @@ def test_windows_baslatma_wsl_kurulumuna_bakiyor():
     assert "N_MEMOBOT_WSL_BASLAT.bat" in bek                           # Windows .venv yoksa WSL'e yönlendirir
 
 
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="is.sh bir WSL/Linux betiği; Windows koşucusunda `bash` WSL saplamasına düşüyor "
+                           "('no installed distributions') ve betik hiç çalışmıyor. Bot WSL'de koşuyor, "
+                           "bu betiği Windows'ta sınamak anlamsız.")
 def test_is_sh_val_komutu_dogrulamalari():
     """is.sh val: olgunluk kapılarının DSR/PBO ölçütünü dolduran optimizasyon koşusu (28.12).
 
