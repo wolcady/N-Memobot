@@ -78,6 +78,21 @@ Sırayla (`docs/VAL_KOSULARI.md` §3 uzun hali):
 **En olası sürpriz:** biçim uyumsuzluğu. Bugün iki kez yaşandı ve ikisi de ancak gerçek biçim denenince görüldü.
 `olculemeyen` boş değilse ya da `profil.durum == UNRATED` ise sebep orada yazar.
 
+## E2. Açılışta bir şey daha bak (29.12 öğleden sonra eklendi)
+
+Öğleden sonra dört modül baştan okundu ve **14 kusur** düzeltildi (risk motoru, yürütme çekirdeği,
+koordinatör, sonra tüm kod tabanında "bozuk dosya" taraması). Bunların çoğu *bot hiç açılmıyor* ya da
+*koruma sessizce devre dışı* sınıfındaydı, yani ilk açılışta görülürler:
+
+```bash
+./tools/wsl/is.sh durum                 # bekci active olmalı
+grep -c "limits_error\|startup_step_failed\|control_step_failed" ~/n-memobot/data/ledger/*.jsonl
+```
+
+**Beklenen: 0.** Çıkarsa sebebi defterde yazar — artık çökme yerine sebep yazılıyor, asıl kazanç bu.
+Panelde **risk limitleri** ve **takip stopu** ekranları açılıyorsa `risk_limits.json` ve `trailing_stop.json`
+sağlıklı okunuyor demektir (ikisi de bugün botu açtırmayabiliyordu).
+
 ## F. Bu akşam yapılmayacaklar
 
 - **N8-01 (7 gün kesintisiz koşu)**: bot sağlıklı çalışmaya başladığı andan itibaren sayılır, bu akşam başlayamaz
