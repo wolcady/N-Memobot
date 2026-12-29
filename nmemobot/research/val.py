@@ -322,3 +322,61 @@ def ablasyon(spec: BacktestSpec, sid: str, *, tf: str | None = None, runner=back
                "işlem sayısı BİREBİR aynı olduğunda yazılır (kural hiç tetiklenmemiş); küçük farklar yoruma "
                "açıktır. Kapatınca iyileşen kural, o dönemde zarar vermiş demektir — başka dönemde koruyabilir.",
     }
+
+
+# ---------------------------------------------------------------- VAL-06: takip stopu ızgarası
+# Varsayılan ızgara. Küçük tutuldu: her hücre bir backtest koşusudur (OFF + 3×2 = 7 koşu). Kullanıcı genişletebilir.
+TRAIL_AKTIVASYON = (0.5, 0.75, 1.0)
+TRAIL_ATR = (0.75, 1.5)
+
+
+def trailing_izgarasi(spec: BacktestSpec, sid: str, *, aktivasyon=TRAIL_AKTIVASYON, atr=TRAIL_ATR,
+                      tf: str | None = None, runner=backtest_run) -> dict:
+    """VAL-06: takip stopu KAPALI ile aktivasyon × ATR çarpanı kombinasyonlarını karşılaştırır.
+
+    Ölçüt OFF'tur, çünkü sorulan şey "takip stopu katkı sağlıyor mu": eğer hiçbir hücre OFF'u geçmiyorsa takip
+    stopu bu dönemde işe yaramamıştır. En iyi hücre bildirilir ama ÖNERİLMEZ — ızgaranın en iyisini seçmek
+    aşırı uyumun kendisidir; bu yüzden denenen hücre sayısı DSR'ye geçer ve raporda açıkça yazılır.
+    """
+    if not aktivasyon or not atr:
+        return {"strategy_id": sid, "error": "ızgara boş: en az bir aktivasyon ve bir ATR çarpanı gerekir"}
+    for ad, dizi, lo, hi in (("aktivasyon", aktivasyon, 0.1, 10.0), ("atr", atr, 0.1, 10.0)):
+        kotu = [v for v in dizi if not isinstance(v, (int, float)) or isinstance(v, bool) or not lo <= v <= hi]
+        if kotu:
+            return {"strategy_id": sid, "error": f"{ad} değerleri {lo}-{hi} arası sayı olmalı: {kotu}"}
+
+    hucreler = [(a, m) for a in aktivasyon for m in atr]
+    n_kosu = 1 + len(hucreler)
+    off = runner(replace(spec, variant="BASE", strategies=[sid], trailing_overrides={"enabled": False}))
+    if off.get("error"):
+        return {"strategy_id": sid, "error": f"OFF koşusu başarısız: {off['error']}"}
+    base = _ozet(_trades(off, sid), tf, n_kosu)
+
+    sonuc, hatalar = {}, {}
+    for a, m in hucreler:
+        ad = f"aktivasyon={a}R,atr={m}"
+        rapor = runner(replace(spec, variant="BASE", strategies=[sid],
+                               trailing_overrides={"enabled": True, "activation_r": a, "atr_mult": m}))
+        if rapor.get("error"):
+            hatalar[ad] = rapor["error"]
+            continue
+        k = karsilastir(base, _ozet(_trades(rapor, sid), tf, n_kosu), ad)
+        sonuc[ad] = {"activation_r": a, "atr_mult": m, **k}
+
+    olculen = {k: v for k, v in sonuc.items() if v["durum"] == "OLCULDU"}
+    siralama = sorted(({"hucre": k, "activation_r": v["activation_r"], "atr_mult": v["atr_mult"],
+                        "net_degisim_yuzde": v["net_degisim_yuzde"], "varyant_net": v["varyant_net"]}
+                       for k, v in olculen.items()), key=lambda x: -x["net_degisim_yuzde"])
+    return {
+        "strategy_id": sid, "olcut": "OFF (takip stopu kapalı)", "kosu_sayisi": n_kosu,
+        "izgara": {"aktivasyon_r": list(aktivasyon), "atr_mult": list(atr), "hucre": len(hucreler)},
+        "off": base, "hucreler": sonuc, "hatalar": hatalar,
+        "siralama": siralama,
+        "off_u_gecen": [h for h in siralama if h["net_degisim_yuzde"] > 0],
+        "en_iyi": siralama[0] if siralama else None,
+        "olculemeyen": [k for k, v in sonuc.items() if v["durum"] == "UNRATED"],
+        "not": "Ölçüt OFF'tur: hiçbir hücre OFF'u geçmiyorsa takip stopu bu dönemde katkı sağlamamıştır. "
+               "En iyi hücre bildirilir ama ÖNERİLMEZ — ızgaranın en iyisini seçmek aşırı uyumun kendisidir. "
+               f"Denenen hücre sayısı ({len(hucreler)}) DSR'ye geçer; tek bir hücrenin öne çıkması tesadüf "
+               "olabilir. Karar kullanıcınındır; takip stopu ayarını bu rapor DEĞİŞTİRMEZ.",
+    }

@@ -903,8 +903,9 @@
     "id": "VAL-06",
     "task": "Takip stopu karşılaştırması: OFF + aktivasyon(0,5/0,75/1,0 R) × ATR çarpanı(0,75/1,0/1,25/1,5)",
     "kind": "TAŞI",
-    "status": "PLANLANDI (eski backtest/trailing_compare.py; strateji başına 13 koşu)",
-    "result": "Aynı veri/maliyet/risk ile yalnız takip stopu ayarı değişir; dönem pencerelerine göre tablo. Kâra göre SIRALANMAZ, hiçbir hücre 'en iyi' işaretlenmez; bakıp seçersen seçim in-sample'dır (raporda yazar)."
+    "status": "YAZILDI (test) 29.12.2026",
+    "result": "Aynı veri/maliyet/risk ile yalnız takip stopu ayarı değişir; dönem pencerelerine göre tablo. Kâra göre SIRALANMAZ, hiçbir hücre 'en iyi' işaretlenmez; bakıp seçersen seçim in-sample'dır (raporda yazar).",
+    "note": "research/val.trailing_izgarasi: ölçüt OFF; aktivasyon (0,5/0,75/1,0 R) × ATR çarpanı (0,75/1,5) = 6 hücre + OFF. BacktestSpec.trailing_overrides genel bloğa yazar ve strateji bazlı gölgelemeyi temizler (yoksa koşular aynı çıkar). En iyi hücre bildirilir ama ÖNERİLMEZ: ızgaranın en iyisini seçmek aşırı uyumun kendisi; hücre sayısı DSR'ye geçer."
    }
   ]
  },

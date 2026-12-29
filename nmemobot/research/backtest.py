@@ -53,6 +53,9 @@ class BacktestSpec:
     param_overrides: dict | None = None
     # VAL-02 ABL: isteğe bağlı filtreleri aç/kapat. {strateji: {filtre: {"enabled": False}}}
     filter_overrides: dict | None = None
+    # VAL-06 takip stopu ızgarası: trailing_stop.json "general" bloğuna yazılacak alanlar
+    # ({"enabled": False} ya da {"activation_r": 0.75, "atr_mult": 1.5}). Kullanıcının dosyası DEĞİŞMEZ.
+    trailing_overrides: dict | None = None
 
 
 VARYANTLAR = ("BASE", "LATE", "SHIFT_S", "SHIFT_E")
@@ -205,6 +208,24 @@ def run(spec: BacktestSpec) -> dict:
             flt[fid] = {**(flt.get(fid) or {}), **(v or {})}
             uygulanan_param.setdefault(sid, {})[f"opt_filters.{fid}"] = v
         cfg["opt_filters"] = flt
+    if spec.trailing_overrides:
+        tp = work / "settings" / "trailing_stop.json"
+        try:
+            ts = json.loads(tp.read_text(encoding="utf-8")) if tp.exists() else {}
+        except ValueError:
+            ts = {}
+        if not isinstance(ts, dict):
+            ts = {}
+        ts["general"] = {**(ts.get("general") or {}), **spec.trailing_overrides}
+        # Strateji bazlı override varsa genel ayarı gölgeler: ızgara ölçümü anlamsızlaşır, bu yüzden temizlenir
+        # ve raporda belirtilir (sessizce bırakılırsa koşular birbirinin aynısı çıkar).
+        golgeleyen = sorted(ts.get("strategies") or {})
+        ts["strategies"] = {}
+        uygulanan_param.setdefault("_trailing", {}).update(spec.trailing_overrides)
+        if golgeleyen:
+            bilinmeyen_param["_trailing_strateji_override"] = (
+                f"ızgara için temizlendi (genel ayarı gölgeliyordu): {golgeleyen}")
+        tp.write_text(json.dumps(ts, ensure_ascii=False), encoding="utf-8")
     (work / "settings" / "strategy_settings.json").write_text(json.dumps(ss, ensure_ascii=False), encoding="utf-8")
 
     xi = spec.exchange_info

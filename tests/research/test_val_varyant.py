@@ -410,3 +410,105 @@ def test_backtest_filter_overrides_alani_var():
     import nmemobot.research.backtest as B
     assert "filter_overrides" in inspect.getsource(B.BacktestSpec)
     assert 'cfg["opt_filters"] = flt' in inspect.getsource(B.run)
+
+
+# ----------------------------------------------------------------- VAL-06 takip stopu ızgarası
+def runner_trail(iyi_hucre=None, kayip_digerleri: float = 0.2, islem: int = 150):
+    """OFF ölçüt; `iyi_hucre` (activation_r, atr_mult) OFF'u geçer, diğerleri geriler."""
+    def runner(sp):
+        t = sp.trailing_overrides or {}
+        if not t.get("enabled"):
+            k = 0.0
+        elif iyi_hucre and (t.get("activation_r"), t.get("atr_mult")) == iyi_hucre:
+            k = -0.25
+        else:
+            k = kayip_digerleri
+        return {"closed_trades": [{"src": SID, "net": 10.0 * (1 - k) if i % 3 else -6.0, "fees_usdt": 0.4}
+                                  for i in range(islem)]}
+    return runner
+
+
+def test_trail_olcut_off():
+    """Sorulan şey 'takip stopu katkı sağlıyor mu': ölçüt kapalı hâl olmalı."""
+    r = val.trailing_izgarasi(spec(), SID, runner=runner_trail(), tf="15m")
+    assert r["olcut"].startswith("OFF")
+    assert r["kosu_sayisi"] == 1 + len(val.TRAIL_AKTIVASYON) * len(val.TRAIL_ATR)
+
+
+def test_trail_hicbiri_gecmezse_bos_liste():
+    """Hiçbir hücre OFF'u geçmiyorsa takip stopu o dönemde işe yaramamıştır."""
+    r = val.trailing_izgarasi(spec(), SID, runner=runner_trail(), tf="15m")
+    assert r["off_u_gecen"] == []
+    assert r["en_iyi"]["net_degisim_yuzde"] < 0
+
+
+def test_trail_en_iyi_hucre_bulunur():
+    r = val.trailing_izgarasi(spec(), SID, runner=runner_trail(iyi_hucre=(0.75, 1.5)), tf="15m")
+    assert r["en_iyi"]["activation_r"] == 0.75 and r["en_iyi"]["atr_mult"] == 1.5
+    assert [h["hucre"] for h in r["off_u_gecen"]] == [r["en_iyi"]["hucre"]]
+
+
+def test_trail_siralama_azalan():
+    r = val.trailing_izgarasi(spec(), SID, runner=runner_trail(iyi_hucre=(0.5, 0.75)), tf="15m")
+    yuzdeler = [h["net_degisim_yuzde"] for h in r["siralama"]]
+    assert yuzdeler == sorted(yuzdeler, reverse=True)
+
+
+def test_trail_en_iyi_onerilmez():
+    """Izgaranın en iyisini seçmek aşırı uyumun kendisidir; rapor bunu açıkça söylemeli."""
+    r = val.trailing_izgarasi(spec(), SID, runner=runner_trail(iyi_hucre=(1.0, 0.75)), tf="15m")
+    assert "ÖNERİLMEZ" in r["not"]
+    assert "DEĞİŞTİRMEZ" in r["not"]
+    assert "DSR" in r["not"], "denenen hücre sayısının cezalandırıldığı belirtilmeli"
+
+
+def test_trail_izgara_daraltilabilir():
+    r = val.trailing_izgarasi(spec(), SID, aktivasyon=(0.5,), atr=(1.0,), runner=runner_trail(), tf="15m")
+    assert r["izgara"]["hucre"] == 1 and r["kosu_sayisi"] == 2
+
+
+@pytest.mark.parametrize("akt,atr", [((), (1.0,)), ((0.5,), ()), ((0,), (1.0,)), ((0.5,), (99,)),
+                                     (("x",), (1.0,)), ((True,), (1.0,))])
+def test_trail_gecersiz_izgara_reddedilir(akt, atr):
+    r = val.trailing_izgarasi(spec(), SID, aktivasyon=akt, atr=atr, runner=runner_trail())
+    assert "error" in r
+
+
+def test_trail_off_hatasi_durdurur():
+    r = val.trailing_izgarasi(spec(), SID, runner=lambda sp: {"error": "katalog yok"})
+    assert "OFF koşusu başarısız" in r["error"]
+
+
+def test_trail_bir_hucre_hata_verse_digerleri_surer():
+    def runner(sp):
+        t = sp.trailing_overrides or {}
+        if t.get("enabled") and t.get("activation_r") == 0.5 and t.get("atr_mult") == 0.75:
+            return {"error": "bu hücre patladı"}
+        return runner_trail()(sp)
+
+    r = val.trailing_izgarasi(spec(), SID, runner=runner, tf="15m")
+    assert "aktivasyon=0.5R,atr=0.75" in r["hatalar"]
+    assert len(r["hucreler"]) == len(val.TRAIL_AKTIVASYON) * len(val.TRAIL_ATR) - 1
+
+
+def test_trail_ornek_yetersizse_unrated():
+    r = val.trailing_izgarasi(spec(), SID, runner=runner_trail(islem=10), tf="15m")
+    assert r["en_iyi"] is None and r["olculemeyen"]
+
+
+def test_trailing_ayar_alanlari_gercek():
+    """Izgara trailing_stop.json'ın gerçek alanlarını yazmalı, uydurma değil."""
+    from nmemobot.risk.trailing import DEFAULTS, GENERAL_FIELDS
+    for alan in ("enabled", "activation_r", "atr_mult"):
+        assert alan in DEFAULTS and alan in GENERAL_FIELDS
+
+
+def test_backtest_trailing_overrides_strateji_golgesini_temizler():
+    """Strateji bazlı override genel ayarı gölgeler; temizlenmezse ızgara koşuları birbirinin aynısı çıkar."""
+    import inspect
+
+    import nmemobot.research.backtest as B
+    src = inspect.getsource(B.run)
+    assert "trailing_overrides" in src
+    assert 'ts["strategies"] = {}' in src
+    assert "gölgeliyordu" in src, "temizleme sessiz olmamalı, raporda görünmeli"
