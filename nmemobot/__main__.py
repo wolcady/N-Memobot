@@ -515,6 +515,85 @@ def cmd_optimize(args) -> int:
     return 0
 
 
+def cmd_val(args) -> int:
+    """VAL-01..06: Kanıt Masası varyant koşuları. Ayar dosyaların DEĞİŞMEZ; yalnız rapor yazılır."""
+    import json
+
+    from nmemobot.research import backtest as B
+    from nmemobot.research import val as V
+    s = _settings(args)
+    _below_normal()
+    cat = args.katalog or str((Path(s.paths.archive_dir) if s.paths.archive_dir else s.paths.data_dir / "archive")
+                              / "catalog")
+    sdir = s.paths.data_dir / "settings"
+    eksik = [f for f in ("strategy_settings.json", "risk_limits.json") if not (sdir / f).exists()]
+    if eksik:
+        print(f"[HATA] ayar dosyası yok: {', '.join(eksik)} ({sdir})\n"
+              f"       VAL koşusu kayıtlı ayarlarla çalışır; önce botu bir kez açıp ayarları oluşturun.")
+        return 2
+    if not Path(cat).exists():
+        print(f"[HATA] katalog yok: {cat}\n"
+              f"       Geçmiş veri gerekiyor: python -m nmemobot gecmis ... (sonra katalog kurulumu)")
+        return 2
+    try:
+        _sids, syms = B.wanted(sdir, [args.strateji], args.semboller.split(",") if args.semboller else None)
+    except (OSError, ValueError, KeyError) as e:
+        print(f"[HATA] ayarlar okunamadı ({type(e).__name__}): {e}")
+        return 2
+    if not _sids:
+        print(f"[HATA] {args.strateji} ayarlarda yok ya da kapalı; izin listesini kontrol edin")
+        return 2
+    # --yalniz-maliyet ağ gerektirmez: funding yalnız gerçek koşuda indirilir (maliyet hesabı ayarlardan okunur).
+    funding = None
+    if not args.yalniz_maliyet:
+        print(f"funding geçmişi alınıyor ({len(syms)} sembol)...")
+        funding = B.fetch_funding(syms, args.baslangic, args.bitis)
+    spec = B.BacktestSpec(
+        catalog_dir=cat, start=args.baslangic, end=args.bitis, settings_dir=str(sdir),
+        symbols=args.semboller.split(",") if args.semboller else None, balance_usdt=args.bakiye, funding=funding,
+        out_dir=str(s.paths.data_dir / "reports" / "backtest"), universe_data_dir=str(s.paths.data_dir),
+        universe_archive_dir=str(Path(s.paths.archive_dir) if s.paths.archive_dir else s.paths.data_dir / "archive"))
+
+    maliyet = V.kosu_maliyeti(spec, args.strateji)
+    print(f"planlanan koşu: {maliyet} (bütçe {args.butce})")
+    if args.yalniz_maliyet:
+        return 0
+    rapor = V.tam_kosu(spec, args.strateji, butce=args.butce, tf=args.tf or None,
+                       araclar=tuple(args.araclar.split(",")) if args.araclar else V.ARAC_SIRASI)
+    if rapor.get("error"):
+        print(f"[HATA] {rapor['error']}")
+        return 2
+    yol = s.paths.data_dir / "reports" / "val" / f"{args.strateji}_{args.baslangic}_{args.bitis}.json"
+    V.yaz(rapor, yol)
+
+    print(f"koşulan araçlar: {rapor['kosulan_araclar']}")
+    for ad, sebep in (rapor.get("atlanan_araclar") or {}).items():
+        print(f"  ATLANDI {ad}: {sebep}")
+    print(f"gerçek koşu: {rapor['gercek_kosu']} | DSR deneme sayısı: {rapor['dsr_deneme_sayisi']}")
+    k = rapor.get("karne") or {}
+    if k:
+        print(f"işlem: {k.get('islem')} | örnek yeterli: {k.get('ornek_yeterli')} | "
+              f"ölçülemeyen: {k.get('olculemeyen')}")
+    v = (rapor.get("sonuclar") or {}).get("varyant") or {}
+    if v.get("en_kotu_net_degisim_yuzde") is not None:
+        print(f"VAL-01 en kötü varyant: %{v['en_kotu_net_degisim_yuzde']} | işaret dönen: {v.get('isaret_donen')}")
+    pr = (rapor.get("sonuclar") or {}).get("parametre") or {}
+    if pr.get("en_kotu"):
+        print(f"VAL-03 en kötü komşu: {pr['en_kotu']}")
+    ab = (rapor.get("sonuclar") or {}).get("ablasyon") or {}
+    if ab.get("etkisiz_kurallar"):
+        print(f"VAL-02 etkisiz kurallar: {ab['etkisiz_kurallar']}")
+    tr = (rapor.get("sonuclar") or {}).get("trailing") or {}
+    if tr.get("en_iyi"):
+        print(f"VAL-06 en iyi hücre: {tr['en_iyi']} | OFF'u geçen: {len(tr.get('off_u_gecen') or [])}")
+    for ad, r in (rapor.get("sonuclar") or {}).items():
+        for anahtar in ("hatalar",):
+            if r.get(anahtar):
+                print(f"  [{ad}] hata: {json.dumps(r[anahtar], ensure_ascii=False)[:200]}")
+    print(f"Rapor: {yol}  (ayar yazılmadı; bu rapor ÖLÇER, karar vermez)")
+    return 0
+
+
 def cmd_backtest(args) -> int:
     """N5-01: canlıyla aynı kodla backtest (katalog + kayıtlı ayarlar; ayar dosyaların değişmez)."""
     from nmemobot.research import backtest as B
@@ -689,6 +768,18 @@ def main(argv=None) -> int:
     bp.add_argument("--katalog", default="")
     bp.add_argument("--puanlari-kaydet", action="store_true", help="koordinatör puan defterini canlıya yaz")
     bp.set_defaults(fn=cmd_backtest)
+    vp = sub.add_parser("val", help="VAL-01..06 Kanıt Masası varyant koşuları (ayarlar değişmez, rapor yazılır)")
+    vp.add_argument("--strateji", required=True)
+    vp.add_argument("--baslangic", required=True)
+    vp.add_argument("--bitis", required=True)
+    vp.add_argument("--semboller", default="")
+    vp.add_argument("--bakiye", type=float, default=5000.0)
+    vp.add_argument("--katalog", default="")
+    vp.add_argument("--butce", type=int, default=40, help="toplam backtest koşusu sınırı")
+    vp.add_argument("--araclar", default="", help="varyant,ablasyon,parametre,trailing (boş = hepsi)")
+    vp.add_argument("--tf", default="", help="örneklem eşiği için zaman dilimi (ör. 15m)")
+    vp.add_argument("--yalniz-maliyet", action="store_true", help="koşmadan yalnız planlanan koşu sayısını yaz")
+    vp.set_defaults(fn=cmd_val)
     sub.add_parser("bildirim", help="N7 Telegram bildirim + günlük rapor süreci (bekçi başlatır)").set_defaults(fn=cmd_bildirim)
     sub.add_parser("haber", help="Haber Actor: resmî haber kaynakları (gölge; bekçi başlatır)").set_defaults(fn=cmd_haber)
     op = sub.add_parser("optimize", help="N5-03 Otomatik Backtest (Optuna) + kapılar")
