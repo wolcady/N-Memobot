@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import ROUND_DOWN, Decimal
@@ -48,6 +49,12 @@ PROTECT_GRACE_S = 30           # N2-04: kendi pozisyonumuz bu süreden uzun koru
 # Kısa tutulmaz: emrin cache'e düşmesi ve borsa yanıtı gecikebilir; 180 sn hem güvenli hem
 # bir sembolü saatlerce kilitlemeyecek kadar kısa.
 PROTECT_YETIM_S = 180
+# Stop değiştirme olayı bu kadar gelmezse kayıt yetim sayılır. Daha kısa: stop değiştirme iki istek sürer ve
+# gecikirse takip stopu durur, oysa koruma zaten yerinde — beklemenin maliyeti düşük, kilitlenmenin yüksek.
+STOP_REPLACE_YETIM_S = 90
+# Senkron bir istek olay döngüsünü bu kadar bloke ederse uyarılır. 1 sn seçildi: 15m bar işlemesi için fazla,
+# ama ağ gecikmesi için normal sayılabilecek sınırın hemen üstü (gürültü yapmasın).
+BLOKAJ_UYARI_S = 1.0
 UNPROTECTED_MAX_TRIES = 3          # ROUND_TRIP: giriş dolduktan sonra bu kadar bekle, sonra elle kapat
 
 
@@ -287,6 +294,7 @@ class ExecutionCore(GroupMixin, Strategy):
         self._unprotected_tries: dict[str, int] = {}  # sembol -> korumasız kapatma denemesi (sonsuz döngü koruması)
         self._protect: dict[str, dict] = {}           # giriş emri kimliği -> koruma tanımı (giriş dolunca gönderilir)
         self._stop_replacing: dict[str, tuple[str, str]] = {}   # sembol -> (eski stop, yeni stop): iptal-yeniden gönder
+        self._stop_replacing_at: dict[str, int] = {}   # sembol -> değiştirme başlangıcı (yetim kayıt temizliği)
         self._stop_last_ns: dict[str, int] = {}
         self._mark: dict[str, Decimal] = {}             # son mark fiyatı (stop anında tetiklenir mi kontrolü)
         self._venue_px: dict[str, tuple[float, Decimal, Decimal]] = {}   # sembol -> (zaman, bid, ask) emir borsası
@@ -398,13 +406,32 @@ class ExecutionCore(GroupMixin, Strategy):
             return "MARGIN_ALIGN_FAILED: Demo anahtarı yok"
         from nmemobot.data.binance_rest import BinanceRest
         from nmemobot.execution.margin import align_symbol
-        ok, notes = align_symbol(BinanceRest("DEMO", timeout_s=3.0), key, sec, symbol, *want)
+        t0 = time.monotonic()
+        try:
+            ok, notes = align_symbol(BinanceRest("DEMO", timeout_s=3.0), key, sec, symbol, *want)
+        finally:
+            self._blokaj_olc("marjin hizalama", symbol, time.monotonic() - t0)
         self._ledger({"t": "margin_align", "s": symbol, "ok": ok, "want": list(want), "notes": notes})
         if not ok:
             return "MARGIN_ALIGN_FAILED: " + "; ".join(notes)
         self._aligned[symbol] = want
         self.log.info(f"[MARJİN] {symbol}: {'; '.join(notes)}")
         return None
+
+    def _blokaj_olc(self, ad: str, symbol: str, sure_s: float) -> None:
+        """Olay döngüsünü bloke eden senkron isteklerin süresini biriktirir ve eşiği aşanı bildirir.
+
+        29.12.2026: giriş öncesi iki kontrol (borsa fiyatı, marjin hizalama) olay döngüsünde senkron REST isteği
+        yapıyor. İkisi de değerli korumalar, ama Nautilus tek thread olduğu için bot o süre boyunca durur ve bu
+        hiçbir yerde görünmüyordu. Görünmeyen maliyet ölçülemez: önce ölç, sonra mimariye karar ver.
+        """
+        self._blokaj_toplam = getattr(self, "_blokaj_toplam", 0.0) + sure_s
+        self._blokaj_n = getattr(self, "_blokaj_n", 0) + 1
+        if sure_s >= BLOKAJ_UYARI_S:
+            self.log.warning(f"[BLOKAJ] {ad} ({symbol}) olay döngüsünü {sure_s:.2f} sn bloke etti "
+                             f"(oturum toplamı {self._blokaj_toplam:.1f} sn / {self._blokaj_n} istek)")
+            self._ledger({"t": "event_loop_blocked", "what": ad, "s": symbol, "seconds": round(sure_s, 3),
+                          "session_total_s": round(self._blokaj_toplam, 1), "session_calls": self._blokaj_n})
 
     def _venue_price_block(self, symbol: str, long_: bool, stop: Decimal) -> str | None:
         """N2-10: Demo borsasının kendi defteri mainnet fiyatından çok sapabiliyor (26.12 INITUSDT: mainnet 0,1775,
@@ -416,6 +443,11 @@ class ExecutionCore(GroupMixin, Strategy):
         now = self.clock.timestamp_ns() / 1e9
         hit = self._venue_px.get(symbol)
         if hit is None or now - hit[0] > 5.0:
+            # DİKKAT: bu SENKRON bir REST isteğidir ve Nautilus olay döngüsünde koşar (tek thread). Aynı barda çok
+            # sembol gelirse bot bu süre boyunca bloke olur. Koruma değerli (26.12 INITUSDT: stop yanlış tarafta
+            # kaldığı için -2021 ile reddedildi ve pozisyon korumasız açıldı), bu yüzden kaldırılmadı; ama maliyeti
+            # ÖLÇÜLÜR. Asenkron hale getirmek mimari değişikliktir ve sahada ölçmeden yapılmaz.
+            t0 = time.monotonic()
             try:
                 from nmemobot.data.binance_rest import BinanceRest
                 r = BinanceRest("DEMO", timeout_s=3.0).get("/fapi/v1/ticker/bookTicker", {"symbol": symbol})
@@ -424,6 +456,8 @@ class ExecutionCore(GroupMixin, Strategy):
             except Exception as e:  # noqa: BLE001
                 self.log.warning(f"[BORSA FİYATI] {symbol} okunamadı: {type(e).__name__}")
                 return None
+            finally:
+                self._blokaj_olc("borsa fiyatı", symbol, time.monotonic() - t0)
         bid, ask = hit[1], hit[2]
         if (long_ and stop < bid) or (not long_ and stop > ask):
             return None
@@ -460,18 +494,23 @@ class ExecutionCore(GroupMixin, Strategy):
                 self._ledger({"t": "limits_imported", "from": src})
         except Exception as e:  # noqa: BLE001
             self.log.error(f"[LİMİT] eski risk ayarı aktarılamadı: {e}")
-        self._reload_limits()
-        self._replay_guards()
-        self._risk_update()
+        self._reload_limits()                    # KRİTİK: hata burada limits_error'a yazılır, giriş durur
+        # 29.12.2026: aşağıdaki adımlar korumasızdı. Hiçbiri bot AÇILIŞINI engellemeyi hak etmiyor — koruma
+        # sayaçları, test kuyruğu ve sahiplenme "iyi olurdu" işlerdir. Bozuk bir trades_*.jsonl ya da
+        # tests_done.json yüzünden bot hiç açılmamalı (bekçi yeniden başlatır, aynı dosyayı okur: kurtulamaz).
+        for ad, fn in (("koruma sayaçları", self._replay_guards),
+                       ("risk güncelleme", self._risk_update),
+                       ("kill switch", self._apply_kill_switch),
+                       ("depo testleri", self._queue_repo_tests),
+                       ("sahiplenme", self._adopt_positions)):
+            try:
+                fn()
+            except Exception as e:  # noqa: BLE001
+                self.log.error(f"[AÇILIŞ] '{ad}' yapılamadı ({type(e).__name__}: {e}); bot açılmaya devam ediyor")
+                self._ledger({"t": "startup_step_failed", "step": ad, "why": f"{type(e).__name__}: {e}"[:300]})
         if self.config.fetch_brackets:
             self._fetch_brackets_bg()
-        self._apply_kill_switch()
-        self._queue_repo_tests()
         self.msgbus.subscribe(topic="nm.strategy", handler=self._on_strategy_msg)
-        try:
-            self._adopt_positions()
-        except Exception as e:  # noqa: BLE001
-            self.log.error(f"[SAHİPLENME] yapılamadı: {e}")
         from datetime import timedelta
         self.clock.set_timer("exec_control", timedelta(seconds=self.config.control_poll_s), callback=self._on_control)
 
@@ -547,24 +586,61 @@ class ExecutionCore(GroupMixin, Strategy):
             self._bracket_msg = None
             (self.log.info if msg.startswith("gerçek") else self.log.warning)(f"[RİSK] {msg}")
             self._ledger({"t": "brackets", "msg": msg})
-        self._reload_limits()
+        # 29.12.2026: bu adımlar art arda, korumasız çağrılıyordu. Biri istisna atarsa SONRAKİLER HİÇ ÇALIŞMIYOR —
+        # yani bozuk bir reset.json yüzünden kill switch uygulanmayabilir, korumasız pozisyon kapatılmayabilir ve
+        # durum dosyası yazılmayabilirdi (panel "bot yanıt vermiyor" der, sebep görünmez). Her adım kendi başına
+        # yürür; biri düşerse sebebi yazılır ve kalanlar koşar. Haber modülündeki aynı kusurun eşi.
+        for ad, fn in (("limit yükleme", self._reload_limits),
+                       ("risk sıfırlama isteği", self._risk_reset_istegi),
+                       ("risk güncelleme", self._risk_update),
+                       ("kill switch", self._apply_kill_switch),
+                       ("pozisyon izleme", self._watch_positions),
+                       ("elle işlem", self._process_manual),
+                       ("bekleyen ters dönüş", self._do_pending_reverse),
+                       ("gidiş-dönüş testi", self._roundtrip_step),
+                       ("grup turu", self._groups_tick),
+                       ("elle kapatma istekleri", self._kapatma_istekleri)):
+            try:
+                fn()
+            except Exception as e:  # noqa: BLE001 - bir adımın arızası diğerlerini durdurmaz
+                self.log.error(f"[KONTROL] '{ad}' adımı düştü ({type(e).__name__}: {e}); diğer adımlar sürüyor")
+                self._ledger({"t": "control_step_failed", "step": ad, "why": f"{type(e).__name__}: {e}"[:300]})
+        try:
+            self._write_status()                 # en son: önceki adımların sonucunu da yazsın
+        except Exception as e:  # noqa: BLE001
+            self.log.error(f"[KONTROL] durum yazılamadı ({type(e).__name__}: {e})")
+
+    def _risk_reset_istegi(self) -> None:
+        """Düşüş kilidini elle sıfırlama isteği (yalnız kullanıcı komutu yazar).
+
+        Bozuk dosya bir zamanlar tüm kontrol döngüsünü düşürüyordu; artık dosya okunamazsa istek reddedilir,
+        dosya silinir ve kilit OLDUĞU GİBİ KALIR — kilidi kaldırmak kullanıcının açık komutunu gerektirir,
+        okunamayan bir dosya o komut sayılmaz.
+        """
         rr = self.control_dir / "risk" / "reset.json"
-        if rr.exists():                                     # yalnız kullanıcı komutu yazar
+        if not rr.exists():
+            return
+        try:
             req = json.loads(rr.read_text(encoding="utf-8"))
-            rr.unlink()
-            av = self.account_view()
-            prev = self.risk_state.dd_lock
-            self.risk_state.manual_reset(av.equity)
-            self.log.warning(f"[RİSK] düşüş kilidi elle sıfırlandı ({req.get('by')}); zirve = {av.equity}")
-            self._ledger({"t": "risk_manual_reset", "by": req.get("by"), "note": req.get("note"), "prev_lock": prev,
-                          "equity": av.equity})
-        self._risk_update()
-        self._apply_kill_switch()
-        self._watch_positions()
-        self._process_manual()
-        self._do_pending_reverse()
-        self._roundtrip_step()
-        self._groups_tick()
+            if not isinstance(req, dict):
+                raise ValueError("istek bir nesne değil")
+        except (OSError, ValueError) as e:
+            self.log.error(f"[RİSK] sıfırlama isteği okunamadı ({type(e).__name__}: {e}); kilit KALDIRILMADI")
+            self._ledger({"t": "risk_manual_reset_rejected", "why": f"{type(e).__name__}: {e}"[:200]})
+            try:
+                rr.unlink()
+            except OSError:
+                pass
+            return
+        rr.unlink()
+        av = self.account_view()
+        prev = self.risk_state.dd_lock
+        self.risk_state.manual_reset(av.equity)
+        self.log.warning(f"[RİSK] düşüş kilidi elle sıfırlandı ({req.get('by')}); zirve = {av.equity}")
+        self._ledger({"t": "risk_manual_reset", "by": req.get("by"), "note": req.get("note"), "prev_lock": prev,
+                      "equity": av.equity})
+
+    def _kapatma_istekleri(self) -> None:
         for sym in pending_close_requests(self.control_dir):
             try:
                 self.close_symbol(None if sym == "ALL" else sym, reason="ELLE")
@@ -573,7 +649,6 @@ class ExecutionCore(GroupMixin, Strategy):
                     (self.control_dir / CLOSE_DIR / f"{sym}.req").unlink()
                 except OSError:
                     pass
-        self._write_status()
 
     # ---- N6 UI-01: yürütme anlık görüntüsü (data/status/execution.json; UI yalnız okur, emir yolu etkilenmez)
     def status_snapshot(self) -> dict:
@@ -740,6 +815,7 @@ class ExecutionCore(GroupMixin, Strategy):
                                             trigger_price=inst.make_price(new), trigger_type=TriggerType.MARK_PRICE,
                                             time_in_force=TimeInForce.GTC, reduce_only=True, tags=old.tags)
         self._stop_replacing[symbol] = (str(old.client_order_id), str(nw.client_order_id))
+        self._stop_replacing_at[symbol] = now            # yetim kayıt temizliği (bkz. _stop_replace_temizle)
         self.submit_order(nw)
         self._trailed.add(symbol)
         self._ledger({"t": "stop_update", "s": symbol, "old": str(cur), "new": str(new), "src": src,
@@ -765,6 +841,7 @@ class ExecutionCore(GroupMixin, Strategy):
                                             trigger_price=old.trigger_price, trigger_type=TriggerType.MARK_PRICE,
                                             time_in_force=TimeInForce.GTC, reduce_only=True, tags=old.tags)
         self._stop_replacing[sym] = (str(old.client_order_id), str(nw.client_order_id))
+        self._stop_replacing_at[sym] = self.clock.timestamp_ns()
         self.submit_order(nw)
         self._ledger({"t": "protection_resized", "s": sym, "was": str(old.quantity), "qty": str(want),
                       "stop": str(old.trigger_price), "new_order": str(nw.client_order_id)})
@@ -858,6 +935,7 @@ class ExecutionCore(GroupMixin, Strategy):
         for sym in [x for x in self._dup_pos_seen if len(say.get(x) or []) <= 1]:
             self._dup_pos_seen.discard(sym)             # düzeldi: tekrar olursa yeniden bildirilsin
         self._protect_temizle(now, say)
+        self._stop_replace_temizle(now)
         for pos in acik:
             sym = pos.instrument_id.symbol.value.removesuffix("-PERP")
             own = pos.strategy_id == self.id
@@ -918,6 +996,37 @@ class ExecutionCore(GroupMixin, Strategy):
             return
         self._planned_risk.pop(sym, None)
         self._entry_meta.pop(sym, None)
+
+    def _stop_replace_temizle(self, now_ns: int) -> None:
+        """Yetim stop-değiştirme kaydı: yeni stop gönderildi ama kabul/ret olayı hiç dönmedi.
+
+        29.12.2026: `_stop_replacing` yalnız olayla temizleniyordu. Olay gelmezse (ağ koptu, yanıt kayboldu)
+        kayıt kalıcı olur ve `update_stop` o sembolde BİR DAHA çalışmaz — pozisyon korunur (eski stop yerinde)
+        ama takip stopu kalıcı olarak durur ve kâr kilitlenmez. Sessiz bir arıza: hiçbir hata görünmez.
+
+        Emir cache'ten doğrulanır: yeni stop hâlâ açık/yolda ise kayıt korunur.
+        """
+        if not self._stop_replacing:
+            return
+        from nautilus_trader.model.identifiers import ClientOrderId
+        for sym, (old_id, new_id) in list(self._stop_replacing.items()):
+            yas_s = (now_ns - self._stop_replacing_at.get(sym, now_ns)) / 1e9
+            try:
+                o = self.cache.order(ClientOrderId(new_id))
+            except Exception:                            # noqa: BLE001
+                continue
+            if o is not None and not o.is_closed:
+                continue                                 # yeni stop açık/yolda: değiştirme sürüyor
+            if o is None and yas_s < STOP_REPLACE_YETIM_S:
+                continue                                 # emir henüz cache'e düşmemiş olabilir
+            self._stop_replacing.pop(sym, None)
+            self._stop_replacing_at.pop(sym, None)
+            neden = (f"yeni stop kapandı ({o.status.name})" if o is not None
+                     else f"yeni stop cache'te görünmedi, {int(yas_s)} sn geçti")
+            self.log.warning(f"[YETİM STOP DEĞİŞTİRME] {sym}: {neden}; kayıt temizlendi "
+                             f"(aksi halde takip stopu bu sembolde kalıcı dururdu)")
+            self._ledger({"t": "orphan_stop_replace_cleared", "s": sym, "old": old_id, "new": new_id,
+                          "why": neden, "age_s": round(yas_s, 1)})
 
     def _protect_temizle(self, now_ns: int, acik_say: dict) -> None:
         """Yetim koruma kaydı: giriş emri gönderildi ama hiçbir olay dönmedi (ağ koptu, yanıt kayboldu).
@@ -1272,7 +1381,13 @@ class ExecutionCore(GroupMixin, Strategy):
                 [o for o in self.cache.orders_open(instrument_id=iid) if o.is_reduce_only and o.order_type == OrderType.STOP_MARKET]
         init_stop = float(stops[0].trigger_price) if stops else None
         self._karar_yaz(sym, event, init_stop)
-        self._start_trail(sym, iid, self._trail_pos(event), init_stop)
+        try:
+            self._start_trail(sym, iid, self._trail_pos(event), init_stop)
+        except Exception as e:  # noqa: BLE001 - takip stopu kurulamazsa pozisyon KORUNUR (stop emri Binance'te),
+            # yalnız kâr kilitleme çalışmaz. Olay işleyicisini düşürmek koruma akışını da bozardı.
+            self.log.error(f"[TAKİP] {sym} takip stopu kurulamadı ({type(e).__name__}: {e}); "
+                           f"koruma emri yerinde, kâr kilitleme bu pozisyonda çalışmayacak")
+            self._ledger({"t": "trail_start_failed", "s": sym, "why": f"{type(e).__name__}: {e}"[:200]})
 
     def _karar_yaz(self, sym: str, event, init_stop) -> None:
         """İşlem Karar Açıklaması: karar anını BİR KEZ dondurur. Gösterim içindir; yazılamazsa akış etkilenmez."""
