@@ -89,10 +89,29 @@ class RiskState:
         self.dd_lock_enabled = True
         self.dd_lock_shadow = {"count": 0, "first_ms": None, "worst_dd_pct": 0.0}
         self._dd_over = False
+        self.load_error: str | None = None
         if path.exists():
-            d = json.loads(path.read_text(encoding="utf-8"))
-            for k in ("day_key", "day_start", "peak", "dd_lock", "daily_lock_day", "mode"):
-                setattr(self, k, d.get(k, getattr(self, k)))
+            # 29.12.2026: try/except YOKTU. Bozuk state.json RiskState'i kurulamaz yapıyor, bu da botu açılışta
+            # düşürüyordu: bekçi yeniden başlatır, aynı dosyayı okur — kurtulamayacağı döngü. Durum dosyası
+            # kaybolursa risk SIFIRDAN sayılır (zirve/kilit bilinmez) ve bu açıkça kaydedilir; sessizce
+            # "kilit yok" sayılmaz, çünkü kullanıcı kilidin durduğunu sanabilir.
+            try:
+                d = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(d, dict):
+                    raise ValueError("risk durumu bir nesne değil")
+                for k in ("day_key", "day_start", "peak", "dd_lock", "daily_lock_day", "mode"):
+                    setattr(self, k, d.get(k, getattr(self, k)))
+                if self.mode not in ("NORMAL", "REDUCED"):
+                    self.mode = "NORMAL"
+                for k in ("day_start", "peak"):
+                    v = getattr(self, k)
+                    if v is not None and not (isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0):
+                        setattr(self, k, None)
+                        self.load_error = f"{k} geçersiz, bilinmiyor sayıldı"
+            except (OSError, ValueError) as e:
+                self.load_error = f"{type(e).__name__}: {e}"[:200]
+                print(f"[RİSK] durum dosyası okunamadı ({self.load_error}); zirve ve kilitler BİLİNMİYOR "
+                      f"sayıldı — düşüş kilidi yeniden kurulana kadar koruma yoktur", flush=True)
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -117,8 +136,14 @@ class RiskState:
         if self.day_start is None:
             self.day_start = equity
             ch.append("DAY_START_EQUITY_KNOWN")
+        # 29.12.2026: zirve güncellemesi `ch` listesine kod eklemediği için, başka bir değişiklik yoksa diske
+        # YAZILMIYORDU. Bot yeniden başlayınca eski (düşük) zirve okunuyor, güncel özsermaye yeni zirve sayılıyor
+        # ve düşüş hiç birikmiyordu — ölçüldü: 1000 → 1200 → yeniden başlat → 1080'de %10'luk düşüş kilidi HİÇ
+        # devreye girmedi. Bot o gece 15 kez yeniden başlamıştı, yani koruma her seferinde sıfırlanıyordu.
+        zirve_degisti = False
         if self.peak is None or equity > self.peak:
             self.peak = equity
+            zirve_degisti = True
         dd = (self.peak - equity) / self.peak * 100 if self.peak else 0.0
         daily = (self.day_start - equity) / self.day_start * 100 if self.day_start else 0.0
         if dd >= lim["drawdown_lock_pct"] and self.dd_lock is None and self.dd_lock_enabled:
@@ -145,8 +170,8 @@ class RiskState:
         elif self.mode == "REDUCED" and dd < REDUCED["exit_drawdown_pct"]:
             self.mode = "NORMAL"
             ch.append("REDUCED_RISK_OFF")
-        if ch:
-            self.save()
+        if ch or zirve_degisti:
+            self.save()                                  # zirve kalıcı olmalı: düşüş kilidi buna dayanıyor
         return ch
 
     def manual_reset(self, equity: float | None) -> None:
