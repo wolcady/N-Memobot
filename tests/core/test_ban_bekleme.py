@@ -185,3 +185,79 @@ def test_yasak_beklenirken_yan_surecler_calisir(ban_dosyasi, monkeypatch):
     assert "bildirim" in cagrilan, "yasak sürerken bildirim süreci yoklanmadı"
     # Uyku dilimlerinde de yoklanmalı: yasak saatlerce sürebilir, haber arada ölürse kimse açmaz.
     assert cagrilan.count("haber") >= 2, f"yalnız bir kez yoklandı: {cagrilan}"
+
+
+# ------------------------------------------------- Binance erişim ön yoklaması
+def test_erisim_yoksa_bot_baslatilmaz(tmp_path, monkeypatch):
+    """Shard 0 açılışta reconciliation yapmak zorunda (10 sn gecikme + 30 sn timeout); Binance erişilemezse
+    nautilus TÜM süreci düşürüyor — 28-29.12 gecesi 15 çökme böyle oldu. Her deneme yeni bir istek demek ve
+    yasak sürerken her istek yasağı uzatıyor. Ön yoklama bu döngüyü keser."""
+    baslatilan, uykular, olaylar = [], [], []
+
+    class SahteBot:
+        def __init__(self, py, cmd):
+            baslatilan.append(1)
+
+    monkeypatch.setattr(S, "ensure_requirements", lambda py: (True, ""))
+    monkeypatch.setattr(S, "load_state", lambda: {})
+    monkeypatch.setattr(S, "save_state", lambda st: None)
+    monkeypatch.setattr(S, "event", lambda st, k, **kw: olaylar.append(k))
+    monkeypatch.setattr(S, "acquire_lock", lambda: True)
+    monkeypatch.setattr(S, "release_lock", lambda: None)
+    monkeypatch.setattr(S, "ensure_news", lambda py: None)
+    monkeypatch.setattr(S, "ensure_notifier", lambda py: None)
+    monkeypatch.setattr(S, "ban_kalan_s", lambda clock=None: 0.0)
+    monkeypatch.setattr(S, "binance_hazir", lambda clock=None: (False, "418 yasak"))
+
+    S.run(py="python", cmd=["x"], sleep=lambda s: uykular.append(s), max_cycles=1, bot_factory=SahteBot)
+
+    assert baslatilan == [], "Binance erişilemezken bot başlatıldı"
+    assert "BINANCE_ERISIM_YOK" in olaylar
+    assert uykular and uykular[0] > 0, "geri çekilme uygulanmadı"
+
+
+def test_erisim_varsa_bot_baslatilir(tmp_path, monkeypatch):
+    """Ön yoklama bir KAPI değil, yalnız boşuna çökmeyi önler: erişim varsa normal akış sürer."""
+    baslatilan = []
+
+    class SahteBot:
+        def __init__(self, py, cmd):
+            self.started = 0.0
+            self.oldu_hazir = True
+            self.tail = []
+            self.k = 1
+
+        def start(self):
+            self.started = time.time()
+            baslatilan.append(1)
+
+    monkeypatch.setattr(S, "ensure_requirements", lambda py: (True, ""))
+    monkeypatch.setattr(S, "load_state", lambda: {})
+    monkeypatch.setattr(S, "save_state", lambda st: None)
+    monkeypatch.setattr(S, "event", lambda st, k, **kw: None)
+    monkeypatch.setattr(S, "acquire_lock", lambda: True)
+    monkeypatch.setattr(S, "release_lock", lambda: None)
+    monkeypatch.setattr(S, "clear_flag", lambda: None)
+    monkeypatch.setattr(S, "read_flag", lambda: None)
+    monkeypatch.setattr(S, "ban_kalan_s", lambda clock=None: 0.0)
+    monkeypatch.setattr(S, "binance_hazir", lambda clock=None: (True, "erişim var"))
+    monkeypatch.setattr(S, "supervise_once", lambda *a, **k: ("STOPPED", 0))
+
+    S.run(py="python", cmd=["x"], sleep=lambda s: None, max_cycles=1, bot_factory=SahteBot)
+    assert baslatilan == [1], "erişim varken bot başlatılmadı"
+
+
+def test_yoklama_kurulamazsa_baslatmaya_izin_verilir(monkeypatch):
+    """Bekçi, teşhis edemediği bir şey yüzünden botu başlatmayı reddetmemeli."""
+    import builtins
+    gercek = builtins.__import__
+
+    def patla(ad, *a, **k):
+        if "binance_rest" in ad or "settings" in ad:
+            raise ImportError("yok")
+        return gercek(ad, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", patla)
+    ok, neden = S._binance_hazir_gercek()        # conftest adı mockluyor; gerçek fonksiyon sınanıyor
+    assert ok is True
+    assert "kurulamadı" in neden

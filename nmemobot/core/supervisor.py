@@ -502,6 +502,37 @@ def ban_kalan_s(clock=time.time) -> float:
     return kalan + BAN_PAY_S
 
 
+def binance_hazir(clock=time.time) -> tuple[bool, str]:
+    """Bot başlatmadan önce Binance'e ulaşılabiliyor mu: TEK hafif istek (/fapi/v1/time, ağırlık 1).
+
+    29.12.2026: shard 0 açılışta hesap durumunu çekmek zorunda (reconciliation, 10 sn gecikme + 30 sn timeout).
+    Binance erişilemezse bu patlıyor ve nautilus TÜM süreci düşürüyor — 28-29 gecesi 15 çökme böyle oldu. Çökme
+    döngüsünün maliyeti yalnız gürültü değil: her başlatma denemesi yeni bir istek demek ve IP yasağı sürerken
+    her istek yasağı uzatıyor.
+
+    Yasak dosyası doluysa BinanceRest isteği zaten göndermez (RestError) — yani bu yoklama yasağı uzatmaz.
+    Dönüş: (hazır mı, sebep). Yoklamanın kendisi kurulamazsa HAZIR sayılır: bekçi, teşhis edemediği bir şey
+    yüzünden botu başlatmayı reddetmemeli.
+    """
+    try:
+        from nmemobot.core.settings import load_settings
+        from nmemobot.data.binance_rest import BinanceRest, RestError
+    except Exception as e:                                   # noqa: BLE001
+        return True, f"yoklama kurulamadı ({type(e).__name__}): başlatmaya izin verildi"
+    try:
+        ortam = load_settings().binance.data_environment
+    except Exception:                                        # noqa: BLE001
+        ortam = "MAINNET"
+    try:
+        r = BinanceRest(ortam, data_dir=DATA)
+        r.get("/fapi/v1/time")
+        return True, "erişim var"
+    except RestError as e:
+        return False, str(e)[:200]
+    except Exception as e:                                   # noqa: BLE001
+        return False, f"{type(e).__name__}: {e}"[:200]
+
+
 def supervise_once(bot: Bot, st: dict, py: str, *, verifying: bool, poll_s=POLL_S, health_s=HEALTH_S,
                    hang_s=HANG_S, tick=5.0, clock=time.time, sleep=time.sleep,
                    kw_backup=None) -> tuple[str, int | None]:
@@ -612,6 +643,19 @@ def run(py: str | None = None, cmd=None, sleep=time.sleep, max_cycles=None, bot_
                 ensure_notifier(py)
                 ensure_news(py)
                 kalan = min(kalan - BAN_DILIM_S, ban_kalan_s())
+            continue
+        # Binance'e ulaşılamıyorsa botu başlatma: shard 0 reconciliation'da zaten düşecek (10+30 sn), bu da
+        # yeni bir istek ve yasak sürerken her istek yasağı uzatıyor. Geri çekilerek bekle.
+        hazir, neden = binance_hazir()
+        if not hazir:
+            bekle = BACKOFF[min(crashes, len(BACKOFF) - 1)]
+            event(st, "BINANCE_ERISIM_YOK", wait_s=int(bekle), reason=neden)
+            log(f"Binance'e erişilemiyor, bot başlatılmadı ({int(bekle)} sn sonra yeniden): {neden}")
+            # Yan süreçler erişimden BAĞIMSIZ: haber kaynaklarının çoğu Binance değil.
+            ensure_notifier(py)
+            ensure_news(py)
+            sleep(bekle)
+            crashes += 1
             continue
         bot = (bot_factory or BotGroup)(py, cmd)
         verifying = bool(st.get("pending_verify"))
