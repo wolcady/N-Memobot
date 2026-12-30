@@ -23,7 +23,10 @@ from nautilus_trader.common.actor import Actor
 from nautilus_trader.config import ActorConfig
 from nautilus_trader.model.data import Bar, BarType
 from nautilus_trader.model.enums import BarAggregation
+from nautilus_trader.model.enums import BarAggregation
 from nautilus_trader.model.identifiers import InstrumentId
+
+from nmemobot.strategies.isinma import parcala
 
 from nmemobot.strategies import leadlag as LL
 
@@ -131,7 +134,7 @@ class S11Host(Actor):
                 continue
             bt = BarType.from_str(f"{s}-PERP.BINANCE-1-MINUTE-LAST-EXTERNAL")
             self.subscribe_bars(bt)
-            self._req_q.append((bt, now - timedelta(minutes=hist), now))
+            self._req_q.extend(parcala(bt, now, hist, 1))
         self.universe = members
         self.log.info(f"[S11] 1m evren akışı: {len(members)} sembol, ısınma {hist} dk (istek kuyruğu {len(self._req_q)})")
 
@@ -166,8 +169,10 @@ class S11Host(Actor):
         for _ in range(max(1, int(self.config.requests_per_s))):
             if not self._req_q:
                 break
-            bt, start, end = self._req_q.popleft()
-            self.request_bars(bt, start=start, end=end)
+            bt, start, end, lim = self._req_q.popleft()
+            # 30.12.2026: `limit` HİÇ verilmiyordu; Nautilus varsayılanı 1000'i aşınca Binance klines
+            # ağırlığı 10'a çıkıyor. Kuyruk zaten tempoluydu ama her istek pahalıydı. Artık 499'luk parça.
+            self.request_bars(bt, start=start, end=end, limit=lim)
         now = self.clock.timestamp_ns() // 1_000_000
         M = now - now % LL.MIN
         if self.last_minute is None:

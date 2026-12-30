@@ -25,6 +25,7 @@ from nautilus_trader.model.data import Bar, BarType
 from nautilus_trader.model.identifiers import InstrumentId
 
 from nmemobot.strategies import multileg as ML
+from nmemobot.strategies.isinma import IsinmaKuyrugu
 
 H = ML.H
 Q = 900_000
@@ -38,6 +39,7 @@ class GroupHostConfig(ActorConfig, frozen=True):
     aggregate_15m: bool = False          # backtest: katalogda 15m var; canlıda Binance 1h mumu
     warmup: bool = True
     reload_s: int = 10                   # ayar/durum yoklaması (backtest: seyrek)
+    warmup_requests_per_s: int = 5       # ısınma tempo (499'luk parça = ağırlık 2); bkz. strategies/isinma.py
     members_data_dir: str | None = None  # N5-06 backtest: tarihsel evren üyeliği (canlı arşiv)
     members_archive_dir: str | None = None   # N5-06 backtest: yeniden kurulan arşiv (universe_hist)
 
@@ -60,6 +62,7 @@ class GroupHost(Actor):
         self.svc: dict[str, object] = {}
         self.universe: dict[str, list[str]] = {}
         self.bars: dict[str, dict[int, tuple]] = {}
+        self._warm = IsinmaKuyrugu(config.warmup_requests_per_s)   # ağırlık bilinçli ısınma (isinma.py)
         self.q15: dict[str, dict[int, dict[int, tuple]]] = {}
         self.done_t: dict[str, int] = {}
         self.pending_t: set[int] = set()
@@ -77,6 +80,16 @@ class GroupHost(Actor):
         self._reload()
         self.clock.set_timer("group_host", timedelta(seconds=self.config.reload_s),
                              callback=lambda e: (self._reload(), self._status()))
+        # Isınma ayrı ve sık tempoda: reload_s (10 sn) ısınma için fazla seyrek olurdu.
+        self.clock.set_timer("group_warmup", timedelta(seconds=1), callback=lambda e: self._warm_tick())
+
+    def _warm_tick(self) -> None:
+        if not self._warm:
+            return
+        self._warm.bosalt(lambda bt, bas, son, lim: self.request_bars(bt, start=bas, end=son, limit=lim))
+        if not self._warm:
+            self.log.info(f"[GRUP] ısınma tamam: {self._warm.gonderilen} istek, "
+                          f"{self._warm.harcanan_agirlik} ağırlık")
 
     def on_stop(self) -> None:
         if "group_host" in self.clock.timer_names:
@@ -174,7 +187,10 @@ class GroupHost(Actor):
             bt = BarType.from_str(f"{s}-PERP.BINANCE-1-HOUR-LAST-EXTERNAL")
             self.subscribe_bars(bt)
             if self.config.warmup:
-                self.request_bars(bt, start=now - timedelta(hours=hours + 2), end=now, limit=min(1500, hours + 2))
+                # 30.12.2026: doğrudan istek atılıyordu, kuyruksuz ve limit 1500'e kadar çıkabiliyordu
+                # (Binance klines ağırlığı >1000 limitte 10). 35 sembol tek döngüde fırlatılınca IP
+                # yasaklanıyordu. Artık 499'luk parçalara bölünüp tempoyla gönderiliyor (bkz. isinma.py).
+                self._warm.ekle(bt, now, hours + 2, 60)
 
     # ------------------------------------------------------------------ mumlar
     def on_historical_data(self, data) -> None:

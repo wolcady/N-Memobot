@@ -25,6 +25,7 @@ from nautilus_trader.config import ActorConfig
 from nautilus_trader.model.data import Bar, BarType
 from nautilus_trader.model.identifiers import InstrumentId
 
+from nmemobot.strategies.isinma import IsinmaKuyrugu
 from nmemobot.strategies.tf import IV, XBar
 
 PORTED = {"S20_SUPERTREND": "nmemobot.strategies.s20_supertrend:S20Supertrend",
@@ -149,6 +150,9 @@ class StrategyHostConfig(ActorConfig, frozen=True):
     allowed: tuple[str, ...] | None = None       # Demo'da çalışmasına izin verilen stratejiler (None = taşınmış hepsi)
     market_context: bool = True                  # S08 funding/OI bağlamı REST'ten (testlerde kapalı)
     reload_s: int = 10                           # ayar/durum yoklaması (backtest: seyrek; dosya yazımı yavaşlatır)
+    # Saniyede kaç ısınma isteği (499'luk parça = ağırlık 2). 5 x 2 x 60 = dakikada 600; market_data
+    # ~960 kullanıyor (warmup_requests_per_s: 8), sınır 2400. Bkz. strategies/isinma.py.
+    warmup_requests_per_s: int = 5
     # VAL-01 LATE varyantı: giriş sinyalini bu kadar bar GECİKTİR (0 = üretim davranışı, değişmez).
     # Amaç: "kâr tam zamanlamaya mı bağlı?" sorusunu ölçmek. Bir bar geç girince kâr buharlaşıyorsa sonuç
     # gerçek değildir. Yalnız YENİ GİRİŞ (entry/reverse) gecikir; çıkış, stop ve kapanış ASLA geciktirilmez.
@@ -169,6 +173,7 @@ class StrategyHost(Actor):
         self._funnel_since = 0                       # sayacın başladığı an
         self._mtime = None
         self.not_running: dict[str, str] = {}                  # N6 UI: aktif ama çalışmayan strateji -> gerekçe
+        self._warm = IsinmaKuyrugu(config.warmup_requests_per_s)   # ağırlık bilinçli ısınma (bkz. isinma.py)
 
     # ---- ayar
     def on_start(self) -> None:
@@ -180,6 +185,16 @@ class StrategyHost(Actor):
             self.log.error(f"[STRATEJİ] ayar aktarılamadı: {e}")
         self._reload()
         self.clock.set_timer("strategy_settings", timedelta(seconds=self.config.reload_s), callback=lambda e: self._tick())
+        # Isınma kuyruğu ayrı ve SIK tempoda boşaltılır: reload_s (10 sn) ısınma için fazla seyrek olurdu.
+        self.clock.set_timer("strategy_warmup", timedelta(seconds=1), callback=lambda e: self._warm_tick())
+
+    def _warm_tick(self) -> None:
+        if not self._warm:
+            return
+        self._warm.bosalt(lambda bt, bas, son, lim: self.request_bars(bt, start=bas, end=son, limit=lim))
+        if not self._warm:
+            self.log.info(f"[STRATEJİ] ısınma tamam: {self._warm.gonderilen} istek, "
+                          f"{self._warm.harcanan_agirlik} ağırlık")
 
     def _tick(self) -> None:
         self._reload()
@@ -307,12 +322,19 @@ class StrategyHost(Actor):
         # bekçi her seferinde öldürdü (HUNG), güncellemeler de sağlık kontrolünü geçemediği için geri alındı.
         # VERİ KAYBI YOK: istek en uzun ısınmayı isteyen stratejiye göre yapılır, kısa olanlar fazlasını alır.
         now = self.clock.utc_now()
+        # 30.12.2026: burada sembol başına TEK istek atılıyordu, kuyruksuz ve `limit=min(1500, n)` ile.
+        # İki sorun birden: (1) Binance'de klines ağırlığı limite göre kademeli (>1000 -> 10) ve çok mum
+        # isteyen 4 saatlik stratejiler tavana vuruyordu; (2) 35 sembol tek döngüde fırlatılınca saniyeler
+        # içinde yüzlerce ağırlık çıkıyordu. Binance IP'yi bu yüzden yasaklıyordu ("Way too many requests").
+        # Artık 499'luk parçalara bölünüp (ağırlık 2) sabit tempoyla gönderiliyor -- market_data'nın
+        # zaten uyguladığı bütçe disiplininin aynısı.
         for sym, n in isinma.items():
             bt = BarType.from_str(f"{sym}-PERP.BINANCE-15-MINUTE-LAST-EXTERNAL")
             self.subscribe_bars(bt)
-            self.request_bars(bt, start=now - timedelta(minutes=15 * n), end=now, limit=min(1500, n))
+            self._warm.ekle(bt, now, n, 15)
         if isinma:
-            self.log.info(f"[STRATEJİ] ısınma isteği: {len(isinma)} sembol (runner sayısı {len(self.runners)}; "
+            self.log.info(f"[STRATEJİ] ısınma kuyruğu: {len(isinma)} sembol, {len(self._warm)} istek, "
+                          f"{self._warm.bekleyen_agirlik()} ağırlık (runner sayısı {len(self.runners)}; "
                           f"aynı sembolün mumları tüm stratejilere dağıtılır)")
 
     # ---- mumlar
