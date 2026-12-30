@@ -352,17 +352,26 @@ def ensure_news(py: str) -> None:
 
 
 # ------------------------------------------------------------------ bot süreci
+# Çökme teşhisinde işe yarayan satırların imzaları (nautilus INFO seli bunları gömüyordu).
+HATA_IZI = ("Traceback", "Error", "Exception", "CRITICAL", "[ERR]", "raise ", "assert")
+
+
 class Bot:
     def __init__(self, py: str, cmd=None):
         self.py = py
         self.cmd = cmd or [py, "-m", "nmemobot", "calistir"]
         self.p: subprocess.Popen | None = None
         self.tail: list[str] = []
+        # Hata izi taşıyan satırlar AYRI tutulur: `tail` halka tamponu (son 80) ve Nautilus kapanırken her
+        # bileşen için bir STOPPED/DISPOSED satırı basıyor -- 80'i rahatça aşıyor. 29/30.12.2026: bu yüzden
+        # CRASHED olayına hep kapanış INFO'ları düşüyordu, asıl istisna tampondan çoktan silinmiş oluyordu.
+        # Süzgeç dün eklendi ama ELENMİŞ veriyi süzüyordu: 18 çökmede sebep bir kez bile görülemedi.
+        self.hata_izleri: list[str] = []
         self.started = 0.0
 
     def start(self) -> None:
         env = {**os.environ, "NMEMOBOT_SUPERVISED": "1", "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
-        self.tail = []
+        self.tail, self.hata_izleri = [], []
         self.started = time.time()
         self.oldu_hazir = False        # bu ömürde hazır oldu mu (geri çekilme sayacı)
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0   # Ctrl+C yalnız bekçiye
@@ -375,6 +384,9 @@ class Bot:
             print(line, end="", flush=True)
             self.tail.append(line)
             del self.tail[:-80]
+            if any(iz in line for iz in HATA_IZI):
+                self.hata_izleri.append(line)      # halka tamponundan BAĞIMSIZ: kapanış seli bunu silemez
+                del self.hata_izleri[:-40]
 
     def poll(self):
         return self.p.poll() if self.p else 0
@@ -414,8 +426,7 @@ class BotGroup:
         self.bots = [Bot(py, base + (["--parca", str(i)] if self.k > 1 else [])) for i in range(self.k)]
         self.started = 0.0
 
-    # Çökme teşhisinde işe yarayan satırların imzaları (nautilus INFO seli bunları gömüyordu).
-    HATA_IZI = ("Traceback", "Error", "Exception", "CRITICAL", "[ERR]", "raise ", "assert")
+    HATA_IZI = HATA_IZI                      # geriye dönük: eskiden sınıf niteliğiydi
 
     @property
     def tail(self) -> list[str]:
@@ -425,7 +436,10 @@ class BotGroup:
         kapanış INFO'larıydı — asıl istisna yukarıda kalıp görünmüyordu, çökme sebebi günlükten okunamıyordu.
         """
         hepsi = [ln for b in self.bots for ln in b.tail]
-        hatalar = [ln for ln in hepsi if any(iz in ln for iz in self.HATA_IZI)]
+        # 30.12.2026: hatalar `hepsi`den SÜZÜLÜYORDU, ama `hepsi` zaten parça başına son 80 satıra kırpılmış
+        # oluyor ve Nautilus'un kapanış seli o 80'i dolduruyordu -- yani süzgeç elenmiş veriyi süzüyordu.
+        # Artık hata satırları yakalandıkları anda ayrı tamponda saklanıyor.
+        hatalar = [ln for b in self.bots for ln in b.hata_izleri]
         if not hatalar:
             return hepsi[-80:]
         return (["--- hata izi ---"] + hatalar[-30:] + ["--- son satırlar ---"] + hepsi[-40:])

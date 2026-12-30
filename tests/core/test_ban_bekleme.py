@@ -114,27 +114,66 @@ def test_yasak_surerken_bot_hic_baslatilmaz(ban_dosyasi, tmp_path, monkeypatch):
     assert all(sn <= S.BAN_DILIM_S for _, sn in uykular), uykular
 
 
+def _besle(satirlar):
+    """Gerçek `Bot._pump` mantığıyla besle: hem halka tamponu hem korunan hata tamponu dolsun."""
+    b = S.Bot.__new__(S.Bot)
+    b.tail, b.hata_izleri = [], []
+    for ln in satirlar:
+        b.tail.append(ln)
+        del b.tail[:-80]
+        if any(iz in ln for iz in S.HATA_IZI):
+            b.hata_izleri.append(ln)
+            del b.hata_izleri[:-40]
+    return b
+
+
 def test_tail_hata_izini_one_cikarir():
     """CRASHED olayında çökme sebebi görünmeli.
 
-    29.12.2026: tail yalnız son 80 satırdı ve bunlar hep 'TradingNode: STOPPED' gibi kapanış INFO'larıydı;
-    asıl istisna yukarıda kalıp görünmüyordu. 15 çökme boyunca sebep günlükten okunamadı.
+    29.12.2026: tail yalnız son 80 satırdı ve bunlar hep 'TradingNode: STOPPED' gibi kapanış INFO'larıydı.
+    30.12.2026: süzgeç eklenmişti ama ELENMİŞ veriyi süzüyordu — hata satırı 80'lik halkadan çoktan
+    düşmüş oluyordu. 18 çökmede sebep bir kez bile okunamadı; asıl satır (S11Host AttributeError) ancak
+    parçanın kendi günlük dosyasından bulundu. Hata satırları artık yakalandıkları anda ayrı tamponda.
     """
-    class _B:
-        def __init__(self, t):
-            self.tail = t
-
     g = S.BotGroup.__new__(S.BotGroup)
     g.k = 2
-    g.bots = [_B(["[INFO] basladi", "Traceback (most recent call last):", "TypeError: bok"]),
-              _B(["[INFO] TradingNode: STOPPED"] * 90)]
+    g.bots = [_besle(["[INFO] basladi", "Traceback (most recent call last):", "TypeError: bok"]),
+              _besle(["[INFO] TradingNode: STOPPED"] * 90)]
     t = g.tail
     assert t[0] == "--- hata izi ---"
     assert any("Traceback" in x for x in t), "istisna tail'de görünmüyor"
     assert any("TypeError" in x for x in t)
 
-    g.bots = [_B(["[INFO] TradingNode: STOPPED"] * 100)]      # hata yoksa eski davranış
+    g.bots = [_besle(["[INFO] TradingNode: STOPPED"] * 100)]      # hata yoksa eski davranış
     assert g.tail[0] == "[INFO] TradingNode: STOPPED" and len(g.tail) == 80
+
+
+def test_hata_satiri_kapanis_selinde_kaybolmaz():
+    """ASIL VAKA. Hata erken geliyor, sonra Nautilus kapanırken bileşen başına bir STOPPED satırı basıyor ve
+    80'lik halkayı dolduruyor. Eski kod bu noktada hatayı göremiyordu — 18 çökmenin teşhis edilememe sebebi."""
+    b = _besle(["AttributeError('int' object has no attribute 'name')"]
+               + ["[INFO] NMEMOBOT-001.X: STOPPED"] * 120)
+    assert not any("AttributeError" in x for x in b.tail), "halka tamponu onu zaten düşürmüş olmalı"
+    assert any("AttributeError" in x for x in b.hata_izleri), "korunan tampon onu TUTMALI"
+
+    g = S.BotGroup.__new__(S.BotGroup)
+    g.k, g.bots = 1, [b]
+    assert any("AttributeError" in x for x in g.tail), "çökme sebebi CRASHED olayında görünmeli"
+
+
+def test_hata_tamponu_sinirli():
+    """Sınırsız büyümesin: uzun koşuda bellek sızdırmaz."""
+    b = _besle(["Error: %d" % i for i in range(200)])
+    assert len(b.hata_izleri) == 40
+    assert "Error: 199" in b.hata_izleri[-1]
+
+
+def test_yeniden_baslatmada_hata_tamponu_temizlenir():
+    """Önceki ömrün hatası yeni çökmeye karışmamalı."""
+    b = _besle(["Traceback (most recent call last):"])
+    assert b.hata_izleri
+    b.tail, b.hata_izleri = [], []                 # start() bunu yapıyor
+    assert not b.hata_izleri
 
 
 def test_dusen_parca_loglanir():

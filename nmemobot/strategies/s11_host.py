@@ -22,6 +22,7 @@ from nmemobot.core.jsonio import oku_nesne
 from nautilus_trader.common.actor import Actor
 from nautilus_trader.config import ActorConfig
 from nautilus_trader.model.data import Bar, BarType
+from nautilus_trader.model.enums import BarAggregation
 from nautilus_trader.model.identifiers import InstrumentId
 
 from nmemobot.strategies import leadlag as LL
@@ -140,7 +141,13 @@ class S11Host(Actor):
             self._add(data)
 
     def on_bar(self, bar: Bar) -> None:
-        if bar.bar_type.spec.step == 1 and bar.bar_type.spec.aggregation.name == "MINUTE":
+        # 30.12.2026: burada `aggregation.name == "MINUTE"` yazıyordu ve
+        # `AttributeError('int' object has no attribute 'name')` ile parça 0'ı düşürüyordu — 29/30 Aralık'ta
+        # 18 çökmenin sebebi buydu, hepsi "parça 0/4 kapandı (kod 1)" diye görünüyordu. `BinanceBar` Binance
+        # uyarlayıcısının veri yolundan geliyor ve orada `aggregation` enum olarak sarılmayıp ham int
+        # kalabiliyor (Nautilus'un kendi emir/olay nesnelerinde bu olmuyor, o yüzden yıllardır fark edilmedi).
+        # `BarAggregation` bir IntEnum: doğrudan karşılaştırma hem enum hem int için çalışır.
+        if bar.bar_type.spec.step == 1 and bar.bar_type.spec.aggregation == BarAggregation.MINUTE:
             self._add(bar)
 
     def _add(self, bar: Bar) -> None:
