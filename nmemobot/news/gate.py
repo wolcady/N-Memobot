@@ -102,6 +102,30 @@ class NewsGate:
         self.cfg, self.error = dict(DEFAULT), None
         self.policy = NewsPolicy(DEFAULT["params"], DEFAULT["scenario"])
         self.last: dict[str, dict] = {}
+        self._store = None                   # NewsStore önbelleği (mtime ile)
+        self._store_mt = None
+
+    def _store_oku(self):
+        """state.json'ı mtime değişmedikçe yeniden parse etmez.
+
+        30.12.2026: `check()` her giriş denetiminde dosyayı baştan parse ediyordu. Dosya o gün **5,2 MB**
+        olmuştu (30 günlük olay saklama, sürüm geçmişiyle) ve ölçüldüğünde tek parse ~7 ms sürüyor; bar
+        kapanışında 35 sembol × 2 yön = 70 denetim ~0,5 sn eder. Karar gecikmesi kabulü P95 < 3 sn olduğu
+        için bu küçük değil, üstelik dosya büyüdükçe pay da büyüyor. Kapı AYARI için mtime önbelleği zaten
+        vardı (`_reload`); durum dosyası için yoktu — aynı desen buraya da uygulandı.
+
+        Ajan dosyayı `os.replace` ile atomik değiştiriyor, yani yarım dosya okunmaz; mtime değişimi yeni
+        içeriğin tamamının hazır olduğunu gösterir.
+        """
+        try:
+            mt = self.state_path.stat().st_mtime_ns
+        except OSError:
+            self._store, self._store_mt = None, None
+            return None
+        if mt != self._store_mt:
+            self._store_mt = mt
+            self._store = NewsStore.load(self.state_path)
+        return self._store
 
     def _reload(self) -> None:
         mt = self.path.stat().st_mtime if self.path.exists() else None
@@ -124,7 +148,7 @@ class NewsGate:
         mode = self.cfg["mode"]
         if mode == "OFF":
             return {"gate": "OFF", "block": None, "effective": None}
-        store = NewsStore.load(self.state_path)
+        store = self._store_oku()
         snap = self.policy.evaluate(symbol, now_ms, news=store)
         block = None if side in snap["allowed_directions"] else BLOCK_CODE.get(snap["mode"], "NEWS_DIRECTION_BLOCK")
         rec = {"at_ms": now_ms, "s": symbol, "side": side, "src": source, "gate": mode, "policy_mode": snap["mode"],
@@ -147,7 +171,7 @@ class NewsGate:
 
     def write_status(self, now_ms: int) -> None:
         try:
-            store = NewsStore.load(self.state_path)
+            store = self._store_oku()
             wins, unknown = self.policy.scheduled(store, "BTCUSDT", now_ms)
             d = {"at_ms": now_ms, "mode": self.cfg["mode"], "scenario": self.cfg["scenario"], "error": self.error,
                  "news_source": "VAR" if store is not None else "YOK (Haber Actor'ü çalışmıyor: kapsam UNKNOWN)",
