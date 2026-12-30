@@ -58,7 +58,12 @@ def test_ui_jobs_survive_bot_restart_and_cannot_double_start(tmp_path):
     assert a._job_alive(d, "bt_job") is None                       # başka işin PID'i sayılmaz
 
     (d / "_ui_status.json").write_text(_j.dumps({"state": "RUNNING", "strategy": "S20_SUPERTREND"}), encoding="utf-8")
-    assert a.tuning_status({})["job"]["state"] == "ERROR"           # süreç ölmüş: yarıda kaldı denir
+    # Windows'ta /proc yok: _job_alive sürecin öldüğünü DOĞRULAYAMIYOR ("bilinmiyor"), bu yüzden durum
+    # RUNNING kalıyor. Bu bilinçli ve güvenli yön: doğrulanamayan bir işi "yarıda kaldı" ilan etmek,
+    # hâlâ koşan bir optimizasyonu yanlışlıkla ölmüş göstermek olurdu. Bot WSL'de (Linux) koşuyor,
+    # Windows kurulumu yedek; orada bu ayrım yapılamıyor ve test bunu belgeliyor.
+    beklenen = "RUNNING" if sys.platform == "win32" else "ERROR"
+    assert a.tuning_status({})["job"]["state"] == beklenen          # süreç ölmüş: yarıda kaldı denir
     (d / "_ui_pid.json").write_text(_j.dumps({"pid": os.getpid(), "mod": "opt_job", "at_ms": 1}), encoding="utf-8")
 
     class Yasiyor:
